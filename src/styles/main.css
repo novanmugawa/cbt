@@ -6986,3 +6986,600 @@ button.is-loading {
     }
 }
 
+
+/* =========================================
+   ADMIN DASHBOARD
+   CBT ASTS - SMK Muhammadiyah 3 Wates
+========================================= */
+
+.cbt-admin-dashboard {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 28px 24px;
+    color: #17233d;
+}
+
+.cbt-admin-dashboard * {
+    box-sizing: border-box;
+}
+
+.cbt-admin-dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.cbt-admin-dashboard-eyebrow {
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+}
+
+.cbt-admin-dashboard-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    margin: 0 0 8px;
+    color: #17233d;
+}
+
+.cbt-admin-dashboard-header p {
+    margin: 0;
+    color: #718096;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.cbt-admin-dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cbt-admin-dashboard-refresh,
+.cbt-admin-dashboard-logout {
+    border: 1px solid #dce4ef;
+    border-radius: 10px;
+    padding: 10px 15px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.cbt-admin-dashboard-refresh {
+    background: #fff;
+    color: #334155;
+}
+
+.cbt-admin-dashboard-refresh:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.cbt-admin-dashboard-logout {
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #be123c;
+}
+
+.cbt-admin-dashboard-logout:hover {
+    background: #ffe4e6;
+}
+
+/* Academic period */
+
+.cbt-admin-dashboard-period {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    margin-bottom: 30px;
+    border: 1px solid #dbeafe;
+    border-radius: 14px;
+    background: linear-gradient(110deg, #eff6ff, #f8faff);
+}
+
+.cbt-admin-dashboard-period-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 22px;
+}
+
+.cbt-admin-dashboard-period > div:nth-child(2) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cbt-admin-dashboard-period strong {
+    font-size: 14px;
+    color: #1e3a8a;
+}
+
+.cbt-admin-dashboard-period span {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.cbt-admin-dashboard-period-status {
+    margin-left: auto;
+    padding: 7px 12px;
+    border-radius: 20px;
+    background: #dbeafe;
+    color: #1d4ed8 !important;
+    font-size: 11px !important;
+    font-weight: 700;
+}
+
+/* Section heading */
+
+.cbt-admin-dashboard-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.cbt-admin-dashboard-section-heading h2,
+.cbt-admin-dashboard-panel-heading h2 {
+    margin: 0 0 5px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #17233d;
+}
+
+.cbt-admin-dashboard-section-heading p,
+.cbt-admin-dashboard-panel-heading p {
+    margin: 0;
+    font-size: 12px;
+    color: #8492a6;
+}
+
+/* Statistics */
+
+.cbt-admin-dashboard-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+}
+
+.cbt-admin-dashboard-stat-card {
+    display: block;
+    width: 100%;
+    padding: 19px;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    border-radius: 15px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cbt-admin-dashboard-stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.07);
+}
+
+.cbt-admin-dashboard-stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cbt-admin-dashboard-stat-icon,
+.cbt-admin-dashboard-menu-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 21px;
+}
+
+.cbt-admin-dashboard-stat-arrow {
+    color: #a0aec0;
+    font-size: 18px;
+}
+
+.cbt-admin-dashboard-stat-value {
+    margin-top: 17px;
+    color: #17233d;
+    font-size: 29px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.cbt-admin-dashboard-stat-label {
+    margin-top: 5px;
+    color: #344054;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.cbt-admin-dashboard-stat-description {
+    margin-top: 5px;
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.cbt-admin-dashboard-stat-icon.blue,
+.cbt-admin-dashboard-menu-icon.blue {
+    background: #eaf2ff;
+    color: #2563eb;
+}
+
+.cbt-admin-dashboard-stat-icon.purple,
+.cbt-admin-dashboard-menu-icon.purple {
+    background: #f2eaff;
+    color: #7c3aed;
+}
+
+.cbt-admin-dashboard-stat-icon.orange,
+.cbt-admin-dashboard-menu-icon.orange {
+    background: #fff2df;
+    color: #ea580c;
+}
+
+.cbt-admin-dashboard-stat-icon.green,
+.cbt-admin-dashboard-menu-icon.green {
+    background: #e6f8ed;
+    color: #16a34a;
+}
+
+.cbt-admin-dashboard-stat-icon.red,
+.cbt-admin-dashboard-menu-icon.red {
+    background: #fff0f0;
+    color: #dc2626;
+}
+
+.cbt-admin-dashboard-stat-icon.teal,
+.cbt-admin-dashboard-menu-icon.teal {
+    background: #e0f7f5;
+    color: #0d9488;
+}
+
+/* Menu cards */
+
+.cbt-admin-dashboard-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+}
+
+.cbt-admin-dashboard-menu-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    padding: 17px;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.cbt-admin-dashboard-menu-card:hover {
+    border-color: #bfdbfe;
+    background: #f8fbff;
+    transform: translateY(-2px);
+}
+
+.cbt-admin-dashboard-menu-text {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-admin-dashboard-menu-text strong {
+    color: #26344d;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.cbt-admin-dashboard-menu-text small {
+    color: #8a96a8;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.cbt-admin-dashboard-menu-arrow {
+    color: #94a3b8;
+    font-size: 23px;
+}
+
+/* Bottom panels */
+
+.cbt-admin-dashboard-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(250px, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.cbt-admin-dashboard-activity-panel,
+.cbt-admin-dashboard-info-panel {
+    padding: 21px;
+    border: 1px solid #e8edf4;
+    border-radius: 15px;
+    background: #fff;
+}
+
+.cbt-admin-dashboard-panel-heading {
+    margin-bottom: 17px;
+}
+
+.cbt-admin-dashboard-activity-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.cbt-admin-dashboard-activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid #f0f2f6;
+}
+
+.cbt-admin-dashboard-activity-item:last-child {
+    border-bottom: 0;
+}
+
+.cbt-admin-dashboard-activity-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.cbt-admin-dashboard-activity-icon.warning {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.cbt-admin-dashboard-activity-icon.exam {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.cbt-admin-dashboard-activity-icon.student {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.cbt-admin-dashboard-activity-icon.result {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.cbt-admin-dashboard-activity-icon.login {
+    background: #f5f3ff;
+    color: #7c3aed;
+}
+
+.cbt-admin-dashboard-activity-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-admin-dashboard-activity-title {
+    color: #344054;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cbt-admin-dashboard-activity-description {
+    margin-top: 4px;
+    color: #8492a6;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.cbt-admin-dashboard-activity-time {
+    margin-top: 5px;
+    color: #a0aaba;
+    font-size: 10px;
+}
+
+.cbt-admin-dashboard-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 35px 10px;
+    color: #94a3b8;
+    text-align: center;
+}
+
+.cbt-admin-dashboard-empty span {
+    margin-bottom: 10px;
+    font-size: 30px;
+}
+
+.cbt-admin-dashboard-empty strong {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.cbt-admin-dashboard-empty small {
+    margin-top: 5px;
+    font-size: 11px;
+}
+
+/* System information */
+
+.cbt-admin-dashboard-info-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-bottom: 13px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 800;
+}
+
+.cbt-admin-dashboard-info-panel h3 {
+    margin: 0 0 8px;
+    color: #26344d;
+    font-size: 15px;
+}
+
+.cbt-admin-dashboard-info-panel > p {
+    margin: 0 0 20px;
+    color: #8492a6;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.cbt-admin-dashboard-info-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 0;
+    border-top: 1px solid #f0f2f6;
+    font-size: 11px;
+}
+
+.cbt-admin-dashboard-info-row span {
+    color: #8492a6;
+}
+
+.cbt-admin-dashboard-info-row strong {
+    color: #344054;
+    text-align: right;
+}
+
+/* Footer */
+
+.cbt-admin-dashboard-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid #e8edf4;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+/* Responsive tablet */
+
+@media (max-width: 900px) {
+    .cbt-admin-dashboard-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cbt-admin-dashboard-menu-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cbt-admin-dashboard-bottom {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Responsive mobile */
+
+@media (max-width: 600px) {
+    .cbt-admin-dashboard {
+        padding: 20px 13px;
+    }
+
+    .cbt-admin-dashboard-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cbt-admin-dashboard-header h1 {
+        font-size: 23px;
+    }
+
+    .cbt-admin-dashboard-header-actions {
+        width: 100%;
+    }
+
+    .cbt-admin-dashboard-refresh,
+    .cbt-admin-dashboard-logout {
+        flex: 1;
+    }
+
+    .cbt-admin-dashboard-period {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        padding: 14px;
+    }
+
+    .cbt-admin-dashboard-period-status {
+        margin-left: 56px;
+    }
+
+    .cbt-admin-dashboard-stats {
+        gap: 10px;
+    }
+
+    .cbt-admin-dashboard-stat-card {
+        padding: 14px;
+    }
+
+    .cbt-admin-dashboard-stat-value {
+        font-size: 24px;
+    }
+
+    .cbt-admin-dashboard-stat-description {
+        line-height: 1.5;
+    }
+
+    .cbt-admin-dashboard-menu-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .cbt-admin-dashboard-menu-card {
+        padding: 14px;
+    }
+
+    .cbt-admin-dashboard-activity-panel,
+    .cbt-admin-dashboard-info-panel {
+        padding: 16px;
+    }
+
+    .cbt-admin-dashboard-footer {
+        flex-direction: column;
+        line-height: 1.6;
+    }
+}
+
+@media (max-width: 360px) {
+    .cbt-admin-dashboard-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
