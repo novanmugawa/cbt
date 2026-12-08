@@ -10623,4 +10623,480 @@ button.is-loading {
 }
 
 
+/* =========================================
+   PENGATURAN UJIAN ASTS
+========================================= */
+
+.cbt-exam-settings {
+    width: 100%;
+    color: #263449;
+}
+
+.cbt-exam-page-header,
+.cbt-exam-header-actions,
+.cbt-exam-list-header,
+.cbt-exam-form-heading,
+.cbt-exam-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.cbt-exam-page-header {
+    margin-bottom: 22px;
+}
+
+.cbt-exam-page-header h2 {
+    margin: 6px 0;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.cbt-exam-page-header p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+.cbt-exam-eyebrow {
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+.cbt-exam-back,
+.cbt-exam-add,
+.cbt-exam-refresh,
+.cbt-exam-card-actions button,
+.cbt-exam-close,
+.cbt-exam-cancel,
+.cbt-exam-save {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cbt-exam-back,
+.cbt-exam-cancel,
+.cbt-exam-close {
+    color: #334155;
+    background: #e9eef5;
+}
+
+.cbt-exam-add,
+.cbt-exam-save {
+    color: #fff;
+    background: #2459a6;
+}
+
+.cbt-exam-refresh,
+.cbt-exam-card-actions button {
+    color: #2459a6;
+    background: #edf4ff;
+}
+
+.cbt-exam-info-banner {
+    padding: 15px 18px;
+    margin-bottom: 22px;
+    color: #79551b;
+    background: #fff8e8;
+    border: 1px solid #f3e5bf;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.cbt-exam-list-header {
+    margin-bottom: 14px;
+}
+
+.cbt-exam-list-header h3 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.cbt-exam-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.cbt-exam-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+}
+
+.cbt-exam-card h3 {
+    margin: 10px 0 5px;
+    font-size: 16px;
+}
+
+.cbt-exam-card p {
+    margin: 0 0 7px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.cbt-exam-card small {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.cbt-exam-card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.cbt-exam-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 750;
+}
+
+.cbt-exam-status-draft {
+    color: #64748b;
+    background: #edf0f4;
+}
+
+.cbt-exam-status-scheduled {
+    color: #2459a6;
+    background: #eaf2ff;
+}
+
+.cbt-exam-status-ongoing {
+    color: #147344;
+    background: #e5f7ed;
+}
+
+.cbt-exam-status-completed {
+    color: #6b4da1;
+    background: #f1eaff;
+}
+
+.cbt-exam-status-cancelled {
+    color: #a12b2b;
+    background: #fff0f0;
+}
+
+.cbt-exam-empty {
+    grid-column: 1 / -1;
+    padding: 30px 20px;
+    color: #8492a6;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.cbt-exam-form {
+    padding: 23px;
+    margin-top: 20px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 13px;
+}
+
+.cbt-exam-form[hidden] {
+    display: none !important;
+}
+
+.cbt-exam-form-heading {
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.cbt-exam-form-heading h3 {
+    margin: 5px 0 0;
+    font-size: 19px;
+}
+
+.cbt-exam-section {
+    padding: 20px 0;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.cbt-exam-section:first-of-type {
+    padding-top: 0;
+}
+
+.cbt-exam-section h4 {
+    margin: 0 0 16px;
+    color: #263449;
+    font-size: 15px;
+}
+
+.cbt-exam-section > p {
+    margin-top: -8px;
+    color: #718096;
+    font-size: 12px;
+}
+
+.cbt-exam-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.cbt-exam-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.cbt-exam-field input,
+.cbt-exam-field select,
+.cbt-exam-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 12px;
+    color: #263449;
+    background: #fff;
+    border: 1px solid #dce3ec;
+    border-radius: 7px;
+    outline: none;
+    font: inherit;
+    font-weight: 400;
+}
+
+.cbt-exam-field input:focus,
+.cbt-exam-field select:focus,
+.cbt-exam-field textarea:focus {
+    border-color: #4785d8;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+}
+
+.cbt-exam-field small {
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.cbt-exam-full {
+    grid-column: 1 / -1;
+}
+
+.cbt-exam-class-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.cbt-exam-class-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid #e5eaf1;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.cbt-exam-class-option input {
+    accent-color: #2459a6;
+}
+
+.cbt-exam-class-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cbt-exam-class-option strong {
+    color: #334155;
+    font-size: 12px;
+}
+
+.cbt-exam-class-option small {
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.cbt-exam-selected-count {
+    margin-top: 12px;
+    color: #2459a6;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cbt-exam-switch-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    margin-top: 20px;
+}
+
+.cbt-exam-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #475569;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.cbt-exam-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cbt-exam-switch-track {
+    position: relative;
+    width: 38px;
+    height: 21px;
+    flex: 0 0 38px;
+    background: #cbd5e1;
+    border-radius: 20px;
+    transition: .2s;
+}
+
+.cbt-exam-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 15px;
+    height: 15px;
+    background: #fff;
+    border-radius: 50%;
+    transition: .2s;
+}
+
+.cbt-exam-switch input:checked + .cbt-exam-switch-track {
+    background: #2563eb;
+}
+
+.cbt-exam-switch input:checked + .cbt-exam-switch-track::after {
+    transform: translateX(17px);
+}
+
+.cbt-exam-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #475569;
+    font-size: 12px;
+}
+
+.cbt-exam-toggle input {
+    width: 17px;
+    height: 17px;
+    accent-color: #2459a6;
+}
+
+.cbt-exam-form-errors {
+    margin-top: 18px;
+}
+
+.cbt-exam-error {
+    padding: 13px 16px;
+    color: #a12b2b;
+    background: #fff0f0;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.cbt-exam-error ul {
+    margin: 7px 0 0;
+    padding-left: 20px;
+}
+
+.cbt-exam-success {
+    padding: 13px 16px;
+    color: #17643d;
+    background: #e9f8ef;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.cbt-exam-form-actions {
+    justify-content: flex-end;
+    padding-top: 20px;
+}
+
+.cbt-exam-save:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 850px) {
+    .cbt-exam-list {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-exam-class-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .cbt-exam-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cbt-exam-header-actions {
+        width: 100%;
+    }
+
+    .cbt-exam-header-actions button {
+        flex: 1;
+    }
+
+    .cbt-exam-grid,
+    .cbt-exam-switch-list,
+    .cbt-exam-class-list {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-exam-form {
+        padding: 16px;
+    }
+
+    .cbt-exam-card {
+        flex-direction: column;
+    }
+
+    .cbt-exam-card-actions {
+        width: 100%;
+        flex-direction: row;
+    }
+
+    .cbt-exam-card-actions button {
+        flex: 1;
+    }
+
+    .cbt-exam-form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .cbt-exam-form-actions button {
+        width: 100%;
+    }
+}
+
+
 
