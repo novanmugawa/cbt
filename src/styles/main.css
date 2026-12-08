@@ -1,0 +1,681 @@
+
+/* ==========================================
+   CBT ASTS
+   SMK MUHAMMADIYAH 3 WATES
+   MAIN STYLESHEET
+========================================== */
+
+/* 1. CSS VARIABLES */
+:root {
+    --primary: #123b65;
+    --primary-dark: #0b2948;
+    --primary-light: #eaf2fa;
+
+    --secondary: #2563eb;
+    --accent: #f0a629;
+
+    --success: #16a36a;
+    --danger: #dc3545;
+    --warning: #f59e0b;
+
+    --background: #f3f6fa;
+    --surface: #ffffff;
+
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --text-muted: #94a3b8;
+
+    --border: #e2e8f0;
+
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 25px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 15px 45px rgba(15, 23, 42, 0.12);
+
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 22px;
+
+    --transition: all 0.25s ease;
+}
+
+/* 2. RESET */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    font-family: 'Inter', Arial, sans-serif;
+    background: var(--background);
+    color: var(--text-primary);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+img {
+    max-width: 100%;
+    display: block;
+}
+
+/* 3. APPLICATION LOADING */
+.app-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: var(--primary-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.loading-content {
+    text-align: center;
+    color: white;
+}
+
+.loading-logo {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 24px;
+    border: 2px solid rgba(255,255,255,0.6);
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.loading-spinner {
+    width: 35px;
+    height: 35px;
+    margin: 0 auto 18px;
+    border: 3px solid rgba(255,255,255,0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.loading-content p {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.loading-content small {
+    display: block;
+    margin-top: 5px;
+    opacity: 0.7;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 4. APPLICATION LAYOUT */
+#app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    flex: 1;
+    width: 100%;
+}
+
+.page-container {
+    width: 100%;
+    min-height: 500px;
+}
+
+/* 5. HEADER */
+.app-header {
+    background: var(--primary-dark);
+    color: white;
+    box-shadow: var(--shadow-md);
+}
+
+.header-container {
+    width: min(1200px, 92%);
+    min-height: 82px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.brand-logo {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+}
+
+.brand-text h1 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.brand-text p {
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+.header-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.academic-year,
+.semester {
+    padding: 7px 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 30px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+/* 6. WELCOME PAGE */
+.welcome-section {
+    width: min(1000px, 92%);
+    margin: 65px auto;
+    display: flex;
+    justify-content: center;
+}
+
+.welcome-card {
+    width: 100%;
+    max-width: 850px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 45px;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--border);
+}
+
+.welcome-icon {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 22px;
+    border-radius: 18px;
+    background: var(--primary);
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    box-shadow: 0 8px 20px rgba(18,59,101,0.2);
+}
+
+.welcome-text {
+    text-align: center;
+}
+
+.welcome-label {
+    color: var(--secondary);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.welcome-text h2 {
+    margin-top: 12px;
+    font-size: clamp(23px, 4vw, 34px);
+    line-height: 1.3;
+}
+
+.welcome-text h2 strong {
+    color: var(--primary);
+}
+
+.welcome-text p {
+    margin-top: 12px;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.welcome-divider {
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+    margin: 32px 0;
+}
+
+/* 7. LOGIN OPTIONS */
+.login-options {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+.login-option {
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    transition: var(--transition);
+}
+
+.login-option:hover {
+    border-color: var(--secondary);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+
+.option-icon {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 15px;
+}
+
+.student-icon {
+    background: #eaf2ff;
+    color: #2563eb;
+}
+
+.staff-icon {
+    background: #e8f8ef;
+    color: #168451;
+}
+
+.option-description h3 {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.option-description p {
+    margin-top: 5px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* 8. BUTTONS */
+.btn {
+    min-height: 43px;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: var(--transition);
+}
+
+.btn-primary {
+    color: white;
+    background: var(--primary);
+}
+
+.btn-primary:hover {
+    background: var(--primary-dark);
+    box-shadow: 0 5px 15px rgba(18,59,101,0.2);
+}
+
+.btn-secondary {
+    color: white;
+    background: var(--success);
+}
+
+.btn-secondary:hover {
+    background: #118354;
+}
+
+.login-option .btn {
+    width: 100%;
+    margin-top: auto;
+}
+
+/* 9. LOGIN PAGE */
+.login-page {
+    width: min(100%, 480px);
+    margin: 55px auto;
+    padding: 0 18px;
+}
+
+.login-card {
+    background: white;
+    padding: 35px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+.btn-back {
+    border: none;
+    background: transparent;
+    color: var(--secondary);
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 28px;
+}
+
+.login-heading {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.login-logo {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 17px;
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    background: var(--primary);
+    color: white;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.login-heading h2 {
+    margin-top: 10px;
+    font-size: 23px;
+}
+
+.login-heading p {
+    margin-top: 7px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+/* 10. FORM */
+.form-group {
+    margin-bottom: 19px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.form-group input {
+    width: 100%;
+    height: 47px;
+    padding: 0 14px;
+    outline: none;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--text-primary);
+    font-size: 13px;
+    transition: var(--transition);
+}
+
+.form-group input:focus {
+    border-color: var(--secondary);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+}
+
+.form-group input::placeholder {
+    color: var(--text-muted);
+}
+
+.btn-login-submit {
+    width: 100%;
+    margin-top: 8px;
+    min-height: 48px;
+}
+
+.login-security {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 25px;
+    color: var(--text-secondary);
+}
+
+.login-security small {
+    font-size: 10px;
+}
+
+/* 11. WELCOME FOOTER */
+.welcome-footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 10px;
+}
+
+/* 12. APPLICATION FOOTER */
+.app-footer {
+    background: white;
+    border-top: 1px solid var(--border);
+}
+
+.footer-container {
+    width: min(1200px, 92%);
+    min-height: 60px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.footer-container p {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+/* 13. NOTIFICATIONS */
+.notification-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(350px, calc(100% - 40px));
+}
+
+.notification {
+    padding: 14px 17px;
+    border-radius: 10px;
+    background: white;
+    box-shadow: var(--shadow-lg);
+    border-left: 4px solid var(--secondary);
+    font-size: 12px;
+    animation: notification-in 0.3s ease;
+}
+
+.notification-success {
+    border-left-color: var(--success);
+}
+
+.notification-error {
+    border-left-color: var(--danger);
+}
+
+.notification-warning {
+    border-left-color: var(--warning);
+}
+
+.notification-info {
+    border-left-color: var(--secondary);
+}
+
+@keyframes notification-in {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* 14. RESPONSIVE TABLET */
+@media (max-width: 768px) {
+
+    .header-container {
+        padding: 14px 0;
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .header-info {
+        justify-content: flex-start;
+    }
+
+    .welcome-section {
+        margin: 35px auto;
+    }
+
+    .welcome-card {
+        padding: 30px 22px;
+    }
+
+    .login-options {
+        grid-template-columns: 1fr;
+    }
+
+    .footer-container {
+        justify-content: center;
+        text-align: center;
+        padding: 15px 0;
+    }
+}
+
+/* 15. RESPONSIVE MOBILE */
+@media (max-width: 480px) {
+
+    body {
+        font-size: 14px;
+    }
+
+    .header-container {
+        width: 90%;
+    }
+
+    .brand-logo {
+        width: 40px;
+        height: 40px;
+    }
+
+    .brand-text h1 {
+        font-size: 17px;
+    }
+
+    .brand-text p {
+        font-size: 10px;
+    }
+
+    .academic-year,
+    .semester {
+        font-size: 9px;
+        padding: 6px 9px;
+    }
+
+    .welcome-section {
+        width: 92%;
+        margin: 25px auto;
+    }
+
+    .welcome-card {
+        padding: 27px 18px;
+        border-radius: 16px;
+    }
+
+    .welcome-text h2 {
+        font-size: 24px;
+    }
+
+    .welcome-text p {
+        font-size: 12px;
+    }
+
+    .login-option {
+        padding: 18px;
+    }
+
+    .login-card {
+        padding: 27px 20px;
+    }
+
+    .login-heading h2 {
+        font-size: 21px;
+    }
+
+    .welcome-footer {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .notification-container {
+        top: 10px;
+        right: 10px;
+        width: calc(100% - 20px);
+    }
+}
+
+/* 16. ACCESSIBILITY */
+button:focus-visible,
+input:focus-visible {
+    outline: 3px solid rgba(37,99,235,0.3);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
