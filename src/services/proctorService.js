@@ -1,0 +1,530 @@
+
+import { supabase, isSupabaseConfigured } from './supabase.js';
+import { getViolationCountBySession } from './violationService.js';
+
+/**
+ * CBT ASTS - Proctor Service
+ *
+ * Pusat layanan data monitoring pengawas.
+ *
+ * Semua akses tetap mengikuti RLS Supabase.
+ * Untuk produksi, query monitoring sebaiknya dipindahkan
+ * ke Edge Function agar data sensitif tidak terbuka langsung.
+ */
+
+const DEFAULT_ONLINE_SECONDS = 60;
+
+function getClient() {
+    if (!isSupabaseConfigured || !supabase) {
+        throw new Error('Supabase belum dikonfigurasi.');
+    }
+
+    return supabase;
+}
+
+function normalizeError(error) {
+    return error?.message || 'Gagal mengambil data monitoring.';
+}
+
+function getProfile(student) {
+    return student?.profiles || {};
+}
+
+function getClass(student) {
+    return student?.classes || {};
+}
+
+function getExam(session) {
+    return session?.exams || {};
+}
+
+function getSubject(exam) {
+    return exam?.subjects || {};
+}
+
+function getHeartbeatStatus(lastSeen, onlineSeconds = DEFAULT_ONLINE_SECONDS) {
+    if (!lastSeen) return 'disconnected';
+
+    const elapsed = (Date.now() - new Date(lastSeen).getTime()) / 1000;
+
+    if (!Number.isFinite(elapsed) || elapsed < 0) {
+        return 'unknown';
+    }
+
+    return elapsed <= onlineSeconds ? 'online' : 'disconnected';
+}
+
+function normalizeSession(session) {
+    const student = session.students || {};
+    const exam = getExam(session);
+    const profile = getProfile(student);
+    const classData = getClass(student);
+    const subject = getSubject(exam);
+
+    const questionOrders = session.exam_question_orders || [];
+    const answers = session.exam_answers || [];
+
+    const totalQuestions = Number(
+        session.total_questions ??
+        questionOrders.length ??
+        0
+    );
+
+    const answeredQuestions = answers.filter(answer => {
+        const value = answer.answer;
+
+        return value !== null &&
+            value !== undefined &&
+            String(value).trim() !== '';
+    }).length;
+
+    const lastSeen = session.last_seen || session.last_heartbeat_at || null;
+
+    const statusMap = {
+        in_progress: 'active',
+        submitted: 'completed',
+        completed: 'completed',
+        not_started: 'waiting',
+        expired: 'completed'
+    };
+
+    const status = statusMap[session.status] || session.status || 'unknown';
+
+    return {
+        id: session.id,
+        session_id: session.id,
+        student_id: student.id || session.student_id,
+        student_name: profile.full_name || student.full_name || '-',
+        nis: student.nis || '',
+        class_id: classData.id || student.class_id || null,
+        class_name: classData.name || '-',
+        major: classData.major || '',
+        exam_id: exam.id || session.exam_id,
+        exam_title: exam.title || '-',
+        subject_id: subject.id || exam.subject_id || null,
+        subject_name: subject.name || '-',
+        status,
+        raw_status: session.status,
+        connection_status: getHeartbeatStatus(lastSeen),
+        last_seen: lastSeen,
+        started_at: session.started_at || null,
+        deadline_at: session.deadline_at || null,
+        submitted_at: session.submitted_at || null,
+        total_questions: totalQuestions,
+        answered_questions: answeredQuestions,
+        progress: totalQuestions > 0
+            ? Math.round(answeredQuestions / totalQuestions * 100)
+            : 0,
+        violation_count: Number(session.violation_count || 0)
+    };
+}
+
+/**
+ * Mengambil sesi ujian beserta data peserta.
+ *
+ * Catatan:
+ * Nama relasi dan kolom harus dicocokkan dengan migration
+ * dan foreign key Supabase yang benar.
+ */
+async function fetchSessions(filters = {}) {
+    const client = getClient();
+
+    let query = client
+        .from('exam_sessions')
+        .select(`
+            id,
+            student_id,
+            exam_id,
+            status,
+            started_at,
+            deadline_at,
+            submitted_at,
+            last_seen,
+            last_heartbeat_at,
+            total_questions,
+            violation_count,
+            students!inner (
+                id,
+                nis,
+                full_name,
+                class_id,
+                profiles (
+                    full_name
+                ),
+                classes (
+                    id,
+                    name,
+                    major
+                )
+            ),
+            exams!inner (
+                id,
+                title,
+                subject_id,
+                subjects (
+                    id,
+                    name
+                )
+            ),
+            exam_question_orders (
+                question_id
+            ),
+            exam_answers (
+                question_id,
+                answer
+            )
+        `);
+
+    if (filters.examId) {
+        query = query.eq('exam_id', filters.examId);
+    }
+
+    if (filters.classId) {
+        query = query.eq('students.class_id', filters.classId);
+    }
+
+    if (filters.studentId) {
+        query = query.eq('student_id', filters.studentId);
+    }
+
+    if (filters.status) {
+        const statusMap = {
+            active: 'in_progress',
+            completed: 'submitted',
+            waiting: 'not_started'
+        };
+
+        query = query.eq(
+            'status',
+            statusMap[filters.status] || filters.status
+        );
+    }
+
+    if (filters.limit) {
+        query = query.limit(
+            Math.min(Math.max(Number(filters.limit) || 100, 1), 1000)
+        );
+    }
+
+    const { data, error } = await query.order(
+        'started_at',
+        { ascending: false, nullsFirst: false }
+    );
+
+    if (error) throw error;
+
+    return data || [];
+}
+
+/**
+ * Mengambil seluruh peserta yang mengikuti ujian.
+ */
+export async function getMonitoringParticipants(filters = {}) {
+    try {
+        const sessions = await fetchSessions({
+            ...filters,
+            limit: filters.limit || 500
+        });
+
+        const participants = sessions.map(normalizeSession);
+
+        return {
+            success: true,
+            data: participants,
+            count: participants.length
+        };
+    } catch (error) {
+        console.error('getMonitoringParticipants:', error);
+
+        return {
+            success: false,
+            message: normalizeError(error),
+            data: [],
+            count: 0
+        };
+    }
+}
+
+/**
+ * Mengambil detail peserta berdasarkan ID sesi.
+ */
+export async function getProctorParticipantDetail(sessionId) {
+    if (!sessionId) {
+        return {
+            success: false,
+            message: 'ID sesi wajib diisi.',
+            data: null
+        };
+    }
+
+    try {
+        const sessions = await fetchSessions({
+            limit: 1000
+        });
+
+        const session = sessions.find(item => item.id === sessionId);
+
+        if (!session) {
+            return {
+                success: false,
+                message: 'Sesi peserta tidak ditemukan.',
+                data: null
+            };
+        }
+
+        const participant = normalizeSession(session);
+
+        const client = getClient();
+
+        const { data: violations, error: violationError } = await client
+            .from('exam_violations')
+            .select(`
+                id,
+                violation_type,
+                description,
+                created_at
+            `)
+            .eq('session_id', sessionId)
+            .order('created_at', { ascending: false })
+            .limit(100);
+
+        if (violationError) throw violationError;
+
+        const violationCount = await getViolationCountBySession(sessionId);
+
+        return {
+            success: true,
+            data: {
+                ...participant,
+                violation_count: violationCount,
+                violations: violations || [],
+                answers: (session.exam_answers || []).map(answer => ({
+                    question_id: answer.question_id,
+                    question_type: answer.question_type || 'unknown',
+                    is_answered: answer.answer !== null &&
+                        answer.answer !== undefined &&
+                        String(answer.answer).trim() !== ''
+                }))
+            }
+        };
+    } catch (error) {
+        console.error('getProctorParticipantDetail:', error);
+
+        return {
+            success: false,
+            message: normalizeError(error),
+            data: null
+        };
+    }
+}
+
+/**
+ * Mengambil statistik utama dashboard proktor.
+ */
+export async function getProctorStatistics(filters = {}) {
+    const result = await getMonitoringParticipants({
+        ...filters,
+        limit: filters.limit || 1000
+    });
+
+    if (!result.success) {
+        return {
+            success: false,
+            message: result.message,
+            stats: {
+                totalParticipants: 0,
+                activeParticipants: 0,
+                completedParticipants: 0,
+                disconnectedParticipants: 0,
+                waitingParticipants: 0,
+                totalViolations: 0
+            }
+        };
+    }
+
+    const participants = result.data;
+
+    const stats = {
+        totalParticipants: participants.length,
+        activeParticipants: participants.filter(item =>
+            item.status === 'active' &&
+            item.connection_status === 'online'
+        ).length,
+        completedParticipants: participants.filter(item =>
+            item.status === 'completed'
+        ).length,
+        disconnectedParticipants: participants.filter(item =>
+            item.status === 'active' &&
+            item.connection_status === 'disconnected'
+        ).length,
+        waitingParticipants: participants.filter(item =>
+            item.status === 'waiting'
+        ).length,
+        totalViolations: participants.reduce(
+            (total, item) => total + item.violation_count,
+            0
+        )
+    };
+
+    return {
+        success: true,
+        stats
+    };
+}
+
+/**
+ * Mengambil aktivitas pelanggaran terbaru.
+ */
+export async function getProctorRecentActivities(limit = 10) {
+    try {
+        const client = getClient();
+
+        const { data, error } = await client
+            .from('exam_violations')
+            .select(`
+                id,
+                session_id,
+                violation_type,
+                description,
+                created_at,
+                exam_sessions (
+                    students (
+                        nis,
+                        profiles (
+                            full_name
+                        )
+                    ),
+                    exams (
+                        title
+                    )
+                )
+            `)
+            .order('created_at', { ascending: false })
+            .limit(Math.min(Math.max(Number(limit) || 10, 1), 100));
+
+        if (error) throw error;
+
+        const activities = (data || []).map(item => {
+            const session = item.exam_sessions || {};
+            const student = session.students || {};
+            const profile = student.profiles || {};
+            const exam = session.exams || {};
+
+            return {
+                id: item.id,
+                session_id: item.session_id,
+                student_name: profile.full_name || '-',
+                nis: student.nis || '',
+                exam_title: exam.title || '-',
+                violation_type: item.violation_type,
+                description: item.description || '',
+                created_at: item.created_at
+            };
+        });
+
+        return {
+            success: true,
+            data: activities
+        };
+    } catch (error) {
+        console.error('getProctorRecentActivities:', error);
+
+        return {
+            success: false,
+            message: normalizeError(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil daftar peserta dengan jumlah pelanggaran terbanyak.
+ */
+export async function getParticipantsWithMostViolations(filters = {}) {
+    const result = await getMonitoringParticipants({
+        ...filters,
+        limit: filters.limit || 1000
+    });
+
+    if (!result.success) {
+        return {
+            success: false,
+            message: result.message,
+            data: []
+        };
+    }
+
+    const data = [...result.data]
+        .filter(item => item.violation_count > 0)
+        .sort((a, b) => b.violation_count - a.violation_count);
+
+    return {
+        success: true,
+        data
+    };
+}
+
+/**
+ * Mengambil status koneksi peserta berdasarkan heartbeat.
+ */
+export function getParticipantConnectionStatus(
+    lastSeen,
+    onlineSeconds = DEFAULT_ONLINE_SECONDS
+) {
+    return getHeartbeatStatus(lastSeen, onlineSeconds);
+}
+
+/**
+ * Memperbarui tampilan monitoring secara berkala.
+ *
+ * Gunakan fungsi ini dengan interval dari halaman proktor.
+ */
+export function startProctorMonitoring(
+    callback,
+    filters = {},
+    intervalMs = 20000
+) {
+    if (typeof callback !== 'function') {
+        throw new Error('Callback monitoring harus berupa fungsi.');
+    }
+
+    let stopped = false;
+    let timer = null;
+
+    const refresh = async () => {
+        if (stopped) return;
+
+        const result = await getMonitoringParticipants(filters);
+
+        if (!stopped) {
+            callback(result);
+        }
+
+        if (!stopped) {
+            timer = setTimeout(refresh, intervalMs);
+        }
+    };
+
+    refresh();
+
+    return {
+        stop() {
+            stopped = true;
+
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+        },
+
+        async refresh() {
+            if (stopped) return;
+
+            if (timer) clearTimeout(timer);
+
+            const result = await getMonitoringParticipants(filters);
+
+            if (!stopped) callback(result);
+        }
+    };
+}
