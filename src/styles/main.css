@@ -1491,3 +1491,104 @@ button.is-loading {
     }
 }
 
+
+/* =========================================
+   FOOTER COMPONENT
+   ========================================= */
+
+.cbt-footer {
+    width: 100%;
+    margin-top: auto;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+}
+
+.cbt-footer-container {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 22px 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+/* IDENTITAS SEKOLAH */
+
+.cbt-footer-school {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cbt-footer-school-name {
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.cbt-footer-app-name {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* INFORMASI AKADEMIK */
+
+.cbt-footer-academic {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-align: center;
+    font-size: 12px;
+}
+
+/* HAK CIPTA */
+
+.cbt-footer-copyright {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    font-size: 11px;
+}
+
+.cbt-footer-version {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .cbt-footer-container {
+        padding: 20px 16px;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 14px;
+    }
+
+    .cbt-footer-school {
+        align-items: center;
+    }
+
+    .cbt-footer-copyright {
+        align-items: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .cbt-footer-school-name {
+        font-size: 12px;
+    }
+
+    .cbt-footer-app-name,
+    .cbt-footer-academic {
+        font-size: 11px;
+    }
+}
+
