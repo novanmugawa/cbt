@@ -1,1 +1,182 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#123b65">
+    <meta name="description" content="Sistem CBT ASTS SMK Muhammadiyah 3 Wates Tahun Pelajaran 2026/2027">
+
+    <title>CBT ASTS | SMK Muhammadiyah 3 Wates</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+
+<body>
+
+    <!-- Application Loading -->
+    <div id="app-loading" class="app-loading">
+        <div class="loading-content">
+            <div class="loading-logo">CBT</div>
+            <div class="loading-spinner"></div>
+            <p>Menyiapkan sistem asesmen...</p>
+            <small>SMK Muhammadiyah 3 Wates</small>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app">
+
+        <!-- Application Header -->
+        <header id="app-header" class="app-header">
+            <div class="header-container">
+
+                <div class="brand">
+                    <img
+                        src="/logo.svg"
+                        alt="Logo CBT ASTS"
+                        class="brand-logo"
+                        onerror="this.style.display='none'"
+                    >
+
+                    <div class="brand-text">
+                        <h1>CBT ASTS</h1>
+                        <p>SMK Muhammadiyah 3 Wates</p>
+                    </div>
+                </div>
+
+                <div class="header-info">
+                    <span class="academic-year">TAHUN PELAJARAN 2026/2027</span>
+                    <span class="semester">SEMESTER GENAP</span>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main id="main-content" class="main-content">
+
+            <!-- Dynamic Application Content -->
+            <section id="page-container" class="page-container">
+
+                <!-- Initial Welcome Screen -->
+                <div class="welcome-section">
+
+                    <div class="welcome-card">
+
+                        <div class="welcome-icon">
+                            <span>CBT</span>
+                        </div>
+
+                        <div class="welcome-text">
+                            <span class="welcome-label">
+                                SISTEM ASESMEN DIGITAL
+                            </span>
+
+                            <h2>
+                                Selamat Datang di
+                                <strong>CBT ASTS</strong>
+                            </h2>
+
+                            <p>
+                                Sistem Asesmen Sumatif Tengah Semester
+                                SMK Muhammadiyah 3 Wates.
+                            </p>
+                        </div>
+
+                        <div class="welcome-divider"></div>
+
+                        <div class="login-options">
+
+                            <div class="login-option">
+                                <div class="option-icon student-icon">
+                                    <span>01</span>
+                                </div>
+
+                                <div class="option-description">
+                                    <h3>Peserta Asesmen</h3>
+                                    <p>Login untuk mengikuti ujian online.</p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    id="btn-login-student"
+                                    class="btn btn-primary"
+                                >
+                                    Login Peserta
+                                </button>
+                            </div>
+
+                            <div class="login-option">
+                                <div class="option-icon staff-icon">
+                                    <span>02</span>
+                                </div>
+
+                                <div class="option-description">
+                                    <h3>Petugas Asesmen</h3>
+                                    <p>Admin, guru, dan proktor.</p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    id="btn-login-staff"
+                                    class="btn btn-secondary"
+                                >
+                                    Login Petugas
+                                </button>
+                            </div>
+
+                        </div>
+
+                        <div class="welcome-footer">
+                            <span>Terintegrasi dengan sistem asesmen digital</span>
+                            <span>© 2026 CBT ASTS</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+        </main>
+
+        <!-- Application Footer -->
+        <footer id="app-footer" class="app-footer">
+            <div class="footer-container">
+                <p>
+                    © 2026 SMK Muhammadiyah 3 Wates.
+                    Seluruh hak cipta dilindungi.
+                </p>
+                <p>
+                    CBT ASTS Version 1.0
+                </p>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Global Notification -->
+    <div id="notification-container" class="notification-container"
+         aria-live="polite" aria-atomic="true">
+    </div>
+
+    <!-- Modal Container -->
+    <div id="modal-container"></div>
+
+    <!-- Main JavaScript Entry -->
+    <script type="module" src="/src/main.js"></script>
+
+</body>
+</html>
+
