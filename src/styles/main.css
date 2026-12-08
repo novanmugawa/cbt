@@ -4931,3 +4931,612 @@ button.is-loading {
 }
 
 
+/* =========================================
+   HALAMAN PETUNJUK UJIAN
+========================================= */
+
+.cbt-instructions-page {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+    color: #243047;
+}
+
+.cbt-instructions-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 34px;
+}
+
+.cbt-instructions-back {
+    border: 0;
+    background: transparent;
+    color: #52627a;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cbt-instructions-back span {
+    margin-right: 7px;
+    font-size: 20px;
+}
+
+.cbt-instructions-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #173b75;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.cbt-instructions-brand-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: #e8f0ff;
+    color: #2563eb;
+}
+
+.cbt-instructions-heading {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+.cbt-instructions-heading-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: #eaf1ff;
+    font-size: 29px;
+}
+
+.cbt-instructions-eyebrow {
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+.cbt-instructions-heading h1 {
+    margin: 5px 0 7px;
+    color: #172b4d;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.cbt-instructions-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 14px;
+}
+
+.cbt-instructions-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    align-items: start;
+    gap: 22px;
+}
+
+.cbt-instructions-main {
+    min-width: 0;
+}
+
+.cbt-instructions-card {
+    margin-bottom: 18px;
+    padding: 23px;
+    border: 1px solid #e8edf5;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(24, 48, 86, 0.035);
+}
+
+.cbt-instructions-card-title {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 21px;
+}
+
+.cbt-instructions-card-title h2 {
+    margin: 0;
+    color: #263956;
+    font-size: 17px;
+    font-weight: 750;
+}
+
+.cbt-instructions-section-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #f0f5ff;
+    font-size: 17px;
+}
+
+.cbt-instructions-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.cbt-instructions-avatar {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #e6efff;
+    color: #2455a4;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.cbt-instructions-identity-name {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cbt-instructions-identity-name strong {
+    color: #1d3150;
+    font-size: 16px;
+}
+
+.cbt-instructions-identity-name span {
+    color: #8290a5;
+    font-size: 12px;
+}
+
+.cbt-instructions-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.cbt-instructions-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 13px;
+    border-radius: 10px;
+    background: #f7f9fc;
+    overflow-wrap: anywhere;
+}
+
+.cbt-instructions-info-item span {
+    color: #8793a6;
+    font-size: 11px;
+}
+
+.cbt-instructions-info-item strong {
+    color: #34445e;
+    font-size: 13px;
+}
+
+.cbt-instructions-exam-title {
+    padding: 18px;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #eff5ff, #f7f9ff);
+}
+
+.cbt-instructions-exam-label {
+    color: #5575ac;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.cbt-instructions-exam-title h3 {
+    margin: 8px 0 5px;
+    color: #173b75;
+    font-size: 21px;
+}
+
+.cbt-instructions-exam-title p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+.cbt-instructions-exam-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    margin-top: 17px;
+}
+
+.cbt-instructions-exam-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 13px;
+    border: 1px solid #edf0f5;
+    border-radius: 11px;
+}
+
+.cbt-instructions-exam-item > span {
+    font-size: 21px;
+}
+
+.cbt-instructions-exam-item div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cbt-instructions-exam-item small {
+    color: #8793a6;
+    font-size: 11px;
+}
+
+.cbt-instructions-exam-item strong {
+    color: #34445e;
+    font-size: 13px;
+}
+
+.cbt-instructions-description {
+    margin-top: 15px;
+    padding: 13px;
+    border-left: 3px solid #4b83e6;
+    background: #f7f9fc;
+    color: #617087;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.cbt-instructions-token-notice {
+    display: flex;
+    gap: 9px;
+    margin-top: 13px;
+    padding: 12px;
+    border-radius: 9px;
+    background: #fff8e8;
+    color: #8a6418;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.cbt-instructions-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cbt-instructions-rules li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    color: #53627a;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.cbt-instructions-rule-number {
+    display: grid;
+    place-items: center;
+    flex: 0 0 25px;
+    height: 25px;
+    border-radius: 8px;
+    background: #edf3ff;
+    color: #3267bd;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.cbt-instructions-warning {
+    display: flex;
+    gap: 13px;
+    margin-bottom: 18px;
+    padding: 17px;
+    border: 1px solid #f5e4b9;
+    border-radius: 13px;
+    background: #fffaf0;
+}
+
+.cbt-instructions-warning-icon {
+    font-size: 23px;
+}
+
+.cbt-instructions-warning strong {
+    color: #8a6418;
+    font-size: 13px;
+}
+
+.cbt-instructions-warning p {
+    margin: 6px 0 0;
+    color: #876f43;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.cbt-instructions-consent {
+    margin-bottom: 20px;
+    padding: 17px;
+    border: 1px solid #dce7f7;
+    border-radius: 12px;
+    background: #f7faff;
+}
+
+.cbt-instructions-checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    color: #455773;
+    font-size: 13px;
+    line-height: 1.7;
+    cursor: pointer;
+}
+
+.cbt-instructions-checkbox-label input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.cbt-instructions-custom-check {
+    display: grid;
+    place-items: center;
+    flex: 0 0 21px;
+    width: 21px;
+    height: 21px;
+    margin-top: 1px;
+    border: 2px solid #a9b8cc;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.cbt-instructions-checkbox-label input:checked + .cbt-instructions-custom-check {
+    border-color: #2563eb;
+    background: #2563eb;
+}
+
+.cbt-instructions-checkbox-label input:checked + .cbt-instructions-custom-check::after {
+    content: "✓";
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.cbt-instructions-checkbox-label input:focus-visible + .cbt-instructions-custom-check {
+    outline: 3px solid rgba(37, 99, 235, 0.2);
+}
+
+.cbt-instructions-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.cbt-instructions-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 46px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.cbt-instructions-button-secondary {
+    border: 1px solid #dce3ed;
+    background: #fff;
+    color: #53627a;
+}
+
+.cbt-instructions-button-primary {
+    min-width: 170px;
+    background: #2459a9;
+    color: #fff;
+}
+
+.cbt-instructions-button-primary:hover:not(:disabled) {
+    background: #174582;
+    transform: translateY(-1px);
+}
+
+.cbt-instructions-button-primary:disabled {
+    background: #aabbd4;
+    cursor: not-allowed;
+}
+
+.cbt-instructions-footer-note {
+    margin: 22px 0 0;
+    color: #9aa5b5;
+    font-size: 11px;
+    text-align: center;
+}
+
+.cbt-instructions-sidebar {
+    position: sticky;
+    top: 20px;
+}
+
+.cbt-instructions-sidebar-card {
+    padding: 22px;
+    border: 1px solid #e5ebf5;
+    border-radius: 16px;
+    background: #fff;
+    text-align: center;
+    box-shadow: 0 4px 18px rgba(24, 48, 86, 0.035);
+}
+
+.cbt-instructions-sidebar-icon {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 14px;
+    border-radius: 18px;
+    background: #edf4ff;
+    font-size: 27px;
+}
+
+.cbt-instructions-sidebar-card h3 {
+    margin: 0 0 9px;
+    color: #263956;
+    font-size: 16px;
+}
+
+.cbt-instructions-sidebar-card > p {
+    margin: 0;
+    color: #8290a5;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.cbt-instructions-sidebar-divider {
+    height: 1px;
+    margin: 18px 0;
+    background: #edf0f5;
+}
+
+.cbt-instructions-check-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 12px 0;
+    color: #586981;
+    font-size: 12px;
+    text-align: left;
+}
+
+.cbt-instructions-check-item span {
+    display: grid;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #e7f7ee;
+    color: #219653;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.cbt-instructions-help {
+    margin-top: 15px;
+    padding: 17px;
+    border-radius: 13px;
+    background: #f1f5fb;
+}
+
+.cbt-instructions-help strong {
+    color: #405675;
+    font-size: 13px;
+}
+
+.cbt-instructions-help p {
+    margin: 7px 0 0;
+    color: #8290a5;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+@media (max-width: 850px) {
+    .cbt-instructions-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-instructions-sidebar {
+        position: static;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+
+    .cbt-instructions-help {
+        margin-top: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .cbt-instructions-page {
+        padding: 17px 12px 30px;
+    }
+
+    .cbt-instructions-top {
+        margin-bottom: 25px;
+    }
+
+    .cbt-instructions-heading {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .cbt-instructions-heading-icon {
+        flex-basis: 48px;
+        height: 48px;
+        border-radius: 13px;
+        font-size: 23px;
+    }
+
+    .cbt-instructions-heading h1 {
+        font-size: 20px;
+    }
+
+    .cbt-instructions-heading p {
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .cbt-instructions-card {
+        padding: 17px 14px;
+    }
+
+    .cbt-instructions-info-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .cbt-instructions-exam-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+    }
+
+    .cbt-instructions-exam-item {
+        padding: 10px 8px;
+        gap: 7px;
+    }
+
+    .cbt-instructions-exam-item > span {
+        font-size: 17px;
+    }
+
+    .cbt-instructions-exam-item strong {
+        font-size: 11px;
+    }
+
+    .cbt-instructions-sidebar {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-instructions-actions {
+        flex-direction: column-reverse;
+    }
+
+    .cbt-instructions-button {
+        width: 100%;
+    }
+}
+
+
