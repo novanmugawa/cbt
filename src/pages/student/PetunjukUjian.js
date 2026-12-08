@@ -1,406 +1,374 @@
 
-let pageCleanup = null;
+/**
+ * CBT ASTS - Halaman Petunjuk Ujian
+ * Lokasi: src/pages/student/PetunjukUjian.js
+ *
+ * Tugas:
+ * - Menampilkan identitas peserta.
+ * - Menampilkan informasi ujian.
+ * - Menampilkan tata tertib ujian.
+ * - Meminta persetujuan peserta sebelum ujian dimulai.
+ *
+ * Catatan:
+ * File ini hanya menangani tampilan. Proses memulai sesi ujian
+ * tetap harus divalidasi oleh backend Supabase Edge Function.
+ */
 
-function escapeHTML(value = '') {
-    return String(value).replace(/[&<>"']/g, (char) => ({
+let activeInstructionsInstance = null;
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;',
         '<': '&lt;',
         '>': '&gt;',
         '"': '&quot;',
         "'": '&#039;'
-    })[char]);
+    })[character]);
 }
 
-function formatDuration(value) {
-    const minutes = Number(value);
-    return Number.isFinite(minutes) && minutes > 0
-        ? `${minutes} menit`
-        : 'Tidak ditentukan';
-}
-
-function formatDateTime(value) {
-    if (!value) return 'Tidak ditentukan';
+function formatDate(value) {
+    if (!value) return '-';
 
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return 'Tidak ditentukan';
+
+    if (Number.isNaN(date.getTime())) return String(value);
 
     return new Intl.DateTimeFormat('id-ID', {
         day: '2-digit',
         month: 'long',
-        year: 'numeric',
+        year: 'numeric'
+    }).format(date);
+}
+
+function formatTime(value) {
+    if (!value) return '-';
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return String(value);
+
+    return new Intl.DateTimeFormat('id-ID', {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false
     }).format(date);
 }
 
-function getExamName(exam = {}) {
-    return exam.title || exam.exam_name || exam.name || 'Ujian ASTS';
+function normalizeStudent(student = {}) {
+    return {
+        name: student.full_name || student.name || student.nama || 'Peserta',
+        nis: student.nis || student.nisn || student.username || '-',
+        className:
+            student.class_name ||
+            student.class?.name ||
+            student.class?.class_name ||
+            student.kelas ||
+            '-',
+        major:
+            student.major ||
+            student.program_keahlian ||
+            student.jurusan ||
+            '-'
+    };
 }
 
-function getSubject(exam = {}) {
-    return exam.subject_name ||
-        exam.subject?.name ||
-        exam.subjects?.name ||
-        exam.subject ||
-        'Mata Pelajaran';
-}
-
-function getStudentName(student = {}) {
-    return student.full_name ||
-        student.name ||
-        student.nama ||
-        student.profile?.full_name ||
-        'Peserta';
-}
-
-function getStudentNumber(student = {}) {
-    return student.nis || student.nisn ||
-        student.student_number || '-';
-}
-
-function getClassName(student = {}) {
-    return student.class_name ||
-        student.classes?.name ||
-        student.class?.name ||
-        student.class ||
-        '-';
-}
-
-function getRules() {
-    return [
-        {
-            number: '01',
-            title: 'Persiapkan Perangkat',
-            description: 'Gunakan laptop, komputer, atau HP Android dengan baterai cukup dan browser yang direkomendasikan.'
-        },
-        {
-            number: '02',
-            title: 'Pastikan Koneksi Internet',
-            description: 'Gunakan koneksi internet yang stabil selama ujian berlangsung. Jangan menutup halaman ujian.'
-        },
-        {
-            number: '03',
-            title: 'Kerjakan Secara Mandiri',
-            description: 'Peserta wajib mengerjakan soal sendiri tanpa bantuan orang lain atau membuka sumber jawaban yang tidak diizinkan.'
-        },
-        {
-            number: '04',
-            title: 'Jangan Berpindah Aplikasi',
-            description: 'Hindari berpindah tab, membuka aplikasi lain, atau meninggalkan halaman ujian. Aktivitas tertentu dapat tercatat sebagai pelanggaran.'
-        },
-        {
-            number: '05',
-            title: 'Perhatikan Waktu',
-            description: 'Waktu ujian berjalan setelah sesi ujian berhasil dimulai. Selesaikan dan kirim jawaban sebelum batas waktu.'
-        },
-        {
-            number: '06',
-            title: 'Periksa Sebelum Mengirim',
-            description: 'Periksa kembali jawaban sebelum menekan tombol selesai. Pengiriman jawaban akhir harus dikonfirmasi.'
-        }
-    ];
-}
-
-function renderRules() {
-    return getRules().map((rule) => `
-        <div class="exam-instruction-rule">
-            <div class="exam-rule-number">${rule.number}</div>
-            <div class="exam-rule-content">
-                <h4>${escapeHTML(rule.title)}</h4>
-                <p>${escapeHTML(rule.description)}</p>
-            </div>
-        </div>
-    `).join('');
+function normalizeExam(exam = {}) {
+    return {
+        id: exam.id || '',
+        title:
+            exam.title ||
+            exam.exam_name ||
+            exam.name ||
+            'Ujian ASTS',
+        subject:
+            exam.subject_name ||
+            exam.subject?.name ||
+            exam.subject?.subject_name ||
+            exam.mapel ||
+            '-',
+        duration: Number(exam.duration_minutes || exam.duration || 0),
+        startAt: exam.start_at || exam.start_time || exam.exam_start,
+        endAt: exam.end_at || exam.end_time || exam.exam_end,
+        description: exam.description || exam.instructions || '',
+        tokenRequired: Boolean(exam.require_token || exam.token_required)
+    };
 }
 
 /**
- * Menampilkan halaman petunjuk ujian.
+ * Render halaman petunjuk ujian.
  *
- * @param {HTMLElement} target Elemen tujuan.
+ * @param {HTMLElement|string} target
  * @param {Object} options
- * @param {Object} options.student Data peserta.
- * @param {Object} options.exam Data ujian.
- * @param {Function} options.onContinue Callback ketika peserta siap.
- * @param {Function} options.onBack Callback kembali ke dashboard.
+ * @param {Object} options.student
+ * @param {Object} options.exam
+ * @param {Function} options.onStart
+ * @param {Function} options.onBack
  */
-export function renderPetunjukUjian(
-    target,
-    {
-        student = {},
-        exam = {},
-        onContinue = () => {},
-        onBack = () => {}
-    } = {}
-) {
-    if (!target) {
-        throw new Error('Elemen halaman petunjuk tidak ditemukan.');
-    }
+export function renderPetunjukUjian(target, {
+    student = {},
+    exam = {},
+    onStart = () => {},
+    onBack = () => {}
+} = {}) {
+    const container = typeof target === 'string'
+        ? document.querySelector(target)
+        : target;
 
-    if (!exam.id) {
-        throw new Error('Data ujian tidak valid.');
+    if (!container) {
+        throw new Error('Elemen tujuan halaman petunjuk ujian tidak ditemukan.');
     }
 
     destroyPetunjukUjian();
 
-    const studentName = escapeHTML(getStudentName(student));
-    const studentNumber = escapeHTML(getStudentNumber(student));
-    const className = escapeHTML(getClassName(student));
+    const participant = normalizeStudent(student);
+    const examination = normalizeExam(exam);
 
-    const examName = escapeHTML(getExamName(exam));
-    const subject = escapeHTML(getSubject(exam));
+    let isStarting = false;
 
-    const duration = escapeHTML(
-        formatDuration(
-            exam.duration_minutes ??
-            exam.duration ??
-            exam.duration_minute
-        )
-    );
+    const rules = [
+        'Pastikan nama dan identitas peserta sudah benar sebelum memulai ujian.',
+        'Kerjakan ujian secara mandiri dan jujur tanpa bantuan orang lain.',
+        'Bacalah setiap soal dengan teliti sebelum memilih atau menuliskan jawaban.',
+        'Gunakan tombol navigasi untuk berpindah antarsoal.',
+        'Jawaban akan disimpan sementara pada perangkat melalui penyimpanan browser.',
+        'Pastikan koneksi internet tetap aktif selama mengikuti ujian.',
+        'Jangan menutup halaman atau memuat ulang browser selama ujian berlangsung.',
+        'Jangan membuka tab atau aplikasi lain selama ujian berlangsung.',
+        'Jika mengalami kendala teknis, segera hubungi pengawas ujian.',
+        'Pastikan seluruh jawaban telah diperiksa sebelum menekan tombol Selesai Ujian.'
+    ];
 
-    const startTime = escapeHTML(
-        formatDateTime(exam.start_at || exam.start_time || exam.exam_start)
-    );
-
-    const endTime = escapeHTML(
-        formatDateTime(exam.end_at || exam.end_time || exam.exam_end)
-    );
-
-    const questionCount = Number(
-        exam.question_count ?? exam.total_questions
-    );
-
-    const totalQuestions = Number.isFinite(questionCount) &&
-        questionCount > 0
-        ? questionCount
-        : null;
-
-    const tokenRequired = Boolean(exam.requires_token || exam.token_required);
-
-    target.innerHTML = `
-        <section class="exam-instruction-page">
-
-            <div class="exam-instruction-topbar">
-                <button
-                    type="button"
-                    id="instruction-back"
-                    class="instruction-back-button"
-                >
+    container.innerHTML = `
+        <section class="cbt-instructions-page">
+            <div class="cbt-instructions-top">
+                <button type="button" class="cbt-instructions-back" data-action="back">
                     <span aria-hidden="true">←</span>
-                    Kembali ke Dashboard
+                    Kembali
                 </button>
 
-                <div class="instruction-page-label">
-                    ASESMEN SUMATIF TENGAH SEMESTER
+                <div class="cbt-instructions-brand">
+                    <span class="cbt-instructions-brand-icon">✓</span>
+                    <span>CBT ASTS</span>
                 </div>
             </div>
 
-            <div class="exam-instruction-header">
-                <div class="instruction-header-content">
-                    <span class="instruction-header-badge">
-                        PERSIAPAN UJIAN
-                    </span>
-                    <h1>Petunjuk dan Tata Tertib Ujian</h1>
-                    <p>
-                        Bacalah seluruh petunjuk berikut dengan teliti
-                        sebelum memulai pengerjaan soal.
-                    </p>
-                </div>
-                <div class="instruction-header-icon" aria-hidden="true">
-                    <span>✓</span>
+            <div class="cbt-instructions-heading">
+                <div class="cbt-instructions-heading-icon">📋</div>
+                <div>
+                    <span class="cbt-instructions-eyebrow">PERSIAPAN ASESMEN</span>
+                    <h1>Petunjuk Pengerjaan Ujian</h1>
+                    <p>Mohon baca dan pahami seluruh petunjuk sebelum memulai ujian.</p>
                 </div>
             </div>
 
-            <div class="exam-instruction-layout">
+            <div class="cbt-instructions-layout">
+                <main class="cbt-instructions-main">
 
-                <div class="instruction-main-column">
+                    <section class="cbt-instructions-card">
+                        <div class="cbt-instructions-card-title">
+                            <span class="cbt-instructions-section-icon">👤</span>
+                            <h2>Identitas Peserta</h2>
+                        </div>
 
-                    <div class="instruction-card">
-                        <div class="instruction-card-heading">
-                            <div class="instruction-heading-icon">▤</div>
-                            <div>
-                                <h2>Informasi Ujian</h2>
-                                <p>Rincian asesmen yang akan Anda kerjakan</p>
+                        <div class="cbt-instructions-identity">
+                            <div class="cbt-instructions-avatar">
+                                ${escapeHTML(participant.name.charAt(0).toUpperCase())}
+                            </div>
+
+                            <div class="cbt-instructions-identity-name">
+                                <strong>${escapeHTML(participant.name)}</strong>
+                                <span>Peserta Asesmen</span>
                             </div>
                         </div>
 
-                        <div class="instruction-exam-title">
-                            <span>MATA PELAJARAN</span>
-                            <h3>${subject}</h3>
-                            <p>${examName}</p>
-                        </div>
-
-                        <div class="instruction-exam-grid">
-                            <div class="instruction-exam-item">
-                                <span>Durasi Ujian</span>
-                                <strong>${duration}</strong>
+                        <div class="cbt-instructions-info-grid">
+                            <div class="cbt-instructions-info-item">
+                                <span>NIS / NISN</span>
+                                <strong>${escapeHTML(participant.nis)}</strong>
                             </div>
-                            <div class="instruction-exam-item">
-                                <span>Jumlah Soal</span>
-                                <strong>
-                                    ${totalQuestions ?? 'Sesuai paket ujian'}
-                                </strong>
-                            </div>
-                            <div class="instruction-exam-item">
-                                <span>Mulai Ujian</span>
-                                <strong>${startTime}</strong>
-                            </div>
-                            <div class="instruction-exam-item">
-                                <span>Batas Akhir</span>
-                                <strong>${endTime}</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="instruction-card">
-                        <div class="instruction-card-heading">
-                            <div class="instruction-heading-icon">☷</div>
-                            <div>
-                                <h2>Tata Tertib Peserta</h2>
-                                <p>Ketentuan yang wajib dipatuhi selama ujian</p>
-                            </div>
-                        </div>
-
-                        <div class="exam-instruction-rules">
-                            ${renderRules()}
-                        </div>
-                    </div>
-
-                    <div class="instruction-card">
-                        <div class="instruction-card-heading">
-                            <div class="instruction-heading-icon">⌘</div>
-                            <div>
-                                <h2>Persiapan Perangkat</h2>
-                                <p>Pastikan perangkat Anda siap digunakan</p>
-                            </div>
-                        </div>
-
-                        <div class="instruction-device-list">
-                            <div class="instruction-device-item">
-                                <span class="device-check">✓</span>
-                                <span>Perangkat dapat digunakan dengan baik</span>
-                            </div>
-                            <div class="instruction-device-item">
-                                <span class="device-check">✓</span>
-                                <span>Browser sudah diperbarui</span>
-                            </div>
-                            <div class="instruction-device-item">
-                                <span class="device-check">✓</span>
-                                <span>Koneksi internet stabil</span>
-                            </div>
-                            <div class="instruction-device-item">
-                                <span class="device-check">✓</span>
-                                <span>Baterai atau sumber listrik mencukupi</span>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                <aside class="instruction-side-column">
-
-                    <div class="instruction-card instruction-participant-card">
-                        <div class="instruction-card-heading">
-                            <div class="instruction-heading-icon">♙</div>
-                            <div>
-                                <h2>Identitas Peserta</h2>
-                                <p>Periksa data diri Anda</p>
-                            </div>
-                        </div>
-
-                        <div class="instruction-participant-avatar">
-                            ${escapeHTML(
-                                getStudentName(student).trim().charAt(0).toUpperCase() || 'P'
-                            )}
-                        </div>
-
-                        <div class="instruction-participant-name">
-                            ${studentName}
-                        </div>
-
-                        <div class="instruction-participant-data">
-                            <div>
-                                <span>NIS/NISN</span>
-                                <strong>${studentNumber}</strong>
-                            </div>
-                            <div>
+                            <div class="cbt-instructions-info-item">
                                 <span>Kelas</span>
-                                <strong>${className}</strong>
+                                <strong>${escapeHTML(participant.className)}</strong>
+                            </div>
+                            <div class="cbt-instructions-info-item">
+                                <span>Program Keahlian</span>
+                                <strong>${escapeHTML(participant.major)}</strong>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    <div class="instruction-card instruction-important-card">
-                        <div class="instruction-important-title">
-                            <span>!</span>
-                            Perhatian
+                    <section class="cbt-instructions-card">
+                        <div class="cbt-instructions-card-title">
+                            <span class="cbt-instructions-section-icon">📝</span>
+                            <h2>Informasi Ujian</h2>
                         </div>
-                        <p>
-                            Setelah tombol mulai ditekan, sistem akan meminta
-                            backend memvalidasi jadwal, penugasan, dan token
-                            ujian jika diwajibkan. Waktu ujian dimulai setelah
-                            sesi berhasil dibuat oleh server.
-                        </p>
-                        ${
-                            tokenRequired
-                                ? '<div class="instruction-token-note">Ujian ini memerlukan token. Siapkan token dari petugas.</div>'
-                                : ''
-                        }
-                    </div>
 
-                    <div class="instruction-card instruction-agreement-card">
-                        <label class="instruction-agreement-label">
-                            <input
-                                type="checkbox"
-                                id="instruction-agreement"
-                            >
+                        <div class="cbt-instructions-exam-title">
+                            <span class="cbt-instructions-exam-label">MATA PELAJARAN</span>
+                            <h3>${escapeHTML(examination.subject)}</h3>
+                            <p>${escapeHTML(examination.title)}</p>
+                        </div>
+
+                        <div class="cbt-instructions-exam-grid">
+                            <div class="cbt-instructions-exam-item">
+                                <span>⏱</span>
+                                <div>
+                                    <small>Durasi Ujian</small>
+                                    <strong>${examination.duration > 0
+                                        ? `${examination.duration} Menit`
+                                        : 'Sesuai pengaturan'}</strong>
+                                </div>
+                            </div>
+
+                            <div class="cbt-instructions-exam-item">
+                                <span>📅</span>
+                                <div>
+                                    <small>Tanggal</small>
+                                    <strong>${escapeHTML(formatDate(examination.startAt))}</strong>
+                                </div>
+                            </div>
+
+                            <div class="cbt-instructions-exam-item">
+                                <span>🕘</span>
+                                <div>
+                                    <small>Waktu Mulai</small>
+                                    <strong>${escapeHTML(formatTime(examination.startAt))}</strong>
+                                </div>
+                            </div>
+
+                            <div class="cbt-instructions-exam-item">
+                                <span>🏁</span>
+                                <div>
+                                    <small>Batas Waktu</small>
+                                    <strong>${escapeHTML(formatTime(examination.endAt))}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${examination.description ? `
+                            <div class="cbt-instructions-description">
+                                ${escapeHTML(examination.description)}
+                            </div>
+                        ` : ''}
+
+                        ${examination.tokenRequired ? `
+                            <div class="cbt-instructions-token-notice">
+                                <span>🔐</span>
+                                Ujian ini memerlukan token. Masukkan token sesuai arahan pengawas.
+                            </div>
+                        ` : ''}
+                    </section>
+
+                    <section class="cbt-instructions-card">
+                        <div class="cbt-instructions-card-title">
+                            <span class="cbt-instructions-section-icon">📖</span>
+                            <h2>Tata Tertib Ujian</h2>
+                        </div>
+
+                        <ol class="cbt-instructions-rules">
+                            ${rules.map((rule, index) => `
+                                <li>
+                                    <span class="cbt-instructions-rule-number">${index + 1}</span>
+                                    <span>${escapeHTML(rule)}</span>
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </section>
+
+                    <section class="cbt-instructions-warning">
+                        <span class="cbt-instructions-warning-icon">⚠️</span>
+                        <div>
+                            <strong>Perhatian</strong>
+                            <p>
+                                Aktivitas meninggalkan halaman ujian, berpindah tab,
+                                atau keluar dari mode layar penuh dapat tercatat sebagai
+                                pelanggaran sesuai pengaturan sistem dan kebijakan sekolah.
+                            </p>
+                        </div>
+                    </section>
+
+                    <section class="cbt-instructions-consent">
+                        <label class="cbt-instructions-checkbox-label">
+                            <input type="checkbox" id="cbt-instructions-agreement">
+                            <span class="cbt-instructions-custom-check"></span>
                             <span>
-                                Saya telah membaca dan memahami seluruh
-                                petunjuk serta bersedia mematuhi tata tertib
-                                pelaksanaan ujian.
+                                Saya telah membaca dan memahami seluruh petunjuk serta
+                                tata tertib ujian. Saya bersedia mengikuti ujian dengan
+                                jujur, tertib, dan bertanggung jawab.
                             </span>
                         </label>
+                    </section>
 
-                        <button
-                            type="button"
-                            id="instruction-start-button"
-                            class="instruction-start-button"
-                            disabled
-                        >
+                    <div class="cbt-instructions-actions">
+                        <button type="button"
+                            class="cbt-instructions-button cbt-instructions-button-secondary"
+                            data-action="back">
+                            Kembali
+                        </button>
+
+                        <button type="button"
+                            class="cbt-instructions-button cbt-instructions-button-primary"
+                            data-action="start"
+                            disabled>
                             <span>Mulai Ujian</span>
                             <span aria-hidden="true">→</span>
                         </button>
-
-                        <p class="instruction-start-caption">
-                            Tombol aktif setelah Anda menyetujui tata tertib.
-                        </p>
                     </div>
 
-                </aside>
+                    <p class="cbt-instructions-footer-note">
+                        SMK Muhammadiyah 3 Wates · Sistem CBT ASTS 2026/2027
+                    </p>
+                </main>
 
+                <aside class="cbt-instructions-sidebar">
+                    <div class="cbt-instructions-sidebar-card">
+                        <div class="cbt-instructions-sidebar-icon">🎯</div>
+                        <h3>Siap Mengikuti Asesmen?</h3>
+                        <p>
+                            Pastikan perangkat dan koneksi internet dalam kondisi baik
+                            sebelum memulai.
+                        </p>
+                        <div class="cbt-instructions-sidebar-divider"></div>
+                        <div class="cbt-instructions-check-item">
+                            <span>✓</span> Identitas sudah benar
+                        </div>
+                        <div class="cbt-instructions-check-item">
+                            <span>✓</span> Memahami tata tertib
+                        </div>
+                        <div class="cbt-instructions-check-item">
+                            <span>✓</span> Perangkat siap digunakan
+                        </div>
+                    </div>
+
+                    <div class="cbt-instructions-help">
+                        <strong>Butuh bantuan?</strong>
+                        <p>Hubungi pengawas apabila mengalami kendala sebelum atau selama ujian.</p>
+                    </div>
+                </aside>
             </div>
         </section>
     `;
 
-    const agreement = target.querySelector('#instruction-agreement');
-    const startButton = target.querySelector('#instruction-start-button');
-    const backButton = target.querySelector('#instruction-back');
+    const agreement = container.querySelector('#cbt-instructions-agreement');
+    const startButton = container.querySelector('[data-action="start"]');
 
-    let isStarting = false;
-
-    const handleAgreement = () => {
+    function handleAgreementChange() {
         startButton.disabled = !agreement.checked || isStarting;
-    };
+    }
 
-    const handleStart = async () => {
+    function handleBack() {
+        if (!isStarting) onBack();
+    }
+
+    async function handleStart() {
         if (!agreement.checked || isStarting) return;
 
         isStarting = true;
         startButton.disabled = true;
-        startButton.innerHTML = '<span>Menyiapkan ujian...</span><span>⌛</span>';
+        startButton.innerHTML = '<span>Menyiapkan ujian...</span>';
 
         try {
-            await onContinue({
+            await onStart({
                 student,
                 exam,
                 agreed: true
@@ -410,35 +378,41 @@ export function renderPetunjukUjian(
 
             isStarting = false;
             startButton.disabled = !agreement.checked;
-            startButton.innerHTML =
-                '<span>Mulai Ujian</span><span aria-hidden="true">→</span>';
+            startButton.innerHTML = '<span>Mulai Ujian</span><span aria-hidden="true">→</span>';
+
+            throw error;
+        }
+    }
+
+    agreement.addEventListener('change', handleAgreementChange);
+
+    container.querySelectorAll('[data-action="back"]').forEach(button => {
+        button.addEventListener('click', handleBack);
+    });
+
+    startButton.addEventListener('click', handleStart);
+
+    const instance = {
+        destroy() {
+            agreement.removeEventListener('change', handleAgreementChange);
+
+            container.querySelectorAll('[data-action="back"]').forEach(button => {
+                button.removeEventListener('click', handleBack);
+            });
+
+            startButton.removeEventListener('click', handleStart);
+            container.innerHTML = '';
         }
     };
 
-    const handleBack = () => {
-        onBack();
-    };
+    activeInstructionsInstance = instance;
 
-    agreement?.addEventListener('change', handleAgreement);
-    startButton?.addEventListener('click', handleStart);
-    backButton?.addEventListener('click', handleBack);
-
-    pageCleanup = () => {
-        agreement?.removeEventListener('change', handleAgreement);
-        startButton?.removeEventListener('click', handleStart);
-        backButton?.removeEventListener('click', handleBack);
-    };
-
-    return {
-        student,
-        exam,
-        destroy: destroyPetunjukUjian
-    };
+    return instance;
 }
 
 export function destroyPetunjukUjian() {
-    if (typeof pageCleanup === 'function') {
-        pageCleanup();
-        pageCleanup = null;
+    if (activeInstructionsInstance) {
+        activeInstructionsInstance.destroy();
+        activeInstructionsInstance = null;
     }
 }
