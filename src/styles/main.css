@@ -1809,3 +1809,271 @@ button.is-loading {
 }
 
 
+/* =========================================
+   LOGIN SISWA
+   ========================================= */
+
+.student-login-page {
+    min-height: 650px;
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 40px 20px;
+
+    background:
+        radial-gradient(
+            circle at top left,
+            rgba(59, 130, 246, 0.10),
+            transparent 35%
+        ),
+        #f1f5f9;
+}
+
+.student-login-card {
+    width: 100%;
+    max-width: 440px;
+
+    padding: 38px;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+
+    box-shadow: 0 15px 45px rgba(15, 23, 42, 0.08);
+}
+
+.student-login-logo {
+    width: 76px;
+    height: 76px;
+
+    margin: 0 auto 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 18px;
+    background: #eff6ff;
+
+    color: #1e40af;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.student-login-logo img {
+    width: 62px;
+    height: 62px;
+    object-fit: contain;
+}
+
+.student-login-title {
+    margin: 0;
+    text-align: center;
+
+    color: #1e293b;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.student-login-subtitle {
+    margin: 10px 0 28px;
+
+    text-align: center;
+    color: #64748b;
+
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* FORM */
+
+.student-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 19px;
+}
+
+.student-login-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.student-login-field label {
+    color: #334155;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.student-login-field input {
+    width: 100%;
+    height: 46px;
+
+    padding: 0 13px;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+
+    outline: none;
+
+    background: #ffffff;
+    color: #1e293b;
+
+    font-family: inherit;
+    font-size: 14px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.student-login-field input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.student-login-field input:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+/* PASSWORD */
+
+.student-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.student-password-wrapper input {
+    padding-right: 105px;
+}
+
+.student-password-toggle {
+    position: absolute;
+    right: 10px;
+
+    padding: 6px 8px;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+    color: #2563eb;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.student-password-toggle:hover {
+    background: #eff6ff;
+}
+
+/* TOMBOL LOGIN */
+
+.student-login-submit {
+    width: 100%;
+    min-height: 48px;
+
+    margin-top: 4px;
+    padding: 12px;
+
+    border: none;
+    border-radius: 9px;
+
+    background: #1e40af;
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+.student-login-submit:hover:not(:disabled) {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+.student-login-submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+/* INFORMASI */
+
+.student-login-help {
+    margin: 0;
+
+    text-align: center;
+    color: #94a3b8;
+
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+/* KEMBALI */
+
+.student-login-back {
+    display: block;
+
+    margin: 23px auto 0;
+    padding: 8px;
+
+    border: none;
+    background: transparent;
+
+    color: #64748b;
+    font-family: inherit;
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+.student-login-back:hover {
+    color: #1e40af;
+}
+
+/* FOOTER */
+
+.student-login-footer {
+    margin-top: 25px;
+    padding-top: 18px;
+
+    border-top: 1px solid #e2e8f0;
+
+    text-align: center;
+    color: #94a3b8;
+
+    font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 576px) {
+    .student-login-page {
+        min-height: 550px;
+        padding: 25px 15px;
+    }
+
+    .student-login-card {
+        padding: 27px 21px;
+        border-radius: 14px;
+    }
+
+    .student-login-title {
+        font-size: 22px;
+    }
+}
+
