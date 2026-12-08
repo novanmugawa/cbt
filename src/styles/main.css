@@ -11099,4 +11099,485 @@ button.is-loading {
 }
 
 
+/* =========================================
+   MANAJEMEN AKUN CBT ASTS
+========================================= */
+
+.cbt-account-management {
+    width: 100%;
+    color: #263449;
+}
+
+.cbt-account-page-header,
+.cbt-account-header-actions,
+.cbt-account-toolbar,
+.cbt-account-form-heading,
+.cbt-account-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.cbt-account-page-header {
+    margin-bottom: 22px;
+}
+
+.cbt-account-page-header h2 {
+    margin: 6px 0;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.cbt-account-page-header p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+.cbt-account-eyebrow {
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+.cbt-account-back,
+.cbt-account-add,
+.cbt-account-refresh,
+.cbt-account-actions button,
+.cbt-account-close,
+.cbt-account-cancel,
+.cbt-account-save {
+    padding: 10px 15px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cbt-account-back,
+.cbt-account-cancel,
+.cbt-account-close {
+    color: #334155;
+    background: #e9eef5;
+}
+
+.cbt-account-add,
+.cbt-account-save {
+    color: #fff;
+    background: #2459a6;
+}
+
+.cbt-account-refresh,
+.cbt-account-actions button {
+    color: #2459a6;
+    background: #edf4ff;
+}
+
+.cbt-account-actions button:last-child {
+    color: #a12b2b;
+    background: #fff0f0;
+}
+
+.cbt-account-security-banner {
+    padding: 15px 18px;
+    margin-bottom: 20px;
+    color: #79551b;
+    background: #fff8e8;
+    border: 1px solid #f3e5bf;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.cbt-account-stats {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.cbt-account-stat {
+    padding: 17px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 10px;
+}
+
+.cbt-account-stat span {
+    display: block;
+    color: #718096;
+    font-size: 11px;
+}
+
+.cbt-account-stat strong {
+    display: block;
+    margin-top: 8px;
+    color: #243b60;
+    font-size: 24px;
+}
+
+.cbt-account-panel {
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+}
+
+.cbt-account-toolbar {
+    margin-bottom: 17px;
+}
+
+.cbt-account-toolbar h3 {
+    margin: 0 0 5px;
+    font-size: 17px;
+}
+
+.cbt-account-result-count {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.cbt-account-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 190px 160px;
+    gap: 10px;
+    margin-bottom: 17px;
+}
+
+.cbt-account-filters input,
+.cbt-account-filters select {
+    min-width: 0;
+    width: 100%;
+    padding: 11px 12px;
+    color: #334155;
+    background: #fff;
+    border: 1px solid #dce3ec;
+    border-radius: 7px;
+    outline: none;
+    font-size: 12px;
+}
+
+.cbt-account-filters input:focus,
+.cbt-account-filters select:focus {
+    border-color: #4785d8;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+}
+
+.cbt-account-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.cbt-account-table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.cbt-account-table th,
+.cbt-account-table td {
+    padding: 12px 10px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.cbt-account-table th {
+    color: #64748b;
+    background: #f8fafc;
+    font-weight: 750;
+}
+
+.cbt-account-table td {
+    color: #475569;
+}
+
+.cbt-account-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 150px;
+}
+
+.cbt-account-avatar {
+    display: flex;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    color: #2459a6;
+    background: #eaf2ff;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.cbt-account-person strong {
+    display: block;
+    color: #334155;
+    font-size: 12px;
+}
+
+.cbt-account-person small {
+    display: block;
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.cbt-account-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 750;
+}
+
+.cbt-account-status.active {
+    color: #17643d;
+    background: #e9f8ef;
+}
+
+.cbt-account-status.inactive {
+    color: #a12b2b;
+    background: #fff0f0;
+}
+
+.cbt-account-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.cbt-account-actions button {
+    padding: 7px 9px;
+    font-size: 10px;
+}
+
+.cbt-account-empty {
+    padding: 25px !important;
+    color: #94a3b8 !important;
+    text-align: center !important;
+}
+
+.cbt-account-mobile-list {
+    display: none;
+}
+
+.cbt-account-form {
+    padding: 23px;
+    margin-top: 22px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+}
+
+.cbt-account-form[hidden] {
+    display: none !important;
+}
+
+.cbt-account-form-heading {
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.cbt-account-form-heading h3 {
+    margin: 5px 0 0;
+    font-size: 19px;
+}
+
+.cbt-account-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.cbt-account-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.cbt-account-field input,
+.cbt-account-field select {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 12px;
+    color: #263449;
+    background: #fff;
+    border: 1px solid #dce3ec;
+    border-radius: 7px;
+    outline: none;
+    font: inherit;
+    font-weight: 400;
+}
+
+.cbt-account-field input:focus,
+.cbt-account-field select:focus {
+    border-color: #4785d8;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+}
+
+.cbt-account-field small {
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.cbt-account-security-note {
+    padding: 15px;
+    margin-top: 20px;
+    color: #475569;
+    background: #f1f6ff;
+    border: 1px solid #e1ebfc;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.cbt-account-security-note p {
+    margin: 7px 0 0;
+    color: #64748b;
+    line-height: 1.7;
+}
+
+.cbt-account-form-error {
+    margin-top: 16px;
+}
+
+.cbt-account-error {
+    padding: 12px 15px;
+    color: #a12b2b;
+    background: #fff0f0;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.cbt-account-error ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.cbt-account-success {
+    padding: 12px 15px;
+    color: #17643d;
+    background: #e9f8ef;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.cbt-account-form-actions {
+    justify-content: flex-end;
+    padding-top: 20px;
+}
+
+.cbt-account-save:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 1100px) {
+    .cbt-account-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 800px) {
+    .cbt-account-filters {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .cbt-account-filters input {
+        grid-column: 1 / -1;
+    }
+
+    .cbt-account-table-wrap {
+        display: none;
+    }
+
+    .cbt-account-mobile-list {
+        display: grid;
+        gap: 12px;
+    }
+
+    .cbt-account-mobile-card {
+        padding: 15px;
+        border: 1px solid #e5eaf1;
+        border-radius: 10px;
+    }
+
+    .cbt-account-mobile-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .cbt-account-mobile-details {
+        display: grid;
+        gap: 6px;
+        margin: 14px 0;
+        color: #64748b;
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 600px) {
+    .cbt-account-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cbt-account-header-actions {
+        width: 100%;
+    }
+
+    .cbt-account-header-actions button {
+        flex: 1;
+    }
+
+    .cbt-account-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cbt-account-panel,
+    .cbt-account-form {
+        padding: 15px;
+    }
+
+    .cbt-account-form-grid,
+    .cbt-account-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-account-filters input {
+        grid-column: auto;
+    }
+
+    .cbt-account-form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .cbt-account-form-actions button {
+        width: 100%;
+    }
+
+    .cbt-account-mobile-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+
 
