@@ -1,0 +1,20 @@
+
+{
+  "name": "cbt-asts-smk-muhammadiyah-3-wates",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sistem CBT Asesmen Sumatif Tengah Semester SMK Muhammadiyah 3 Wates Tahun Pelajaran 2026/2027",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}
