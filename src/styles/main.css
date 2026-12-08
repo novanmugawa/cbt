@@ -15569,3 +15569,536 @@ button.is-loading {
         flex-direction: column;
     }
 }
+
+
+/* =========================================
+   RIWAYAT PELANGGARAN PROKTOR
+========================================= */
+
+.cbt-violation-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: 100%;
+    color: #17243b;
+}
+
+.cbt-violation-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.cbt-violation-breadcrumb {
+    margin-bottom: 8px;
+    color: #8490a3;
+    font-size: 12px;
+}
+
+.cbt-violation-heading h1 {
+    margin: 0 0 7px;
+    font-size: 25px;
+    font-weight: 800;
+    color: #17243b;
+}
+
+.cbt-violation-heading p {
+    margin: 0;
+    color: #758197;
+    font-size: 13px;
+}
+
+.cbt-violation-heading-actions {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.cbt-violation-primary-btn,
+.cbt-violation-secondary-btn,
+.cbt-violation-reset,
+.cbt-violation-detail-btn {
+    border: 0;
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.cbt-violation-primary-btn {
+    color: #fff;
+    background: #2457d6;
+}
+
+.cbt-violation-primary-btn:hover {
+    background: #1744b4;
+}
+
+.cbt-violation-secondary-btn {
+    color: #43516a;
+    background: #fff;
+    border: 1px solid #e1e6ef;
+}
+
+.cbt-violation-secondary-btn:hover {
+    background: #f3f6fb;
+}
+
+.cbt-violation-summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.cbt-violation-summary-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 17px;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    box-shadow: 0 3px 12px rgba(20, 40, 80, 0.035);
+}
+
+.cbt-violation-summary-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.cbt-violation-summary-icon.total {
+    color: #2457d6;
+    background: #eaf0ff;
+}
+
+.cbt-violation-summary-icon.low {
+    color: #15966b;
+    background: #e4f8f0;
+}
+
+.cbt-violation-summary-icon.medium {
+    color: #c27a0b;
+    background: #fff4dc;
+}
+
+.cbt-violation-summary-icon.high {
+    color: #d13c4b;
+    background: #ffeaed;
+}
+
+.cbt-violation-summary-icon.participants {
+    color: #7952c8;
+    background: #f1eaff;
+}
+
+.cbt-violation-summary-card div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.cbt-violation-summary-card span {
+    color: #778399;
+    font-size: 11px;
+}
+
+.cbt-violation-summary-card strong {
+    color: #17243b;
+    font-size: 23px;
+    line-height: 1;
+}
+
+.cbt-violation-panel {
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(20, 40, 80, 0.035);
+}
+
+.cbt-violation-panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 21px 14px;
+}
+
+.cbt-violation-panel-heading h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    color: #17243b;
+}
+
+.cbt-violation-panel-heading p {
+    margin: 0;
+    color: #8490a3;
+    font-size: 12px;
+}
+
+.cbt-violation-filters {
+    display: flex;
+    gap: 10px;
+    padding: 0 21px 17px;
+    flex-wrap: wrap;
+}
+
+.cbt-violation-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 220px;
+    padding: 0 12px;
+    height: 40px;
+    border: 1px solid #e1e6ef;
+    border-radius: 9px;
+    color: #8490a3;
+}
+
+.cbt-violation-search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    color: #17243b;
+    font-size: 12px;
+    background: transparent;
+}
+
+.cbt-violation-filters select {
+    min-width: 160px;
+    padding: 0 11px;
+    height: 40px;
+    border: 1px solid #e1e6ef;
+    border-radius: 9px;
+    color: #43516a;
+    background: #fff;
+    font-size: 12px;
+}
+
+.cbt-violation-reset {
+    color: #52627c;
+    background: #f0f3f8;
+}
+
+.cbt-violation-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.cbt-violation-table {
+    width: 100%;
+    min-width: 1050px;
+    border-collapse: collapse;
+}
+
+.cbt-violation-table th {
+    padding: 13px 12px;
+    color: #758197;
+    background: #f7f9fc;
+    border-top: 1px solid #edf0f5;
+    border-bottom: 1px solid #edf0f5;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.cbt-violation-table td {
+    padding: 13px 12px;
+    border-bottom: 1px solid #f0f2f6;
+    color: #45536b;
+    font-size: 11px;
+    vertical-align: middle;
+}
+
+.cbt-violation-table tbody tr:hover {
+    background: #fafbfd;
+}
+
+.cbt-violation-number {
+    color: #98a3b5 !important;
+}
+
+.cbt-violation-student,
+.cbt-violation-exam,
+.cbt-violation-date {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cbt-violation-student strong,
+.cbt-violation-exam strong,
+.cbt-violation-date strong {
+    color: #263650;
+    font-size: 11px;
+}
+
+.cbt-violation-student span,
+.cbt-violation-exam span,
+.cbt-violation-date span {
+    color: #8a95a7;
+    font-size: 10px;
+}
+
+.cbt-violation-type {
+    display: inline-block;
+    color: #52627c;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.cbt-violation-severity {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cbt-violation-severity-low {
+    color: #12845e;
+    background: #e5f8f0;
+}
+
+.cbt-violation-severity-medium {
+    color: #a66a08;
+    background: #fff3d9;
+}
+
+.cbt-violation-severity-high {
+    color: #c83242;
+    background: #ffeaed;
+}
+
+.cbt-violation-description {
+    display: block;
+    max-width: 180px;
+    overflow: hidden;
+    color: #78849a;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cbt-violation-detail-btn {
+    padding: 7px 10px;
+    color: #2457d6;
+    background: #edf2ff;
+    white-space: nowrap;
+}
+
+.cbt-violation-detail-btn:hover {
+    background: #dfe8ff;
+}
+
+.cbt-violation-mobile-list {
+    display: none;
+}
+
+.cbt-violation-empty,
+.cbt-violation-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 55px 20px;
+    color: #8490a3;
+    text-align: center;
+    font-size: 12px;
+}
+
+.cbt-violation-empty strong {
+    color: #33435e;
+    font-size: 14px;
+}
+
+.cbt-violation-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    color: #15966b;
+    background: #e4f8f0;
+    font-size: 23px;
+}
+
+.cbt-violation-footer-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    color: #64728a;
+    background: #f2f6fc;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.cbt-violation-footer-note span {
+    color: #2457d6;
+    font-weight: 800;
+}
+
+@media (max-width: 1100px) {
+    .cbt-violation-summary {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .cbt-violation-page {
+        gap: 16px;
+    }
+
+    .cbt-violation-heading {
+        flex-direction: column;
+    }
+
+    .cbt-violation-heading h1 {
+        font-size: 21px;
+    }
+
+    .cbt-violation-heading-actions {
+        width: 100%;
+    }
+
+    .cbt-violation-heading-actions button {
+        flex: 1;
+    }
+
+    .cbt-violation-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .cbt-violation-summary-card {
+        padding: 12px;
+        gap: 9px;
+    }
+
+    .cbt-violation-summary-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+
+    .cbt-violation-summary-card span {
+        font-size: 10px;
+    }
+
+    .cbt-violation-summary-card strong {
+        font-size: 20px;
+    }
+
+    .cbt-violation-panel-heading {
+        padding: 16px 14px 12px;
+    }
+
+    .cbt-violation-filters {
+        flex-direction: column;
+        padding: 0 14px 14px;
+    }
+
+    .cbt-violation-search,
+    .cbt-violation-filters select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .cbt-violation-table-wrapper {
+        display: none;
+    }
+
+    .cbt-violation-mobile-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 0 12px 14px;
+    }
+
+    .cbt-violation-mobile-card {
+        padding: 14px;
+        border: 1px solid #e9edf4;
+        border-radius: 11px;
+        background: #fff;
+    }
+
+    .cbt-violation-mobile-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 13px;
+    }
+
+    .cbt-violation-mobile-top div {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .cbt-violation-mobile-top strong {
+        color: #263650;
+        font-size: 12px;
+    }
+
+    .cbt-violation-mobile-top span:not(.cbt-violation-severity) {
+        color: #8a95a7;
+        font-size: 10px;
+    }
+
+    .cbt-violation-mobile-info {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .cbt-violation-mobile-info div {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .cbt-violation-mobile-info span {
+        color: #8a95a7;
+        font-size: 10px;
+    }
+
+    .cbt-violation-mobile-info strong {
+        color: #43516a;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+    }
+
+    .cbt-violation-mobile-card p {
+        margin: 13px 0;
+        padding: 10px;
+        border-radius: 8px;
+        color: #64728a;
+        background: #f7f9fc;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .cbt-violation-mobile-card .cbt-violation-detail-btn {
+        width: 100%;
+    }
+}
