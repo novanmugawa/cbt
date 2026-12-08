@@ -898,3 +898,176 @@ button.is-loading {
     }
 }
 
+
+/* ==========================================
+   CBT ASTS - NOTIFICATION COMPONENT
+========================================== */
+
+.cbt-notification-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(390px, calc(100vw - 32px));
+    pointer-events: none;
+}
+
+/* Notification Card */
+
+.cbt-notification {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.13);
+    opacity: 0;
+    transform: translateX(25px);
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
+    pointer-events: auto;
+}
+
+.cbt-notification.is-visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.cbt-notification.is-removing {
+    opacity: 0;
+    transform: translateX(25px);
+}
+
+/* Icon */
+
+.cbt-notification-icon {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+/* Content */
+
+.cbt-notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-notification-title {
+    display: block;
+    margin-bottom: 4px;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.cbt-notification-message {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+/* Close Button */
+
+.cbt-notification-close {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 21px;
+    cursor: pointer;
+}
+
+.cbt-notification-close:hover {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+/* Success */
+
+.cbt-notification-success {
+    border-left: 4px solid #16a34a;
+}
+
+.cbt-notification-success .cbt-notification-icon {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+/* Error */
+
+.cbt-notification-error {
+    border-left: 4px solid #dc2626;
+}
+
+.cbt-notification-error .cbt-notification-icon {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+/* Warning */
+
+.cbt-notification-warning {
+    border-left: 4px solid #d97706;
+}
+
+.cbt-notification-warning .cbt-notification-icon {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+/* Info */
+
+.cbt-notification-info {
+    border-left: 4px solid #2563eb;
+}
+
+.cbt-notification-info .cbt-notification-icon {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* Mobile */
+
+@media (max-width: 480px) {
+    .cbt-notification-container {
+        top: 12px;
+        right: 12px;
+        width: calc(100vw - 24px);
+    }
+
+    .cbt-notification {
+        padding: 13px;
+        gap: 10px;
+    }
+
+    .cbt-notification-message {
+        font-size: 12px;
+    }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .cbt-notification {
+        transition: none;
+    }
+}
+
