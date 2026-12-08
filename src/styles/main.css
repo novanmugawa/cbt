@@ -2405,3 +2405,398 @@ button.is-loading {
         padding: 9px 6px;
     }
 }
+
+
+/* =========================================
+   KONFIRMASI UJIAN
+   ========================================= */
+
+.exam-confirm-page {
+    width: 100%;
+    min-height: 650px;
+    padding: 35px 20px;
+
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+
+    background: #f1f5f9;
+}
+
+.exam-confirm-card {
+    width: 100%;
+    max-width: 760px;
+
+    padding: 32px;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+
+    box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+}
+
+/* HEADER */
+
+.exam-confirm-header {
+    text-align: center;
+    padding-bottom: 25px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.exam-confirm-badge {
+    display: inline-block;
+    padding: 7px 12px;
+
+    border-radius: 20px;
+    background: #dbeafe;
+    color: #1e40af;
+
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+}
+
+.exam-confirm-title {
+    margin: 15px 0 8px;
+
+    color: #1e293b;
+    font-size: 24px;
+    font-weight: 750;
+}
+
+.exam-confirm-subtitle {
+    margin: 0;
+
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* SECTION */
+
+.exam-confirm-section {
+    margin-top: 25px;
+}
+
+.exam-confirm-section-title {
+    margin: 0 0 15px;
+
+    color: #1e293b;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* IDENTITAS */
+
+.exam-confirm-identity {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+    padding: 16px;
+
+    border: 1px solid #dbeafe;
+    border-radius: 11px;
+    background: #eff6ff;
+}
+
+.exam-confirm-avatar {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+    background: #1e40af;
+    color: #ffffff;
+
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.exam-confirm-identity-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.exam-confirm-student-name {
+    color: #1e293b;
+    font-size: 15px;
+}
+
+.exam-confirm-student-class {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.exam-confirm-info-list {
+    margin-top: 13px;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.exam-confirm-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+
+    padding: 12px 14px;
+
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.exam-confirm-info-row:last-child {
+    border-bottom: none;
+}
+
+.exam-confirm-info-label {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.exam-confirm-info-value {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 650;
+    text-align: right;
+}
+
+/* PILIHAN UJIAN */
+
+.exam-confirm-label {
+    display: block;
+    margin-bottom: 8px;
+
+    color: #334155;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.exam-confirm-select {
+    width: 100%;
+    min-height: 47px;
+
+    padding: 10px 13px;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+
+    background: #ffffff;
+    color: #334155;
+
+    font-family: inherit;
+    font-size: 13px;
+
+    outline: none;
+}
+
+.exam-confirm-select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.exam-confirm-select:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.exam-confirm-empty {
+    margin: 9px 0 0;
+
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.exam-confirm-detail {
+    margin-top: 13px;
+    padding: 14px;
+
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    background: #f8fbff;
+}
+
+.exam-confirm-detail[hidden] {
+    display: none;
+}
+
+.exam-confirm-detail .exam-confirm-info-list {
+    margin-top: 0;
+}
+
+.exam-confirm-description {
+    margin: 12px 0 0;
+
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* TATA TERTIB */
+
+.exam-confirm-rules {
+    margin-top: 25px;
+    padding: 18px;
+
+    border: 1px solid #fde68a;
+    border-radius: 11px;
+    background: #fffbeb;
+}
+
+.exam-confirm-rules .exam-confirm-section-title {
+    color: #92400e;
+}
+
+.exam-confirm-rules ul {
+    margin: 0;
+    padding-left: 20px;
+
+    color: #78350f;
+    font-size: 12px;
+    line-height: 1.9;
+}
+
+/* PERSETUJUAN */
+
+.exam-confirm-agreement {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+
+    margin-top: 22px;
+    padding: 15px;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+
+    cursor: pointer;
+}
+
+.exam-confirm-agreement input {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+
+    margin-top: 2px;
+    accent-color: #1e40af;
+}
+
+.exam-confirm-agreement span {
+    color: #475569;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+/* VALIDASI */
+
+.exam-confirm-validation {
+    min-height: 18px;
+    margin: 12px 0 0;
+
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* ACTIONS */
+
+.exam-confirm-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin-top: 18px;
+}
+
+.exam-confirm-back,
+.exam-confirm-continue {
+    min-height: 45px;
+    padding: 11px 18px;
+
+    border: 1px solid transparent;
+    border-radius: 9px;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.exam-confirm-back {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+
+.exam-confirm-back:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+
+.exam-confirm-continue {
+    background: #1e40af;
+    color: #ffffff;
+}
+
+.exam-confirm-continue:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.exam-confirm-back:disabled,
+.exam-confirm-continue:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* FOOTER */
+
+.exam-confirm-footer {
+    margin-top: 25px;
+    padding-top: 17px;
+
+    border-top: 1px solid #e2e8f0;
+
+    text-align: center;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 576px) {
+    .exam-confirm-page {
+        min-height: 550px;
+        padding: 18px 12px;
+    }
+
+    .exam-confirm-card {
+        padding: 21px 16px;
+        border-radius: 12px;
+    }
+
+    .exam-confirm-title {
+        font-size: 20px;
+    }
+
+    .exam-confirm-info-row {
+        align-items: flex-start;
+    }
+
+    .exam-confirm-actions {
+        flex-direction: column-reverse;
+    }
+
+    .exam-confirm-back,
+    .exam-confirm-continue {
+        width: 100%;
+    }
+}
