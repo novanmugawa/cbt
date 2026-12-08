@@ -12213,4 +12213,420 @@ button.is-loading {
 }
 
 
+/* =========================================
+   DAFTAR UJIAN GURU
+========================================= */
+
+.cbt-guru-exam-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    color: #17243b;
+    padding-bottom: 25px;
+}
+
+.cbt-guru-exam-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 15px;
+}
+
+.cbt-guru-back-button {
+    display: block;
+    margin-bottom: 13px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #3970bd;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-guru-exam-page-header h1 {
+    margin: 0 0 7px;
+    color: #1d2e49;
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.cbt-guru-exam-page-header p {
+    margin: 0;
+    color: #8290a4;
+    font-size: 12px;
+}
+
+.cbt-guru-refresh-button {
+    padding: 10px 15px;
+    border: 1px solid #dce6f4;
+    border-radius: 8px;
+    background: white;
+    color: #3569b1;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-guru-exam-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.cbt-guru-exam-summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 19px;
+    background: white;
+    border: 1px solid #e8edf4;
+    border-radius: 12px;
+}
+
+.cbt-guru-exam-summary-card span {
+    color: #8290a4;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cbt-guru-exam-summary-card strong {
+    color: #1d2e49;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.cbt-guru-exam-summary-card.scheduled strong {
+    color: #c48a24;
+}
+
+.cbt-guru-exam-summary-card.ongoing strong {
+    color: #3477c4;
+}
+
+.cbt-guru-exam-summary-card.completed strong {
+    color: #219365;
+}
+
+.cbt-guru-exam-filter {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 220px 180px;
+    gap: 10px;
+    padding: 15px;
+    background: white;
+    border: 1px solid #e8edf4;
+    border-radius: 12px;
+}
+
+.cbt-guru-exam-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 0 12px;
+    border: 1px solid #dfe6ef;
+    border-radius: 8px;
+}
+
+.cbt-guru-exam-search span {
+    color: #8796aa;
+    font-size: 21px;
+}
+
+.cbt-guru-exam-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #34445d;
+    font-size: 12px;
+}
+
+.cbt-guru-exam-filter select {
+    width: 100%;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid #dfe6ef;
+    border-radius: 8px;
+    background: white;
+    color: #53647b;
+    font-size: 11px;
+    outline-color: #7da7e7;
+}
+
+.cbt-guru-exam-result-info {
+    color: #8a98aa;
+    font-size: 11px;
+}
+
+.cbt-guru-exam-result-info strong {
+    color: #34445d;
+}
+
+.cbt-guru-exam-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.cbt-guru-exam-card {
+    min-width: 0;
+    padding: 19px;
+    background: white;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    box-shadow: 0 4px 15px rgba(20, 40, 80, .035);
+    transition: .2s ease;
+}
+
+.cbt-guru-exam-card:hover {
+    border-color: #bfd2ef;
+    box-shadow: 0 8px 23px rgba(20, 40, 80, .07);
+}
+
+.cbt-guru-exam-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 13px;
+}
+
+.cbt-guru-exam-subject {
+    color: #3970bd;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+.cbt-guru-exam-card h3 {
+    margin: 0 0 15px;
+    color: #26364f;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.5;
+}
+
+.cbt-guru-exam-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.cbt-guru-exam-meta > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #738299;
+    font-size: 11px;
+}
+
+.cbt-guru-exam-meta > div span:first-child {
+    width: 16px;
+    color: #8aa3c5;
+    text-align: center;
+}
+
+.cbt-guru-exam-progress {
+    padding: 15px 0;
+}
+
+.cbt-guru-exam-progress > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #8996a8;
+    font-size: 10px;
+}
+
+.cbt-guru-exam-progress strong {
+    color: #34445d;
+}
+
+.cbt-guru-progress-track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #edf1f6;
+}
+
+.cbt-guru-progress-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #3970bd, #6a9de0);
+}
+
+.cbt-guru-exam-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.cbt-guru-exam-card-actions button {
+    flex: 1;
+    min-width: 75px;
+    padding: 9px 7px;
+    border: 1px solid #e0e8f3;
+    border-radius: 7px;
+    background: #f8faff;
+    color: #526782;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.cbt-guru-exam-card-actions .cbt-guru-exam-detail {
+    color: #326bb8;
+    background: #edf4ff;
+    border-color: #dce9fc;
+}
+
+.cbt-guru-exam-card-actions .cbt-guru-exam-monitor {
+    color: #a16a1c;
+    background: #fff7e9;
+    border-color: #f5e7ca;
+}
+
+.cbt-guru-exam-card-actions .cbt-guru-exam-result {
+    color: #16835a;
+    background: #eaf8f0;
+    border-color: #d8f0e2;
+}
+
+.cbt-guru-exam-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    grid-column: 1 / -1;
+    min-height: 230px;
+    padding: 25px;
+    border: 1px dashed #dce4ef;
+    border-radius: 12px;
+    background: white;
+    text-align: center;
+}
+
+.cbt-guru-exam-empty > div {
+    color: #9aabc2;
+    font-size: 38px;
+}
+
+.cbt-guru-exam-empty strong {
+    color: #465a76;
+    font-size: 13px;
+}
+
+.cbt-guru-exam-empty span {
+    color: #94a0b1;
+    font-size: 11px;
+}
+
+.cbt-guru-exam-footer {
+    padding-top: 15px;
+    border-top: 1px solid #e8edf4;
+    color: #9aa5b4;
+    font-size: 10px;
+}
+
+.cbt-guru-exam-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    border-radius: 13px;
+    background: rgba(255,255,255,.8);
+    color: #326bb8;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.cbt-guru-exam-loading span {
+    width: 19px;
+    height: 19px;
+    border: 2px solid #dce7f8;
+    border-top-color: #326bb8;
+    border-radius: 50%;
+    animation: cbtGuruExamSpin .7s linear infinite;
+}
+
+@keyframes cbtGuruExamSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+    .cbt-guru-exam-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cbt-guru-exam-filter {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .cbt-guru-exam-search {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 600px) {
+    .cbt-guru-exam-page {
+        gap: 14px;
+    }
+
+    .cbt-guru-exam-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cbt-guru-exam-page-header h1 {
+        font-size: 22px;
+    }
+
+    .cbt-guru-refresh-button {
+        width: 100%;
+    }
+
+    .cbt-guru-exam-summary {
+        gap: 9px;
+    }
+
+    .cbt-guru-exam-summary-card {
+        padding: 14px;
+    }
+
+    .cbt-guru-exam-summary-card strong {
+        font-size: 23px;
+    }
+
+    .cbt-guru-exam-filter {
+        grid-template-columns: 1fr;
+        padding: 11px;
+    }
+
+    .cbt-guru-exam-search {
+        grid-column: auto;
+    }
+
+    .cbt-guru-exam-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-guru-exam-card {
+        padding: 15px;
+    }
+}
+
+
 
