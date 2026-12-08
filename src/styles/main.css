@@ -1267,3 +1267,227 @@ button.is-loading {
         transition: none;
     }
 }
+
+
+/* =========================================
+   BUTTON COMPONENT
+   ========================================= */
+
+.cbt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    border: 1px solid transparent;
+    border-radius: 9px;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    user-select: none;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+
+    outline: none;
+    text-decoration: none;
+}
+
+.cbt-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.cbt-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.cbt-btn:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.25);
+    outline-offset: 2px;
+}
+
+.cbt-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* UKURAN */
+
+.cbt-btn-small {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 12px;
+    border-radius: 7px;
+}
+
+.cbt-btn-medium {
+    min-height: 40px;
+    padding: 9px 17px;
+    font-size: 14px;
+}
+
+.cbt-btn-large {
+    min-height: 48px;
+    padding: 12px 22px;
+    font-size: 15px;
+    border-radius: 10px;
+}
+
+/* VARIAN TOMBOL */
+
+.cbt-btn-primary {
+    background: #1e40af;
+    color: #ffffff;
+    border-color: #1e40af;
+}
+
+.cbt-btn-primary:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 12px rgba(30, 64, 175, 0.2);
+}
+
+.cbt-btn-secondary {
+    background: #e2e8f0;
+    color: #334155;
+    border-color: #e2e8f0;
+}
+
+.cbt-btn-secondary:hover:not(:disabled) {
+    background: #cbd5e1;
+}
+
+.cbt-btn-success {
+    background: #15803d;
+    color: #ffffff;
+    border-color: #15803d;
+}
+
+.cbt-btn-success:hover:not(:disabled) {
+    background: #166534;
+}
+
+.cbt-btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+}
+
+.cbt-btn-danger:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.cbt-btn-warning {
+    background: #f59e0b;
+    color: #422006;
+    border-color: #f59e0b;
+}
+
+.cbt-btn-warning:hover:not(:disabled) {
+    background: #d97706;
+}
+
+.cbt-btn-outline {
+    background: transparent;
+    color: #1e40af;
+    border-color: #1e40af;
+}
+
+.cbt-btn-outline:hover:not(:disabled) {
+    background: #eff6ff;
+}
+
+.cbt-btn-ghost {
+    background: transparent;
+    color: #475569;
+    border-color: transparent;
+}
+
+.cbt-btn-ghost:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+/* IKON */
+
+.cbt-btn .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.cbt-btn .btn-label {
+    display: inline-block;
+}
+
+/* FULL WIDTH */
+
+.cbt-btn-full {
+    width: 100%;
+}
+
+/* LOADING */
+
+.cbt-btn.is-loading {
+    cursor: wait;
+    pointer-events: none;
+}
+
+.btn-spinner {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: currentColor;
+    border-radius: 50%;
+
+    animation: cbt-button-spin 0.7s linear infinite;
+}
+
+.cbt-btn-secondary .btn-spinner,
+.cbt-btn-outline .btn-spinner,
+.cbt-btn-ghost .btn-spinner {
+    border-color: rgba(30, 64, 175, 0.2);
+    border-top-color: currentColor;
+}
+
+@keyframes cbt-button-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 576px) {
+    .cbt-btn {
+        font-size: 13px;
+    }
+
+    .cbt-btn-large {
+        min-height: 44px;
+        padding: 10px 17px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cbt-btn {
+        transition: none;
+    }
+
+    .btn-spinner {
+        animation-duration: 1.5s;
+    }
+}
+
