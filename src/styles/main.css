@@ -11580,4 +11580,637 @@ button.is-loading {
 }
 
 
+/* =========================================
+   DASHBOARD GURU
+========================================= */
+
+.cbt-guru-dashboard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    color: #17243b;
+    padding-bottom: 24px;
+}
+
+.cbt-guru-welcome {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 30px;
+    color: white;
+    border-radius: 18px;
+    background: linear-gradient(120deg, #142d59, #2459a8);
+    box-shadow: 0 12px 30px rgba(25, 62, 120, .15);
+}
+
+.cbt-guru-eyebrow {
+    display: inline-block;
+    margin-bottom: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #b9d5ff;
+}
+
+.cbt-guru-welcome h1 {
+    margin: 0 0 10px;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.cbt-guru-welcome p {
+    margin: 0;
+    color: #e0eaff;
+    line-height: 1.7;
+}
+
+.cbt-guru-period {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 20px;
+}
+
+.cbt-guru-period span {
+    padding: 7px 11px;
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+.cbt-guru-welcome-icon {
+    display: grid;
+    place-items: center;
+    width: 90px;
+    height: 90px;
+    flex-shrink: 0;
+    border-radius: 22px;
+    background: rgba(255,255,255,.13);
+    font-size: 48px;
+}
+
+.cbt-guru-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.cbt-guru-toolbar h2,
+.cbt-guru-panel h2 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.cbt-guru-toolbar p,
+.cbt-guru-panel-header p {
+    margin: 0;
+    color: #718096;
+    font-size: 12px;
+}
+
+.cbt-guru-toolbar-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.cbt-guru-refresh,
+.cbt-guru-logout {
+    padding: 10px 14px;
+    border: 1px solid #dce4ef;
+    border-radius: 8px;
+    background: white;
+    color: #34445d;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-guru-logout {
+    color: #c03945;
+    border-color: #f2d4d7;
+}
+
+.cbt-guru-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.cbt-guru-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 20px 17px;
+    background: white;
+    border: 1px solid #e9eef5;
+    border-radius: 13px;
+    box-shadow: 0 4px 15px rgba(20, 40, 80, .035);
+}
+
+.cbt-guru-stat-icon {
+    display: grid;
+    place-items: center;
+    width: 43px;
+    height: 43px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.cbt-guru-stat-card.blue .cbt-guru-stat-icon {
+    color: #2861bb;
+    background: #eaf2ff;
+}
+
+.cbt-guru-stat-card.purple .cbt-guru-stat-icon {
+    color: #7650bd;
+    background: #f1eaff;
+}
+
+.cbt-guru-stat-card.orange .cbt-guru-stat-icon {
+    color: #d77a21;
+    background: #fff2df;
+}
+
+.cbt-guru-stat-card.green .cbt-guru-stat-icon {
+    color: #16865a;
+    background: #e4f7ee;
+}
+
+.cbt-guru-stat-card > div:last-child {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 4px;
+}
+
+.cbt-guru-stat-card span {
+    color: #718096;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cbt-guru-stat-card strong {
+    color: #17243b;
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.cbt-guru-stat-card small {
+    color: #96a0af;
+    font-size: 10px;
+}
+
+.cbt-guru-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.cbt-guru-quick-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 17px;
+    text-align: left;
+    background: white;
+    border: 1px solid #e7edf5;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.cbt-guru-quick-card:hover {
+    transform: translateY(-2px);
+    border-color: #9bb9e8;
+    box-shadow: 0 7px 20px rgba(25, 62, 120, .07);
+}
+
+.cbt-guru-quick-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    font-size: 20px;
+}
+
+.cbt-guru-quick-icon.blue {
+    color: #2861bb;
+    background: #eaf2ff;
+}
+
+.cbt-guru-quick-icon.orange {
+    color: #d77a21;
+    background: #fff2df;
+}
+
+.cbt-guru-quick-icon.green {
+    color: #16865a;
+    background: #e4f7ee;
+}
+
+.cbt-guru-quick-card > span:nth-child(2) {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+}
+
+.cbt-guru-quick-card strong {
+    color: #26364f;
+    font-size: 12px;
+}
+
+.cbt-guru-quick-card small {
+    color: #8592a5;
+    font-size: 10px;
+}
+
+.cbt-guru-quick-card > b {
+    color: #8c9bb0;
+    font-size: 18px;
+}
+
+.cbt-guru-content-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.cbt-guru-panel {
+    min-width: 0;
+    padding: 20px;
+    background: white;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    box-shadow: 0 4px 15px rgba(20, 40, 80, .035);
+}
+
+.cbt-guru-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.cbt-guru-panel-header button {
+    border: 0;
+    background: transparent;
+    color: #2861bb;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-guru-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.cbt-guru-table {
+    width: 100%;
+    min-width: 550px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.cbt-guru-table th {
+    padding: 12px 10px;
+    color: #8190a5;
+    background: #f7f9fc;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.cbt-guru-table td {
+    padding: 13px 10px;
+    border-bottom: 1px solid #edf0f5;
+    color: #526176;
+    font-size: 11px;
+}
+
+.cbt-guru-exam-title {
+    color: #24344e;
+    font-weight: 700;
+}
+
+.cbt-guru-table td small {
+    display: block;
+    margin-top: 4px;
+    color: #98a2b2;
+}
+
+.cbt-guru-status {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cbt-guru-status.draft {
+    color: #65748b;
+    background: #edf0f4;
+}
+
+.cbt-guru-status.scheduled {
+    color: #94620e;
+    background: #fff4d9;
+}
+
+.cbt-guru-status.ongoing {
+    color: #1764b1;
+    background: #e6f1ff;
+}
+
+.cbt-guru-status.completed,
+.cbt-guru-status.published {
+    color: #168052;
+    background: #e2f6eb;
+}
+
+.cbt-guru-status.cancelled {
+    color: #bd3944;
+    background: #fdebed;
+}
+
+.cbt-guru-status.default {
+    color: #65748b;
+    background: #edf0f4;
+}
+
+.cbt-guru-action {
+    padding: 6px 10px;
+    border: 1px solid #dce7f8;
+    border-radius: 6px;
+    background: #f3f7ff;
+    color: #2861bb;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-guru-empty {
+    padding: 30px !important;
+    color: #98a2b2 !important;
+    text-align: center;
+}
+
+.cbt-guru-count {
+    display: grid;
+    place-items: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 9px;
+    background: #fff1df;
+    color: #c97820;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.cbt-guru-grading-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.cbt-guru-grading-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.cbt-guru-grading-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: #fff2df;
+    color: #d77a21;
+    font-size: 17px;
+}
+
+.cbt-guru-grading-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-guru-grading-info strong {
+    color: #34445d;
+    font-size: 11px;
+}
+
+.cbt-guru-grading-info span {
+    color: #63738a;
+    font-size: 10px;
+}
+
+.cbt-guru-grading-info small {
+    color: #9aa5b4;
+    font-size: 9px;
+}
+
+.cbt-guru-grade-button {
+    padding: 7px 9px;
+    border: 0;
+    border-radius: 6px;
+    background: #fff2df;
+    color: #bd701e;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.cbt-guru-empty-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 25px 10px;
+    color: #7b899c;
+    text-align: center;
+}
+
+.cbt-guru-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #e4f7ee;
+    color: #16865a;
+    font-size: 22px;
+}
+
+.cbt-guru-empty-box strong {
+    color: #34445d;
+    font-size: 12px;
+}
+
+.cbt-guru-empty-box span {
+    font-size: 10px;
+}
+
+.cbt-guru-all-grading {
+    width: 100%;
+    margin-top: 16px;
+    padding: 11px;
+    border: 1px solid #e2eaf5;
+    border-radius: 8px;
+    background: #f8faff;
+    color: #2861bb;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.cbt-guru-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 15px;
+    border-top: 1px solid #e8edf4;
+    color: #9aa5b4;
+    font-size: 10px;
+}
+
+.cbt-guru-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: rgba(255,255,255,.75);
+    border-radius: 13px;
+    color: #2861bb;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.cbt-guru-spinner {
+    width: 19px;
+    height: 19px;
+    border: 2px solid #dce7f8;
+    border-top-color: #2861bb;
+    border-radius: 50%;
+    animation: cbtGuruSpin .7s linear infinite;
+}
+
+@keyframes cbtGuruSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 1050px) {
+    .cbt-guru-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cbt-guru-content-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .cbt-guru-dashboard {
+        gap: 15px;
+    }
+
+    .cbt-guru-welcome {
+        padding: 22px 18px;
+    }
+
+    .cbt-guru-welcome h1 {
+        font-size: 22px;
+    }
+
+    .cbt-guru-welcome-icon {
+        width: 55px;
+        height: 55px;
+        border-radius: 14px;
+        font-size: 29px;
+    }
+
+    .cbt-guru-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cbt-guru-toolbar-actions {
+        width: 100%;
+    }
+
+    .cbt-guru-refresh,
+    .cbt-guru-logout {
+        flex: 1;
+    }
+
+    .cbt-guru-stats {
+        gap: 9px;
+    }
+
+    .cbt-guru-stat-card {
+        gap: 9px;
+        padding: 13px 10px;
+    }
+
+    .cbt-guru-stat-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+
+    .cbt-guru-stat-card strong {
+        font-size: 21px;
+    }
+
+    .cbt-guru-stat-card span {
+        font-size: 10px;
+    }
+
+    .cbt-guru-stat-card small {
+        font-size: 9px;
+    }
+
+    .cbt-guru-quick-grid {
+        grid-template-columns: 1fr;
+        gap: 9px;
+    }
+
+    .cbt-guru-panel {
+        padding: 14px;
+    }
+
+    .cbt-guru-panel-header {
+        align-items: flex-start;
+    }
+
+    .cbt-guru-footer {
+        flex-direction: column;
+    }
+}
+
+
 
