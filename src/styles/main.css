@@ -4728,3 +4728,206 @@ button.is-loading {
 }
 
 
+/* =========================================
+   KOMPONEN NAVIGASI SOAL
+========================================= */
+
+.cbt-question-navigation-component {
+    width: 100%;
+}
+
+.cbt-navigation-component-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 17px;
+}
+
+.cbt-navigation-component-header h3 {
+    margin: 0;
+    color: #172b4d;
+    font-size: 15px;
+}
+
+.cbt-navigation-component-header p {
+    margin: 5px 0 0;
+    color: #8792a2;
+    font-size: 10px;
+}
+
+.cbt-navigation-total {
+    padding: 6px 9px;
+    border-radius: 20px;
+    color: #1767b2;
+    background: #eaf3ff;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cbt-navigation-summary {
+    margin-bottom: 18px;
+    padding: 13px;
+    border: 1px solid #e8edf4;
+    border-radius: 10px;
+    background: #f8fafd;
+}
+
+.cbt-navigation-summary-top {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.cbt-navigation-summary-top strong {
+    color: #15956b;
+    font-size: 21px;
+    font-weight: 900;
+}
+
+.cbt-navigation-summary-top span {
+    color: #718096;
+    font-size: 10px;
+}
+
+.cbt-navigation-progress {
+    height: 7px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #e5ebf2;
+}
+
+.cbt-navigation-progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: #15956b;
+    transition: width .25s ease;
+}
+
+.cbt-navigation-summary-bottom {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    color: #8792a2;
+    font-size: 9px;
+}
+
+.cbt-navigation-summary-bottom strong {
+    color: #526176;
+}
+
+.cbt-question-navigation-component .cbt-question-navigation {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.cbt-question-navigation-component .exam-nav-number {
+    position: relative;
+    min-width: 0;
+    min-height: 38px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid #dce4ed;
+    border-radius: 8px;
+    color: #64748b;
+    background: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+.cbt-question-navigation-component .exam-nav-number:hover {
+    border-color: #1767b2;
+}
+
+.cbt-question-navigation-component .exam-nav-number.answered {
+    border-color: #b6e8d3;
+    color: #087b55;
+    background: #e4f8ef;
+}
+
+.cbt-question-navigation-component .exam-nav-number.unanswered {
+    border-color: #dce4ed;
+    color: #64748b;
+    background: #fff;
+}
+
+.cbt-question-navigation-component .exam-nav-number.current {
+    outline: 2px solid #1767b2;
+    outline-offset: 2px;
+    border-color: #1767b2;
+    color: #fff;
+    background: #1767b2;
+}
+
+.cbt-question-navigation-component .exam-nav-number:focus-visible {
+    outline: 3px solid rgba(23,103,178,.3);
+    outline-offset: 3px;
+}
+
+.cbt-question-navigation-component .cbt-navigation-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #edf0f4;
+}
+
+.cbt-question-navigation-component .cbt-navigation-legend div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #718096;
+    font-size: 10px;
+}
+
+.cbt-question-navigation-component .legend-box {
+    display: inline-block;
+    flex: 0 0 13px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #dce4ed;
+    border-radius: 3px;
+    background: #fff;
+}
+
+.cbt-question-navigation-component .legend-box.answered {
+    border-color: #b6e8d3;
+    background: #e4f8ef;
+}
+
+.cbt-question-navigation-component .legend-box.unanswered {
+    border-color: #dce4ed;
+    background: #fff;
+}
+
+.cbt-question-navigation-component .legend-box.current {
+    border-color: #1767b2;
+    background: #1767b2;
+}
+
+@media (max-width: 700px) {
+    .cbt-question-navigation-component .cbt-question-navigation {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .cbt-question-navigation-component .exam-nav-number {
+        min-height: 34px;
+    }
+}
+
+@media (max-width: 420px) {
+    .cbt-question-navigation-component .cbt-question-navigation {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+
