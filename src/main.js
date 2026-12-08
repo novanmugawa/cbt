@@ -336,3 +336,634 @@ function initializeApp() {
 
 // Jalankan aplikasi setelah DOM siap
 document.addEventListener('DOMContentLoaded', initializeApp);
+
+/* =========================================
+   CBT ASTS - DASHBOARD PROKTOR
+========================================= */
+
+.cbt-proctor-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 24px;
+    color: #17233d;
+}
+
+.cbt-proctor-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.cbt-proctor-eyebrow {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 7px;
+}
+
+.cbt-proctor-heading h1 {
+    margin: 0 0 7px;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.cbt-proctor-heading p,
+.cbt-proctor-panel-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+.cbt-proctor-heading-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cbt-proctor-button {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.cbt-proctor-button:hover {
+    transform: translateY(-1px);
+    filter: brightness(.97);
+}
+
+.cbt-proctor-button.primary {
+    background: #1746a2;
+    color: #fff;
+}
+
+.cbt-proctor-button.secondary {
+    background: #fff;
+    color: #334155;
+    border: 1px solid #dbe3ee;
+}
+
+.cbt-proctor-session-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 19px;
+    background: #eef5ff;
+    border: 1px solid #d9e8ff;
+    border-radius: 12px;
+}
+
+.cbt-proctor-session-indicator {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    background: #16a34a;
+    border-radius: 50%;
+    box-shadow: 0 0 0 5px #dcfce7;
+}
+
+.cbt-proctor-session-banner strong,
+.cbt-proctor-session-banner span {
+    display: block;
+}
+
+.cbt-proctor-session-banner strong {
+    font-size: 13px;
+    margin-bottom: 3px;
+}
+
+.cbt-proctor-session-banner span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cbt-proctor-session-date {
+    margin-left: auto;
+    color: #52647e;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.cbt-proctor-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.cbt-proctor-stat-card {
+    min-width: 0;
+    padding: 17px;
+    background: #fff;
+    border: 1px solid #e7ebf2;
+    border-radius: 13px;
+    box-shadow: 0 3px 12px rgba(15, 35, 70, .035);
+}
+
+.cbt-proctor-stat-top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.cbt-proctor-stat-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #eff6ff;
+    font-size: 17px;
+}
+
+.cbt-proctor-stat-label {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.cbt-proctor-stat-value {
+    margin-top: 16px;
+    font-size: 29px;
+    line-height: 1;
+    font-weight: 800;
+    color: #17233d;
+}
+
+.cbt-proctor-stat-description {
+    margin-top: 8px;
+    color: #8491a5;
+    font-size: 10px;
+}
+
+.cbt-proctor-stat-card.green .cbt-proctor-stat-icon {
+    background: #dcfce7;
+}
+
+.cbt-proctor-stat-card.purple .cbt-proctor-stat-icon {
+    background: #f3e8ff;
+}
+
+.cbt-proctor-stat-card.orange .cbt-proctor-stat-icon {
+    background: #ffedd5;
+}
+
+.cbt-proctor-stat-card.red .cbt-proctor-stat-icon {
+    background: #fee2e2;
+}
+
+.cbt-proctor-overview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+.cbt-proctor-panel {
+    min-width: 0;
+    padding: 21px;
+    background: #fff;
+    border: 1px solid #e7ebf2;
+    border-radius: 13px;
+    box-shadow: 0 3px 12px rgba(15, 35, 70, .035);
+}
+
+.cbt-proctor-panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.cbt-proctor-panel-heading h2 {
+    margin: 0 0 5px;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.cbt-proctor-text-button {
+    border: 0;
+    padding: 5px;
+    background: transparent;
+    color: #2456ae;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-proctor-progress-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.cbt-proctor-progress-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cbt-proctor-progress-label strong {
+    color: #17233d;
+}
+
+.cbt-proctor-progress-track {
+    height: 9px;
+    overflow: hidden;
+    background: #edf1f6;
+    border-radius: 20px;
+}
+
+.cbt-proctor-progress-fill {
+    height: 100%;
+    border-radius: 20px;
+    transition: width .3s ease;
+}
+
+.cbt-proctor-progress-fill.green {
+    background: #16a34a;
+}
+
+.cbt-proctor-progress-fill.purple {
+    background: #8b5cf6;
+}
+
+.cbt-proctor-progress-fill.orange {
+    background: #f59e0b;
+}
+
+.cbt-proctor-overview-note {
+    margin-top: 22px;
+    padding-top: 13px;
+    border-top: 1px solid #edf0f5;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.cbt-proctor-shortcuts {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.cbt-proctor-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #edf0f5;
+    border-radius: 10px;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.cbt-proctor-shortcut:hover {
+    border-color: #b8cbed;
+    background: #f8faff;
+}
+
+.cbt-proctor-shortcut > span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-proctor-shortcut strong,
+.cbt-proctor-shortcut small {
+    display: block;
+}
+
+.cbt-proctor-shortcut strong {
+    color: #25334b;
+    font-size: 12px;
+}
+
+.cbt-proctor-shortcut small {
+    margin-top: 4px;
+    color: #8491a5;
+    font-size: 10px;
+}
+
+.shortcut-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    font-size: 17px;
+}
+
+.shortcut-icon.blue {
+    background: #eaf2ff;
+}
+
+.shortcut-icon.red {
+    background: #fee2e2;
+}
+
+.shortcut-icon.purple {
+    background: #f3e8ff;
+}
+
+.shortcut-arrow {
+    color: #94a3b8;
+    font-size: 17px;
+}
+
+.cbt-proctor-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.cbt-proctor-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.cbt-proctor-table th {
+    padding: 12px 11px;
+    background: #f7f9fc;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: left;
+}
+
+.cbt-proctor-table td {
+    padding: 13px 11px;
+    border-bottom: 1px solid #edf0f5;
+    color: #475569;
+    font-size: 11px;
+}
+
+.cbt-proctor-participant-name {
+    color: #1e293b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cbt-proctor-participant-sub {
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.cbt-proctor-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.cbt-proctor-status.active {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.cbt-proctor-status.completed {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.cbt-proctor-status.disconnected {
+    background: #ffedd5;
+    color: #c2410c;
+}
+
+.cbt-proctor-status.waiting {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.cbt-proctor-status.warning {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.cbt-proctor-small-button {
+    padding: 6px 10px;
+    border: 1px solid #dce5f2;
+    border-radius: 7px;
+    background: #fff;
+    color: #2456ae;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-proctor-small-button:hover {
+    background: #eff6ff;
+}
+
+.cbt-proctor-activity-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.cbt-proctor-activity-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.cbt-proctor-activity-item:last-child {
+    border-bottom: 0;
+}
+
+.cbt-proctor-activity-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    font-weight: 800;
+}
+
+.cbt-proctor-activity-icon.warning {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.cbt-proctor-activity-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.cbt-proctor-activity-title {
+    color: #25334b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cbt-proctor-activity-description {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.cbt-proctor-activity-time {
+    margin-top: 4px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.cbt-proctor-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+    color: #64748b;
+    text-align: center;
+}
+
+.cbt-proctor-empty.compact {
+    min-height: 120px;
+}
+
+.cbt-proctor-empty .empty-icon {
+    margin-bottom: 10px;
+    font-size: 27px;
+}
+
+.cbt-proctor-empty strong {
+    color: #475569;
+    font-size: 13px;
+}
+
+.cbt-proctor-empty p {
+    margin: 7px 0 0;
+    font-size: 11px;
+}
+
+.cbt-proctor-loader {
+    width: 27px;
+    height: 27px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #2456ae;
+    border-radius: 50%;
+    animation: cbtProctorSpin .8s linear infinite;
+}
+
+@keyframes cbtProctorSpin {
+    to { transform: rotate(360deg); }
+}
+
+.cbt-proctor-footer-note {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 2px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.cbt-proctor-footer-note span:first-child {
+    color: #64748b;
+    font-weight: 800;
+}
+
+/* Tablet */
+@media (max-width: 1100px) {
+    .cbt-proctor-stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+    .cbt-proctor-dashboard {
+        padding: 14px;
+        gap: 15px;
+    }
+
+    .cbt-proctor-heading {
+        align-items: flex-start;
+    }
+
+    .cbt-proctor-heading h1 {
+        font-size: 22px;
+    }
+
+    .cbt-proctor-heading-actions {
+        width: 100%;
+    }
+
+    .cbt-proctor-heading-actions button {
+        flex: 1;
+    }
+
+    .cbt-proctor-session-banner {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .cbt-proctor-session-date {
+        width: 100%;
+        margin-left: 22px;
+        text-align: left;
+    }
+
+    .cbt-proctor-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .cbt-proctor-stat-card {
+        padding: 13px;
+    }
+
+    .cbt-proctor-stat-value {
+        font-size: 25px;
+    }
+
+    .cbt-proctor-stat-label {
+        font-size: 10px;
+    }
+
+    .cbt-proctor-overview-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .cbt-proctor-panel {
+        padding: 15px;
+    }
+
+    .cbt-proctor-panel-heading h2 {
+        font-size: 14px;
+    }
+
+    .cbt-proctor-footer-note {
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 380px) {
+    .cbt-proctor-stat-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cbt-proctor-heading-actions {
+        flex-direction: column;
+    }
+}
