@@ -1,0 +1,291 @@
+
+import { getSupabase } from './supabase.js';
+
+/**
+ * Exam Service - CBT ASTS
+ *
+ * Semua operasi penting ujian dilakukan melalui Supabase
+ * Edge Functions. Jawaban sementara tetap berada di IndexedDB.
+ *
+ * Edge Functions yang digunakan:
+ * - exam-list
+ * - exam-start
+ * - exam-sync
+ * - exam-submit
+ */
+
+const FUNCTIONS = {
+    LIST: 'exam-list',
+    START: 'exam-start',
+    SYNC: 'exam-sync',
+    SUBMIT: 'exam-submit'
+};
+
+const HEARTBEAT_INTERVAL = 20_000;
+
+/**
+ * Memanggil Supabase Edge Function.
+ */
+async function callFunction(functionName, payload = {}) {
+    const supabase = getSupabase();
+
+    const { data, error } = await supabase.functions.invoke(
+        functionName,
+        {
+            body: payload
+        }
+    );
+
+    if (error) {
+        throw new Error(
+            error.message || `Gagal menjalankan ${functionName}.`
+        );
+    }
+
+    if (data?.success === false) {
+        throw new Error(
+            data.message || 'Permintaan tidak dapat diproses.'
+        );
+    }
+
+    return data;
+}
+
+/**
+ * Mengambil daftar ujian peserta yang sedang login.
+ *
+ * Backend harus memverifikasi identitas peserta dan
+ * hanya mengembalikan ujian yang ditugaskan kepadanya.
+ */
+export async function getAvailableExams() {
+    const data = await callFunction(FUNCTIONS.LIST);
+
+    return data.exams || [];
+}
+
+/**
+ * Mengambil detail ujian berdasarkan ID.
+ */
+export async function getExamDetail(examId) {
+    if (!examId) {
+        throw new Error('ID ujian wajib diisi.');
+    }
+
+    const data = await callFunction(FUNCTIONS.LIST, {
+        examId
+    });
+
+    if (!data.exam) {
+        throw new Error('Data ujian tidak ditemukan.');
+    }
+
+    return data.exam;
+}
+
+/**
+ * Memulai ujian.
+ *
+ * Backend bertanggung jawab untuk:
+ * - Memeriksa akun peserta.
+ * - Memeriksa token ujian.
+ * - Memeriksa jadwal dan penugasan.
+ * - Membuat atau memulihkan sesi ujian.
+ * - Mengacak urutan soal dan pilihan jawaban.
+ * - Mengirim soal tanpa kunci jawaban.
+ */
+export async function startExam({
+    examId,
+    token = '',
+    clientMetadata = {}
+}) {
+    if (!examId) {
+        throw new Error('Ujian belum dipilih.');
+    }
+
+    const data = await callFunction(FUNCTIONS.START, {
+        examId,
+        token,
+        clientMetadata
+    });
+
+    if (!data.session?.id) {
+        throw new Error('Server tidak mengembalikan sesi ujian.');
+    }
+
+    return {
+        session: data.session,
+        exam: data.exam || null,
+        questions: data.questions || [],
+        resumed: Boolean(data.resumed)
+    };
+}
+
+/**
+ * Mengirim heartbeat setiap 20 detik.
+ *
+ * Tidak mengirim jawaban peserta.
+ * Jawaban sementara tetap disimpan di IndexedDB.
+ */
+export async function syncExamStatus({
+    sessionId,
+    clientMetadata = {},
+    violations = []
+}) {
+    if (!sessionId) {
+        throw new Error('ID sesi ujian wajib diisi.');
+    }
+
+    return callFunction(FUNCTIONS.SYNC, {
+        sessionId,
+        clientMetadata,
+        violations
+    });
+}
+
+/**
+ * Mengirim seluruh jawaban akhir peserta.
+ *
+ * answers diharapkan berupa array:
+ * [
+ *   {
+ *     questionId: 'uuid',
+ *     answerData: { optionId: 'uuid' },
+ *     isDoubtful: false
+ *   }
+ * ]
+ *
+ * Backend harus memvalidasi kepemilikan sesi, daftar soal,
+ * batas waktu, status ujian, dan format setiap jawaban.
+ */
+export async function submitExam({
+    sessionId,
+    answers
+}) {
+    if (!sessionId) {
+        throw new Error('ID sesi ujian wajib diisi.');
+    }
+
+    if (!Array.isArray(answers)) {
+        throw new Error('Format jawaban tidak valid.');
+    }
+
+    const normalizedAnswers = answers.map((answer) => {
+        if (!answer?.questionId) {
+            throw new Error('Ditemukan jawaban tanpa ID soal.');
+        }
+
+        return {
+            questionId: answer.questionId,
+            answerData: answer.answerData ?? null,
+            isDoubtful: Boolean(answer.isDoubtful)
+        };
+    });
+
+    const data = await callFunction(FUNCTIONS.SUBMIT, {
+        sessionId,
+        answers: normalizedAnswers
+    });
+
+    if (!data.submitted) {
+        throw new Error(
+            data.message || 'Jawaban belum berhasil diserahkan.'
+        );
+    }
+
+    return {
+        submitted: true,
+        result: data.result || null,
+        submittedAt: data.submittedAt || null
+    };
+}
+
+/**
+ * Mengambil status sesi ujian.
+ */
+export async function getExamSessionStatus(sessionId) {
+    if (!sessionId) {
+        throw new Error('ID sesi ujian wajib diisi.');
+    }
+
+    const data = await callFunction(FUNCTIONS.SYNC, {
+        sessionId,
+        action: 'status'
+    });
+
+    return data.session || null;
+}
+
+/**
+ * Membuat pengelola heartbeat otomatis.
+ *
+ * Contoh penggunaan:
+ *
+ * const heartbeat = createExamHeartbeat(sessionId);
+ * heartbeat.start();
+ *
+ * Ketika ujian selesai:
+ * heartbeat.stop();
+ */
+export function createExamHeartbeat(
+    sessionId,
+    {
+        interval = HEARTBEAT_INTERVAL,
+        getMetadata = () => ({}),
+        getViolations = () => []
+    } = {}
+) {
+    if (!sessionId) {
+        throw new Error('ID sesi ujian wajib diisi.');
+    }
+
+    let timer = null;
+    let running = false;
+    let syncing = false;
+
+    async function sendHeartbeat() {
+        if (!running || syncing) {
+            return;
+        }
+
+        syncing = true;
+
+        try {
+            await syncExamStatus({
+                sessionId,
+                clientMetadata: getMetadata(),
+                violations: getViolations()
+            });
+        } finally {
+            syncing = false;
+        }
+    }
+
+    return {
+        start() {
+            if (running) return;
+
+            running = true;
+
+            // Kirim heartbeat pertama tanpa menunggu 20 detik.
+            void sendHeartbeat();
+
+            timer = setInterval(
+                sendHeartbeat,
+                interval
+            );
+        },
+
+        stop() {
+            running = false;
+
+            if (timer !== null) {
+                clearInterval(timer);
+                timer = null;
+            }
+        },
+
+        isRunning() {
+            return running;
+        }
+    };
+}
