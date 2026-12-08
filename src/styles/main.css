@@ -9311,4 +9311,483 @@ button.is-loading {
 }
 
 
+/* =========================================
+   MANAJEMEN DATA MATA PELAJARAN
+========================================= */
+
+.cbt-subject-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    color: #1e293b;
+}
+
+.cbt-subject-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.cbt-subject-heading h2 {
+    margin: 10px 0 6px;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.cbt-subject-heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.cbt-subject-back {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #2563eb;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cbt-subject-btn {
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.cbt-subject-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(.97);
+}
+
+.cbt-subject-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.cbt-subject-btn.primary {
+    background: #1d4ed8;
+    color: white;
+}
+
+.cbt-subject-btn.light {
+    border: 1px solid #e2e8f0;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.cbt-subject-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.cbt-subject-stat {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 19px;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    background: white;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
+}
+
+.cbt-subject-stat > span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: #eff6ff;
+    font-size: 21px;
+}
+
+.cbt-subject-stat small,
+.cbt-subject-stat strong {
+    display: block;
+}
+
+.cbt-subject-stat small {
+    color: #64748b;
+    font-size: 11px;
+}
+
+.cbt-subject-stat strong {
+    margin-top: 4px;
+    color: #0f172a;
+    font-size: 23px;
+}
+
+.cbt-subject-panel {
+    overflow: hidden;
+    border: 1px solid #e8edf4;
+    border-radius: 13px;
+    background: white;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
+}
+
+.cbt-subject-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 17px;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.cbt-subject-search {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 220px;
+    gap: 9px;
+    padding: 0 12px;
+    border: 1px solid #dce3ec;
+    border-radius: 8px;
+}
+
+.cbt-subject-search span {
+    color: #64748b;
+    font-size: 23px;
+}
+
+.cbt-subject-search input {
+    width: 100%;
+    height: 40px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 13px;
+}
+
+.cbt-subject-toolbar select {
+    min-height: 42px;
+    padding: 0 11px;
+    border: 1px solid #dce3ec;
+    border-radius: 8px;
+    background: white;
+    color: #334155;
+    font-size: 13px;
+}
+
+.cbt-subject-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.cbt-subject-table {
+    width: 100%;
+    min-width: 750px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.cbt-subject-table th {
+    padding: 14px 13px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.cbt-subject-table td {
+    padding: 14px 13px;
+    border-top: 1px solid #edf1f5;
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+.cbt-subject-code {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.cbt-subject-name strong,
+.cbt-subject-name small {
+    display: block;
+}
+
+.cbt-subject-name strong {
+    color: #1e293b;
+    font-size: 13px;
+}
+
+.cbt-subject-name small {
+    margin-top: 4px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.cbt-subject-group {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+}
+
+.cbt-subject-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.cbt-subject-status.active {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.cbt-subject-status.inactive {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.cbt-subject-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.cbt-subject-actions button {
+    width: 31px;
+    height: 31px;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    background: white;
+    cursor: pointer;
+}
+
+.cbt-subject-actions button:hover {
+    background: #f1f5f9;
+}
+
+.cbt-subject-actions button.danger:hover {
+    background: #fee2e2;
+}
+
+.cbt-subject-empty {
+    padding: 45px 15px !important;
+    text-align: center;
+    color: #64748b;
+}
+
+.cbt-subject-empty span {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 32px;
+}
+
+.cbt-subject-empty strong,
+.cbt-subject-empty small {
+    display: block;
+}
+
+.cbt-subject-empty small {
+    margin-top: 5px;
+}
+
+.cbt-subject-footer {
+    padding: 14px 17px;
+    border-top: 1px solid #edf1f5;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cbt-subject-loading {
+    padding: 12px;
+    color: #2563eb;
+    text-align: center;
+    font-size: 13px;
+}
+
+/* Modal mata pelajaran */
+
+.cbt-subject-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, .58);
+}
+
+.cbt-subject-modal {
+    width: 100%;
+    max-width: 600px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 15px;
+    background: white;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .2);
+}
+
+.cbt-subject-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 21px 23px;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.cbt-subject-modal-header h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 19px;
+}
+
+.cbt-subject-modal-header p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cbt-subject-modal-header > button {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: #f1f5f9;
+    cursor: pointer;
+}
+
+.cbt-subject-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 22px 23px;
+}
+
+.cbt-subject-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.cbt-subject-field.full {
+    grid-column: 1 / -1;
+}
+
+.cbt-subject-field > span {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.cbt-subject-field > span b {
+    color: #dc2626;
+}
+
+.cbt-subject-field input,
+.cbt-subject-field select,
+.cbt-subject-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid #dce3ec;
+    border-radius: 8px;
+    outline: none;
+    background: white;
+    color: #1e293b;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.cbt-subject-field input,
+.cbt-subject-field select {
+    min-height: 42px;
+}
+
+.cbt-subject-field textarea {
+    resize: vertical;
+}
+
+.cbt-subject-field input:focus,
+.cbt-subject-field select:focus,
+.cbt-subject-field textarea:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .1);
+}
+
+.cbt-subject-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 16px 23px;
+    border-top: 1px solid #edf1f5;
+}
+
+@media (max-width: 900px) {
+    .cbt-subject-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .cbt-subject-heading {
+        align-items: flex-start;
+    }
+
+    .cbt-subject-heading > button {
+        width: 100%;
+    }
+
+    .cbt-subject-toolbar {
+        align-items: stretch;
+    }
+
+    .cbt-subject-search {
+        flex-basis: 100%;
+    }
+
+    .cbt-subject-toolbar select,
+    .cbt-subject-toolbar button {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .cbt-subject-form-grid {
+        grid-template-columns: 1fr;
+        padding: 17px;
+    }
+
+    .cbt-subject-field.full {
+        grid-column: auto;
+    }
+
+    .cbt-subject-modal-header,
+    .cbt-subject-modal-footer {
+        padding-left: 17px;
+        padding-right: 17px;
+    }
+}
+
+@media (max-width: 380px) {
+    .cbt-subject-stat-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 
