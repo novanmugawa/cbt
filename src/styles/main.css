@@ -10342,3 +10342,285 @@ button.is-loading {
 }
 
 
+/* =========================================
+   IMPORT BANK SOAL
+========================================= */
+
+.cbt-import-question {
+    width: 100%;
+    color: #243247;
+}
+
+.cbt-import-header,
+.cbt-import-format-heading,
+.cbt-import-preview-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.cbt-import-header {
+    margin-bottom: 24px;
+}
+
+.cbt-import-header h2 {
+    margin: 5px 0;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.cbt-import-header p,
+.cbt-import-format p,
+.cbt-import-preview p {
+    color: #718096;
+    font-size: 13px;
+}
+
+.cbt-import-eyebrow {
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.cbt-import-back,
+.cbt-import-template,
+.cbt-import-validate,
+.cbt-import-save {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 17px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.cbt-import-back {
+    color: #334155;
+    background: #e9eef5;
+}
+
+.cbt-import-guide,
+.cbt-import-upload,
+.cbt-import-format,
+.cbt-import-preview {
+    padding: 22px;
+    margin-bottom: 20px;
+    background: #fff;
+    border: 1px solid #e5eaf1;
+    border-radius: 13px;
+}
+
+.cbt-import-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.cbt-import-steps span {
+    padding: 9px 13px;
+    color: #315c9c;
+    background: #edf4ff;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.cbt-import-upload {
+    text-align: center;
+    padding: 38px 20px;
+    border: 2px dashed #cbd5e1;
+    background: #f8fbff;
+}
+
+.cbt-import-upload-icon {
+    display: inline-flex;
+    width: 54px;
+    height: 54px;
+    align-items: center;
+    justify-content: center;
+    color: #2563eb;
+    background: #e5efff;
+    border-radius: 50%;
+    font-size: 30px;
+}
+
+.cbt-import-upload h3 {
+    margin: 13px 0 5px;
+}
+
+.cbt-import-file-button {
+    display: inline-block;
+    margin-top: 15px;
+    padding: 12px 22px;
+    color: #fff;
+    background: #2459a6;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cbt-import-file-button input {
+    display: none;
+}
+
+.cbt-import-file-name {
+    margin-top: 13px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.cbt-import-format h3,
+.cbt-import-preview h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+}
+
+.cbt-import-template {
+    color: #2459a6;
+    background: #eaf2ff;
+}
+
+.cbt-import-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 15px;
+}
+
+.cbt-import-table-wrap table {
+    width: 100%;
+    min-width: 680px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.cbt-import-table-wrap th,
+.cbt-import-table-wrap td {
+    padding: 11px 12px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.cbt-import-table-wrap th {
+    color: #475569;
+    background: #f1f5f9;
+    font-weight: 750;
+}
+
+.cbt-import-table-wrap td {
+    color: #475569;
+    line-height: 1.6;
+}
+
+.cbt-import-note {
+    margin-top: 15px;
+    padding: 12px;
+    color: #805b13 !important;
+    background: #fff8e7;
+    border-radius: 7px;
+    line-height: 1.6;
+}
+
+.cbt-import-validate {
+    color: #fff;
+    background: #2459a6;
+}
+
+.cbt-import-save {
+    color: #fff;
+    background: #16834b;
+}
+
+.cbt-import-validate:disabled,
+.cbt-import-save:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.cbt-import-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+.cbt-import-info,
+.cbt-import-success,
+.cbt-import-error {
+    margin-top: 15px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.cbt-import-info {
+    color: #2459a6;
+    background: #edf4ff;
+}
+
+.cbt-import-success {
+    color: #17643d;
+    background: #e9f8ef;
+}
+
+.cbt-import-error {
+    color: #a12b2b;
+    background: #fff0f0;
+}
+
+.cbt-import-error ul {
+    padding-left: 20px;
+    margin-bottom: 0;
+}
+
+.cbt-import-empty {
+    padding: 25px;
+    text-align: center;
+    color: #94a3b8;
+    background: #f8fafc;
+    border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+    .cbt-import-guide,
+    .cbt-import-upload,
+    .cbt-import-format,
+    .cbt-import-preview {
+        padding: 16px;
+    }
+
+    .cbt-import-header h2 {
+        font-size: 21px;
+    }
+
+    .cbt-import-steps {
+        flex-direction: column;
+    }
+
+    .cbt-import-steps span {
+        width: 100%;
+    }
+
+    .cbt-import-template,
+    .cbt-import-validate,
+    .cbt-import-save {
+        width: 100%;
+    }
+
+    .cbt-import-format-heading,
+    .cbt-import-preview-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .cbt-import-actions {
+        display: block;
+    }
+}
+
+
+
