@@ -1,0 +1,772 @@
+
+import { supabase, isSupabaseConfigured } from './supabase.js';
+
+/**
+ * CBT ASTS - Admin Service
+ *
+ * Layanan data administrator:
+ * - Dashboard statistik
+ * - Data siswa
+ * - Data kelas
+ * - Data guru
+ * - Mata pelajaran
+ * - Ujian
+ * - Bank soal
+ * - Aktivitas sistem
+ *
+ * Operasi sensitif menggunakan Edge Function.
+ * Jangan pernah menaruh service_role key di frontend.
+ */
+
+function getClient() {
+    if (!isSupabaseConfigured || !supabase) {
+        throw new Error('Supabase belum dikonfigurasi.');
+    }
+
+    return supabase;
+}
+
+function errorMessage(error) {
+    if (!error) return 'Terjadi kesalahan.';
+
+    if (error.code === '23505') {
+        return 'Data sudah tersedia atau terjadi duplikasi.';
+    }
+
+    if (error.code === '23503') {
+        return 'Data tidak dapat diproses karena masih memiliki relasi.';
+    }
+
+    if (error.code === '42501') {
+        return 'Anda tidak memiliki izin untuk melakukan tindakan ini.';
+    }
+
+    return error.message || 'Terjadi kesalahan pada database.';
+}
+
+function normalizeResult(data, error) {
+    if (error) {
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: null
+        };
+    }
+
+    return {
+        success: true,
+        data
+    };
+}
+
+function clampLimit(value, fallback = 100) {
+    return Math.min(Math.max(Number(value) || fallback, 1), 1000);
+}
+
+/**
+ * Mengambil jumlah data dari tabel.
+ */
+async function countRows(table, filters = []) {
+    const client = getClient();
+
+    let query = client
+        .from(table)
+        .select('id', { count: 'exact', head: true });
+
+    filters.forEach(filter => {
+        query = query.eq(filter.column, filter.value);
+    });
+
+    const { count, error } = await query;
+
+    if (error) throw error;
+
+    return count || 0;
+}
+
+/**
+ * Mengambil statistik utama dashboard admin.
+ */
+export async function getAdminDashboardStats() {
+    try {
+        const [
+            totalStudents,
+            activeStudents,
+            totalClasses,
+            totalTeachers,
+            totalSubjects,
+            totalExams,
+            activeExams,
+            totalQuestions,
+            totalSessions,
+            submittedSessions
+        ] = await Promise.all([
+            countRows('students'),
+            countRows('students', [
+                { column: 'is_active', value: true }
+            ]),
+            countRows('classes'),
+            countRows('teacher_subjects'),
+            countRows('subjects'),
+            countRows('exams'),
+            countRows('exams', [
+                { column: 'is_active', value: true }
+            ]),
+            countRows('questions'),
+            countRows('exam_sessions'),
+            countRows('exam_sessions', [
+                { column: 'status', value: 'submitted' }
+            ])
+        ]);
+
+        return {
+            success: true,
+            stats: {
+                totalStudents,
+                activeStudents,
+                inactiveStudents: totalStudents - activeStudents,
+                totalClasses,
+                totalTeachers,
+                totalSubjects,
+                totalExams,
+                activeExams,
+                totalQuestions,
+                totalSessions,
+                submittedSessions
+            }
+        };
+    } catch (error) {
+        console.error('getAdminDashboardStats:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            stats: {}
+        };
+    }
+}
+
+/**
+ * Mengambil data siswa.
+ */
+export async function getAdminStudents(filters = {}) {
+    try {
+        const client = getClient();
+
+        let query = client
+            .from('students')
+            .select(`
+                id,
+                profile_id,
+                nis,
+                class_id,
+                is_active,
+                created_at,
+                profiles (
+                    full_name,
+                    email,
+                    phone
+                ),
+                classes (
+                    id,
+                    name,
+                    major
+                )
+            `);
+
+        if (filters.classId) {
+            query = query.eq('class_id', filters.classId);
+        }
+
+        if (filters.active !== undefined) {
+            query = query.eq('is_active', filters.active);
+        }
+
+        if (filters.search) {
+            query = query.ilike('nis', `%${filters.search}%`);
+        }
+
+        const { data, error } = await query
+            .order('created_at', { ascending: false })
+            .range(
+                Number(filters.from || 0),
+                Number(filters.from || 0) + clampLimit(filters.limit) - 1
+            );
+
+        if (error) throw error;
+
+        const students = (data || []).map(item => ({
+            id: item.id,
+            profile_id: item.profile_id,
+            nis: item.nis,
+            full_name: item.profiles?.full_name || '-',
+            email: item.profiles?.email || '',
+            phone: item.profiles?.phone || '',
+            class_id: item.class_id,
+            class_name: item.classes?.name || '-',
+            major: item.classes?.major || '',
+            is_active: item.is_active,
+            created_at: item.created_at
+        }));
+
+        return {
+            success: true,
+            data: students,
+            count: students.length
+        };
+    } catch (error) {
+        console.error('getAdminStudents:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: [],
+            count: 0
+        };
+    }
+}
+
+/**
+ * Mengambil data kelas.
+ */
+export async function getAdminClasses(filters = {}) {
+    try {
+        const client = getClient();
+
+        let query = client
+            .from('classes')
+            .select(`
+                id,
+                name,
+                grade,
+                major,
+                academic_year,
+                capacity,
+                is_active,
+                created_at,
+                students(id)
+            `);
+
+        if (filters.academicYear) {
+            query = query.eq('academic_year', filters.academicYear);
+        }
+
+        if (filters.active !== undefined) {
+            query = query.eq('is_active', filters.active);
+        }
+
+        const { data, error } = await query
+            .order('name', { ascending: true })
+            .limit(clampLimit(filters.limit));
+
+        if (error) throw error;
+
+        return {
+            success: true,
+            data: (data || []).map(item => ({
+                id: item.id,
+                name: item.name,
+                grade: item.grade,
+                major: item.major,
+                academic_year: item.academic_year,
+                capacity: item.capacity,
+                student_count: item.students?.length || 0,
+                is_active: item.is_active
+            }))
+        };
+    } catch (error) {
+        console.error('getAdminClasses:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil daftar guru dari relasi teacher_subjects.
+ * Satu guru dapat memiliki lebih dari satu mata pelajaran.
+ */
+export async function getAdminTeachers() {
+    try {
+        const client = getClient();
+
+        const { data, error } = await client
+            .from('teacher_subjects')
+            .select(`
+                teacher_id,
+                subject_id,
+                profiles!teacher_subjects_teacher_id_fkey (
+                    id,
+                    full_name,
+                    email,
+                    phone,
+                    is_active
+                ),
+                subjects (
+                    id,
+                    code,
+                    name
+                )
+            `)
+            .order('teacher_id');
+
+        if (error) throw error;
+
+        const teacherMap = new Map();
+
+        (data || []).forEach(item => {
+            const teacher = item.profiles;
+
+            if (!teacher) return;
+
+            if (!teacherMap.has(teacher.id)) {
+                teacherMap.set(teacher.id, {
+                    id: teacher.id,
+                    full_name: teacher.full_name,
+                    email: teacher.email,
+                    phone: teacher.phone,
+                    is_active: teacher.is_active,
+                    subjects: []
+                });
+            }
+
+            if (item.subjects) {
+                teacherMap.get(teacher.id).subjects.push({
+                    id: item.subjects.id,
+                    code: item.subjects.code,
+                    name: item.subjects.name
+                });
+            }
+        });
+
+        return {
+            success: true,
+            data: [...teacherMap.values()]
+        };
+    } catch (error) {
+        console.error('getAdminTeachers:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil mata pelajaran.
+ */
+export async function getAdminSubjects(filters = {}) {
+    try {
+        const client = getClient();
+
+        let query = client
+            .from('subjects')
+            .select('*');
+
+        if (filters.active !== undefined) {
+            query = query.eq('is_active', filters.active);
+        }
+
+        const { data, error } = await query
+            .order('name', { ascending: true })
+            .limit(clampLimit(filters.limit));
+
+        if (error) throw error;
+
+        return {
+            success: true,
+            data: data || []
+        };
+    } catch (error) {
+        console.error('getAdminSubjects:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil daftar ujian.
+ */
+export async function getAdminExams(filters = {}) {
+    try {
+        const client = getClient();
+
+        let query = client
+            .from('exams')
+            .select(`
+                id,
+                title,
+                subject_id,
+                start_time,
+                end_time,
+                duration_minutes,
+                is_active,
+                subjects (
+                    id,
+                    name
+                )
+            `);
+
+        if (filters.subjectId) {
+            query = query.eq('subject_id', filters.subjectId);
+        }
+
+        if (filters.active !== undefined) {
+            query = query.eq('is_active', filters.active);
+        }
+
+        const { data, error } = await query
+            .order('start_time', { ascending: false })
+            .limit(clampLimit(filters.limit));
+
+        if (error) throw error;
+
+        return {
+            success: true,
+            data: (data || []).map(item => ({
+                ...item,
+                subject_name: item.subjects?.name || '-'
+            }))
+        };
+    } catch (error) {
+        console.error('getAdminExams:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil bank soal.
+ * Kunci jawaban tidak dikirim dalam fungsi daftar ini.
+ */
+export async function getAdminQuestions(filters = {}) {
+    try {
+        const client = getClient();
+
+        let query = client
+            .from('questions')
+            .select(`
+                id,
+                subject_id,
+                question_type,
+                question_text,
+                question_media,
+                points,
+                essay_rubric,
+                is_active,
+                created_at,
+                subjects (
+                    name
+                )
+            `);
+
+        if (filters.subjectId) {
+            query = query.eq('subject_id', filters.subjectId);
+        }
+
+        if (filters.questionType) {
+            query = query.eq('question_type', filters.questionType);
+        }
+
+        if (filters.active !== undefined) {
+            query = query.eq('is_active', filters.active);
+        }
+
+        const { data, error } = await query
+            .order('created_at', { ascending: false })
+            .range(
+                Number(filters.from || 0),
+                Number(filters.from || 0) + clampLimit(filters.limit) - 1
+            );
+
+        if (error) throw error;
+
+        return {
+            success: true,
+            data: (data || []).map(item => ({
+                ...item,
+                subject_name: item.subjects?.name || '-'
+            }))
+        };
+    } catch (error) {
+        console.error('getAdminQuestions:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Membuat atau mengubah data melalui Edge Function.
+ * Nama function harus tersedia dan dideploy di Supabase.
+ */
+async function invokeAdminFunction(functionName, payload = {}) {
+    try {
+        const client = getClient();
+
+        const { data, error } = await client.functions.invoke(
+            functionName,
+            { body: payload }
+        );
+
+        if (error) throw error;
+
+        if (!data?.success) {
+            throw new Error(
+                data?.message || 'Permintaan administrator gagal.'
+            );
+        }
+
+        return {
+            success: true,
+            data: data.data || null,
+            message: data.message || 'Operasi berhasil.'
+        };
+    } catch (error) {
+        console.error(`${functionName}:`, error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: null
+        };
+    }
+}
+
+/**
+ * Membuat akun siswa melalui backend tepercaya.
+ */
+export async function createAdminStudent(payload) {
+    return invokeAdminFunction('admin-create-student', payload);
+}
+
+/**
+ * Memperbarui data siswa.
+ */
+export async function updateAdminStudent(payload) {
+    return invokeAdminFunction('admin-update-student', payload);
+}
+
+/**
+ * Menghapus/nonaktifkan siswa melalui backend.
+ */
+export async function deleteAdminStudent(studentId) {
+    if (!studentId) {
+        return {
+            success: false,
+            message: 'ID siswa wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-delete-student', {
+        student_id: studentId
+    });
+}
+
+/**
+ * Membuat kelas.
+ */
+export async function createAdminClass(payload) {
+    return invokeAdminFunction('admin-create-class', payload);
+}
+
+/**
+ * Memperbarui kelas.
+ */
+export async function updateAdminClass(payload) {
+    return invokeAdminFunction('admin-update-class', payload);
+}
+
+/**
+ * Menghapus kelas.
+ */
+export async function deleteAdminClass(classId) {
+    if (!classId) {
+        return {
+            success: false,
+            message: 'ID kelas wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-delete-class', {
+        class_id: classId
+    });
+}
+
+/**
+ * Membuat atau memperbarui mata pelajaran.
+ */
+export async function saveAdminSubject(payload) {
+    return invokeAdminFunction('admin-save-subject', payload);
+}
+
+/**
+ * Menghapus mata pelajaran.
+ */
+export async function deleteAdminSubject(subjectId) {
+    if (!subjectId) {
+        return {
+            success: false,
+            message: 'ID mata pelajaran wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-delete-subject', {
+        subject_id: subjectId
+    });
+}
+
+/**
+ * Membuat atau memperbarui ujian.
+ */
+export async function saveAdminExam(payload) {
+    return invokeAdminFunction('admin-save-exam', payload);
+}
+
+/**
+ * Menghapus ujian.
+ */
+export async function deleteAdminExam(examId) {
+    if (!examId) {
+        return {
+            success: false,
+            message: 'ID ujian wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-delete-exam', {
+        exam_id: examId
+    });
+}
+
+/**
+ * Membuat atau memperbarui soal.
+ */
+export async function saveAdminQuestion(payload) {
+    return invokeAdminFunction('admin-save-question', payload);
+}
+
+/**
+ * Menghapus soal.
+ */
+export async function deleteAdminQuestion(questionId) {
+    if (!questionId) {
+        return {
+            success: false,
+            message: 'ID soal wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-delete-question', {
+        question_id: questionId
+    });
+}
+
+/**
+ * Mengambil aktivitas administrator terbaru.
+ */
+export async function getAdminRecentActivities(limit = 20) {
+    try {
+        const client = getClient();
+
+        const { data, error } = await client
+            .from('audit_logs')
+            .select(`
+                id,
+                actor_id,
+                action,
+                entity_type,
+                entity_id,
+                description,
+                created_at
+            `)
+            .order('created_at', { ascending: false })
+            .limit(clampLimit(limit, 20));
+
+        if (error) throw error;
+
+        return {
+            success: true,
+            data: data || []
+        };
+    } catch (error) {
+        console.error('getAdminRecentActivities:', error);
+
+        return {
+            success: false,
+            message: errorMessage(error),
+            data: []
+        };
+    }
+}
+
+/**
+ * Mengambil ringkasan aktivitas dan statistik admin.
+ */
+export async function getAdminDashboardData() {
+    const [statsResult, activitiesResult] = await Promise.all([
+        getAdminDashboardStats(),
+        getAdminRecentActivities(10)
+    ]);
+
+    return {
+        success: statsResult.success,
+        stats: statsResult.stats || {},
+        activities: activitiesResult.data || [],
+        errors: [
+            statsResult.success ? null : statsResult.message,
+            activitiesResult.success ? null : activitiesResult.message
+        ].filter(Boolean)
+    };
+}
+
+/**
+ * Mengaktifkan atau menonaktifkan siswa.
+ * Operasi dilakukan melalui Edge Function.
+ */
+export async function toggleAdminStudentStatus(studentId, isActive) {
+    if (!studentId || typeof isActive !== 'boolean') {
+        return {
+            success: false,
+            message: 'ID siswa dan status aktif wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-toggle-student-status', {
+        student_id: studentId,
+        is_active: isActive
+    });
+}
+
+/**
+ * Mengaktifkan atau menonaktifkan guru.
+ */
+export async function toggleAdminTeacherStatus(profileId, isActive) {
+    if (!profileId || typeof isActive !== 'boolean') {
+        return {
+            success: false,
+            message: 'ID guru dan status aktif wajib diisi.'
+        };
+    }
+
+    return invokeAdminFunction('admin-toggle-teacher-status', {
+        profile_id: profileId,
+        is_active: isActive
+    });
+}
