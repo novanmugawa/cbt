@@ -20,7 +20,7 @@ on:
 jobs:
   frontend-audit:
     name: Dependency audit, build and browser smoke tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,7 +36,6 @@ jobs:
           npm ci
 
       - name: Audit dependency vulnerabilities
-        continue-on-error: true
         run: npm audit --audit-level=high
 
       - name: Build production frontend
