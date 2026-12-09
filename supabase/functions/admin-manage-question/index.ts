@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
           report.push({ row: index + 1, success: false, message: "Tidak memiliki akses ke mata pelajaran ini." });
           continue;
         }
-        const duplicateKey = subjectId + ":" + questionText.toLocaleLowerCase("id-ID").replace(/\\s+/g, " ");
+        const duplicateKey = subjectId + ":" + questionText.toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
         if (seen.has(duplicateKey)) {
           report.push({ row: index + 1, success: false, message: "Duplikat soal ditemukan dalam file impor." });
           continue;
