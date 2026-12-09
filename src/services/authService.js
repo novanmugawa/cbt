@@ -1,30 +1,23 @@
-
 import { getSupabase } from './supabase.js';
 
 /**
- * Layanan autentikasi CBT ASTS
+ * Layanan autentikasi CBT ASTS.
  *
- * Login peserta:
- * - Menggunakan username/NIS dan password.
+ * Kontrak auth-login:
+ * { success: true, data: { accessToken, refreshToken, user, student } }
  *
- * Login petugas:
- * - Menggunakan email dan password.
- *
- * Autentikasi dilakukan melalui Supabase Edge Function
- * agar proses verifikasi kredensial ditangani backend.
+ * Jawaban Edge Function dibungkus oleh successResponse(),
+ * sehingga token dan profil berada di dalam properti data.
  */
 
 const AUTH_FUNCTION = 'auth-login';
 
-/**
- * Memvalidasi data login.
- */
 function validateLogin(identifier, password, userType) {
-    if (!identifier || !identifier.trim()) {
+    if (typeof identifier !== 'string' || !identifier.trim()) {
         throw new Error('Username atau email wajib diisi.');
     }
 
-    if (!password) {
+    if (typeof password !== 'string' || !password) {
         throw new Error('Password wajib diisi.');
     }
 
@@ -34,16 +27,36 @@ function validateLogin(identifier, password, userType) {
 }
 
 /**
- * Login peserta atau petugas.
- *
- * Kontrak respons Edge Function yang digunakan:
- * {
- *   session: {
- *     access_token: "...",
- *     refresh_token: "..."
- *   },
- *   profile: { ... }
- * }
+ * Mengubah bentuk profil dari API menjadi bentuk konsisten
+ * yang dipakai halaman frontend.
+ */
+function normalizeProfile(apiUser, studentData) {
+    if (!apiUser?.id || !apiUser?.role) {
+        throw new Error('Server tidak mengirim profil pengguna yang valid.');
+    }
+
+    const student = studentData && typeof studentData === 'object'
+        ? studentData
+        : null;
+
+    return {
+        id: apiUser.id,
+        username: apiUser.username || '',
+        full_name: apiUser.fullName || apiUser.full_name || '',
+        role: apiUser.role,
+        is_active: true,
+        ...(student ? {
+            student_id: student.id,
+            student_number: student.student_number || '',
+            class_id: student.class_id || null,
+            room_id: student.room_id || null,
+            classes: student.classes || null
+        } : {})
+    };
+}
+
+/**
+ * Login peserta atau petugas melalui Edge Function.
  */
 export async function login({
     identifier,
@@ -54,7 +67,7 @@ export async function login({
 
     const client = getSupabase();
 
-    const { data, error } = await client.functions.invoke(
+    const { data: response, error } = await client.functions.invoke(
         AUTH_FUNCTION,
         {
             body: {
@@ -71,20 +84,37 @@ export async function login({
         );
     }
 
-    if (
-        !data?.session?.access_token ||
-        !data?.session?.refresh_token
-    ) {
+    if (response?.success === false) {
         throw new Error(
-            data?.message || 'Respons autentikasi dari server tidak valid.'
+            response.message || 'Login gagal. Periksa kembali akun Anda.'
         );
     }
 
-    // Menyimpan sesi autentikasi ke Supabase client.
+    // successResponse() membungkus payload di response.data.
+    const payload = response?.data ?? response;
+    const accessToken = payload?.accessToken ?? payload?.access_token;
+    const refreshToken = payload?.refreshToken ?? payload?.refresh_token;
+
+    if (!accessToken || !refreshToken) {
+        throw new Error(
+            response?.message || 'Token autentikasi dari server tidak lengkap.'
+        );
+    }
+
+    const profile = normalizeProfile(payload.user, payload.student);
+
+    if (userType === 'student' && profile.role !== 'student') {
+        throw new Error('Akun ini bukan akun peserta asesmen.');
+    }
+
+    if (userType === 'staff' && !['admin', 'teacher', 'proctor'].includes(profile.role)) {
+        throw new Error('Akun ini tidak memiliki hak akses petugas.');
+    }
+
     const { data: sessionData, error: sessionError } =
         await client.auth.setSession({
-            access_token: data.session.access_token,
-            refresh_token: data.session.refresh_token
+            access_token: accessToken,
+            refresh_token: refreshToken
         });
 
     if (sessionError) {
@@ -93,17 +123,19 @@ export async function login({
         );
     }
 
+    if (!sessionData?.session || !sessionData?.user) {
+        throw new Error('Sesi login tidak berhasil disimpan.');
+    }
+
     return {
         user: sessionData.user,
         session: sessionData.session,
-        profile: data.profile || null
+        profile,
+        student: payload.student || null,
+        message: payload.message || response?.message || 'Login berhasil.'
     };
 }
 
-/**
- * Login peserta.
- * identifier biasanya berisi NIS atau username.
- */
 export async function loginStudent(username, password) {
     return login({
         identifier: username,
@@ -112,10 +144,6 @@ export async function loginStudent(username, password) {
     });
 }
 
-/**
- * Login petugas.
- * identifier berisi email petugas.
- */
 export async function loginStaff(email, password) {
     return login({
         identifier: email,
@@ -124,12 +152,8 @@ export async function loginStaff(email, password) {
     });
 }
 
-/**
- * Logout pengguna.
- */
 export async function logout() {
     const client = getSupabase();
-
     const { error } = await client.auth.signOut();
 
     if (error) {
@@ -139,48 +163,26 @@ export async function logout() {
     return true;
 }
 
-/**
- * Mengambil sesi login saat ini.
- */
 export async function getSession() {
     const client = getSupabase();
-
     const { data, error } = await client.auth.getSession();
 
-    if (error) {
-        throw error;
-    }
-
+    if (error) throw error;
     return data.session;
 }
 
-/**
- * Mengambil pengguna yang sedang login.
- */
 export async function getUser() {
     const client = getSupabase();
-
     const { data, error } = await client.auth.getUser();
 
-    if (error) {
-        throw error;
-    }
-
+    if (error) throw error;
     return data.user;
 }
 
-/**
- * Memeriksa apakah pengguna sudah login.
- */
 export async function isLoggedIn() {
-    const session = await getSession();
-
-    return Boolean(session);
+    return Boolean(await getSession());
 }
 
-/**
- * Mengambil profil pengguna dari tabel profiles.
- */
 export async function getMyProfile() {
     const client = getSupabase();
     const user = await getUser();
@@ -191,7 +193,7 @@ export async function getMyProfile() {
 
     const { data, error } = await client
         .from('profiles')
-        .select('*')
+        .select('id, username, full_name, role, is_active')
         .eq('id', user.id)
         .single();
 
@@ -204,15 +206,10 @@ export async function getMyProfile() {
     return data;
 }
 
-/**
- * Memantau perubahan status autentikasi.
- */
 export function onAuthChange(callback) {
     const client = getSupabase();
 
-    return client.auth.onAuthStateChange(
-        (event, session) => {
-            callback(event, session);
-        }
-    );
+    return client.auth.onAuthStateChange((event, session) => {
+        callback(event, session);
+    });
 }
