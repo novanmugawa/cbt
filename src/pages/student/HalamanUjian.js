@@ -791,12 +791,14 @@ export async function renderHalamanUjian(
             `Pelanggaran: ${violationCount}/${violationLimit}`;
 
         try {
-            onViolation({
+            Promise.resolve(onViolation({
                 sessionId,
                 reason,
                 count: violationCount,
                 limit: violationLimit,
                 occurredAt: new Date().toISOString()
+            })).catch((error) => {
+                console.error('Pengiriman pelanggaran gagal:', error);
             });
         } catch (error) {
             console.error('Callback pelanggaran gagal:', error);
