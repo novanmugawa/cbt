@@ -4,7 +4,7 @@ import { errorResponse, successResponse } from "../_shared/response.ts";
 import { authenticateRequest } from "../_shared/auth.ts";
 
 const EMAIL_DOMAIN = "students.cbt-asts.invalid";
-type Action = "create" | "update" | "deactivate" | "set_status";
+type Action = "create" | "update" | "deactivate" | "set_status" | "import";
 
 function textValue(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -39,6 +39,99 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return withCors(errorResponse("Konfigurasi server belum lengkap.", 500), origin);
     const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+
+    if (action === "import") {
+      const rows = body.students;
+      if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) {
+        return withCors(errorResponse("Impor harus berisi 1 sampai 100 baris data.", 400), origin);
+      }
+
+      const results: Array<Record<string, unknown>> = [];
+      for (let index = 0; index < rows.length; index++) {
+        const row = rows[index] || {};
+        const studentNumber = textValue(row.nis ?? row.student_number, 50);
+        const fullName = textValue(row.full_name, 150);
+        const classId = row.class_id;
+        const password = row.password;
+        const username = (studentNumber || "").toLowerCase();
+        const rowNumber = Number(row.row_number) || index + 2;
+
+        if (!studentNumber || !fullName || !isUuid(classId) ||
+            !/^[a-z0-9-]{4,30}$/.test(username) ||
+            typeof password !== "string" || password.length < 8 || password.length > 72) {
+          results.push({ row_number: rowNumber, nis: studentNumber || "", success: false,
+            message: "NIS harus 4–30 karakter, nama dan kelas wajib valid, password 8–72 karakter." });
+          continue;
+        }
+
+        const { data: klass } = await db.from("classes").select("id")
+          .eq("id", classId).eq("is_active", true).maybeSingle();
+        if (!klass) {
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Kelas tidak ditemukan atau tidak aktif." });
+          continue;
+        }
+
+        const { data: existingStudent } = await db.from("students").select("id")
+          .eq("student_number", studentNumber).maybeSingle();
+        const { data: existingProfile } = await db.from("profiles").select("id")
+          .eq("username", username).maybeSingle();
+        if (existingStudent || existingProfile) {
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "NIS atau username sudah digunakan." });
+          continue;
+        }
+
+        const authEmail = `${username}@${EMAIL_DOMAIN}`;
+        const { data: authData, error: authError } = await db.auth.admin.createUser({
+          email: authEmail, password, email_confirm: true,
+          user_metadata: { username, role: "student" },
+        });
+        if (authError || !authData.user) {
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Gagal membuat akun autentikasi." });
+          continue;
+        }
+
+        const userId = authData.user.id;
+        let failure = "";
+        const { error: profileError } = await db.from("profiles").insert({
+          id: userId, username, full_name: fullName, role: "student", is_active: true,
+        });
+        if (profileError) failure = "Gagal menyimpan profil siswa.";
+        let studentId: string | null = null;
+        if (!failure) {
+          const { data: student, error } = await db.from("students").insert({
+            profile_id: userId, student_number: studentNumber, class_id: classId, is_active: true,
+          }).select("id").single();
+          if (error || !student) failure = "Gagal menyimpan data siswa.";
+          else studentId = student.id;
+        }
+        if (!failure) {
+          const { error } = await db.from("auth_login_aliases").insert({
+            profile_id: userId, username_normalized: username, auth_email: authEmail,
+          });
+          if (error) failure = "Gagal menyiapkan username login.";
+        }
+
+        if (failure) {
+          if (studentId) await db.from("students").delete().eq("id", studentId);
+          await db.from("profiles").delete().eq("id", userId);
+          await db.auth.admin.deleteUser(userId);
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: failure });
+          continue;
+        }
+
+        await db.from("audit_logs").insert({
+          actor_profile_id: auth.profile.id, action: "import_student",
+          entity_table: "students", entity_id: studentId,
+          details: { student_number: studentNumber, username, row_number: rowNumber },
+        });
+        results.push({ row_number: rowNumber, nis: studentNumber, success: true, message: "Akun berhasil dibuat." });
+      }
+
+      const succeeded = results.filter(item => item.success).length;
+      return withCors(successResponse({
+        total: results.length, succeeded, failed: results.length - succeeded, results,
+      }, "Proses impor selesai."), origin);
+    }
 
     if (action === "create") {
       const studentNumber = textValue(body.data?.nis ?? body.data?.student_number, 50);
