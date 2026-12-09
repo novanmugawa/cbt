@@ -21,11 +21,7 @@ const normalizeTeacher = (teacher = {}) => ({
     nip: teacher.nip ?? '',
     email: teacher.email ?? '',
     phone: teacher.phone ?? '',
-    subjects: Array.isArray(teacher.subjects)
-        ? teacher.subjects
-        : Array.isArray(teacher.teacher_subjects)
-            ? teacher.teacher_subjects.map(item => item.subject_name ?? item.subject?.name ?? '').filter(Boolean)
-            : [],
+    subjects: Array.isArray(teacher.subjects) ? teacher.subjects : [],
     role: teacher.role ?? 'teacher',
     is_active: teacher.is_active !== false
 });
@@ -67,7 +63,7 @@ export function renderDataGuru(target, {
         ].join(' ').toLowerCase().includes(keyword);
 
         const matchesSubject = !state.subjectFilter ||
-            teacher.subjects.includes(state.subjectFilter);
+            teacher.subjects.some(item => (typeof item === 'string' ? item : item.name) === state.subjectFilter);
 
         const matchesStatus = state.statusFilter === 'all' ||
             (state.statusFilter === 'active' && teacher.is_active) ||
@@ -132,12 +128,13 @@ export function renderDataGuru(target, {
     };
 
     const renderSubjectOptions = (selected = []) => {
+        const selectedIds = selected.map(item => typeof item === 'string' ? item : item.id);
         return state.subjects.map(subject => {
             const name = subjectName(subject);
             return `
                 <label class="cbt-teacher-check-option">
-                    <input type="checkbox" name="subjects" value="${escapeHTML(name)}"
-                        ${selected.includes(name) ? 'checked' : ''}>
+                    <input type="checkbox" name="subjects" value="${escapeHTML(subject.id)}"
+                        ${selectedIds.includes(subject.id) ? 'checked' : ''}>
                     <span>${escapeHTML(name)}</span>
                 </label>`;
         }).join('');
@@ -148,7 +145,6 @@ export function renderDataGuru(target, {
             full_name: '',
             nip: '',
             email: '',
-            phone: '',
             subjects: [],
             is_active: true
         };
@@ -181,13 +177,13 @@ export function renderDataGuru(target, {
                         </label>
                         <label class="cbt-teacher-field">
                             <span>NIP / NBM</span>
-                            <input name="nip" maxlength="40" value="${escapeHTML(current.nip)}"
+                            <input name="nip" maxlength="50" value="${escapeHTML(current.nip)}"
                                 placeholder="Nomor identitas guru">
                         </label>
                         <label class="cbt-teacher-field">
-                            <span>Nomor telepon</span>
-                            <input name="phone" maxlength="25" value="${escapeHTML(current.phone)}"
-                                placeholder="08xxxxxxxxxx">
+                            <span>NIP / NBM</span>
+                            <input name="nip" maxlength="50" value="${escapeHTML(current.nip)}"
+                                placeholder="Nomor identitas guru">
                         </label>
                         <label class="cbt-teacher-field cbt-teacher-field-full">
                             <span>Email akun guru <b>*</b></span>
@@ -195,6 +191,13 @@ export function renderDataGuru(target, {
                                 value="${escapeHTML(current.email)}" placeholder="nama@sekolah.sch.id">
                             <small>Email digunakan untuk login petugas. Pembuatan akun dilakukan melalui proses backend yang aman.</small>
                         </label>
+                        ${!teacher ? `
+                        <label class="cbt-teacher-field cbt-teacher-field-full">
+                            <span>Password awal akun <b>*</b></span>
+                            <input name="password" type="password" required minlength="8" maxlength="72"
+                                autocomplete="new-password" placeholder="Minimal 8 karakter">
+                            <small>Berikan password awal kepada guru melalui saluran yang aman.</small>
+                        </label>` : ''}
                         <div class="cbt-teacher-field cbt-teacher-field-full">
                             <span>Mata pelajaran yang diampu</span>
                             <div class="cbt-teacher-subject-options">
@@ -324,14 +327,14 @@ export function renderDataGuru(target, {
             full_name: String(formData.get('full_name') || '').trim(),
             nip: String(formData.get('nip') || '').trim(),
             email: String(formData.get('email') || '').trim().toLowerCase(),
-            phone: String(formData.get('phone') || '').trim(),
-            subjects: [...form.querySelectorAll('input[name="subjects"]:checked')].map(input => input.value),
+            password: String(formData.get('password') || ''),
+            subject_ids: [...form.querySelectorAll('input[name="subjects"]:checked')].map(input => input.value),
             is_active: formData.get('is_active') === 'true',
             role: 'teacher'
         };
 
-        if (!data.full_name || !data.email) {
-            alert('Nama lengkap dan email wajib diisi.');
+        if (!data.full_name || !data.email || (!state.editingId && data.password.length < 8)) {
+            alert('Nama, email, dan password awal minimal 8 karakter wajib diisi.');
             return;
         }
 
