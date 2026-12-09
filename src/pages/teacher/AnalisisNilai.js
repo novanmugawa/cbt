@@ -516,14 +516,14 @@ export function renderAnalisisNilai(target, {
             let text = String(value ?? '');
             // Cegah formula injection ketika CSV dibuka menggunakan aplikasi spreadsheet.
             if (/^[=+@]/.test(text) || /^-/.test(text)) text = "'" + text;
-            return /[",\\r\\n]/.test(text)
+            return /[",\r\n]/.test(text)
                 ? '"' + text.replace(/"/g, '""') + '"'
                 : text;
         };
         const csv = [headers, ...rows.map(row => headers.map(header => row[header]))]
             .map(row => row.map(csvCell).join(','))
-            .join('\\r\\n');
-        const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+            .join('\r\n');
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
