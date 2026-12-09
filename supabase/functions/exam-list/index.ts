@@ -218,10 +218,16 @@ Deno.serve(async (req: Request) => {
         const result = resultBySession.get(String(session.id));
         const subject = exam?.subjects as { name?: string } | null;
         return {
+          session_id: session.id,
           exam_id: session.exam_id,
           exam_title: exam?.title ?? "Ujian",
           subject_name: subject?.name ?? "-",
+          mcq_score: result?.mcq_score ?? null,
+          essay_score: result?.essay_score ?? null,
           total_score: result?.total_score ?? null,
+          max_score: result?.max_score ?? null,
+          essay_graded: result?.essay_graded ?? false,
+          finalized_at: result?.finalized_at ?? null,
           status: result?.essay_graded ? "graded" : "submitted",
           submitted_at: session.submitted_at ?? null,
         };
