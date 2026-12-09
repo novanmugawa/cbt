@@ -1,106 +1,99 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  getCorsHeaders,
   handleCors,
+  withCors,
 } from "../_shared/cors.ts";
+import {
+  errorResponse,
+  successResponse,
+} from "../_shared/response.ts";
+import {
+  authenticateRequest,
+} from "../_shared/auth.ts";
 
-type QuestionOption = {
+type QuestionOptionInput = {
   label: string;
   text: string;
   media?: string | null;
+  isCorrect?: boolean;
 };
 
-type QuestionImport = {
-  question_type: "mcq" | "essay";
-  question_text: string;
-  question_media?: string | null;
-  points?: number;
-  essay_rubric?: string | null;
-  correct_option?: string;
-  options?: QuestionOption[];
+type QuestionInput = {
+  type: "mcq" | "essay";
+  text: string;
+  media?: string | null;
+  points: number;
+  rubric?: string | null;
+  options?: QuestionOptionInput[];
 };
 
-const MAX_QUESTIONS = 1000;
-const MAX_TEXT_LENGTH = 20000;
+const MAX_QUESTIONS = 500;
 const OPTION_LABELS = ["A", "B", "C", "D", "E"];
 
-function jsonResponse(
-  body: Record<string, unknown>,
-  status: number,
-  headers: HeadersInit,
-) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...Object.fromEntries(new Headers(headers).entries()),
-      "Content-Type": "application/json",
-    },
-  });
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(value);
 }
 
-function cleanText(value: unknown, maxLength = MAX_TEXT_LENGTH) {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, maxLength);
-}
-
-function isValidMedia(value: unknown): boolean {
-  if (value === null || value === undefined || value === "") {
+function validMedia(value: unknown): boolean {
+  if (value === undefined || value === null || value === "") {
     return true;
   }
 
-  if (typeof value !== "string" || value.length > 1000) {
+  if (typeof value !== "string" || value.length > 2000) {
     return false;
   }
 
-  // Media hanya boleh berupa URL HTTPS atau path Storage.
-  if (value.startsWith("https://")) return true;
-  if (value.startsWith("questions/")) return true;
+  if (value.startsWith("questions/")) {
+    return true;
+  }
 
-  return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function validateQuestion(
-  question: QuestionImport,
+  question: QuestionInput,
   index: number,
 ): string | null {
   if (!question || typeof question !== "object") {
     return `Soal nomor ${index + 1} tidak valid.`;
   }
 
-  if (!["mcq", "essay"].includes(question.question_type)) {
+  if (!["mcq", "essay"].includes(question.type)) {
     return `Tipe soal nomor ${index + 1} harus mcq atau essay.`;
   }
 
   if (
-    !cleanText(question.question_text) ||
-    cleanText(question.question_text).length < 3
+    typeof question.text !== "string" ||
+    question.text.trim().length < 3 ||
+    question.text.length > 20000
   ) {
-    return `Teks soal nomor ${index + 1} belum diisi.`;
+    return `Teks soal nomor ${index + 1} tidak valid.`;
   }
-
-  const points = question.points ?? 1;
 
   if (
-    typeof points !== "number" ||
-    !Number.isFinite(points) ||
-    points <= 0 ||
-    points > 100
+    typeof question.points !== "number" ||
+    !Number.isFinite(question.points) ||
+    question.points <= 0 ||
+    question.points > 100
   ) {
-    return `Poin soal nomor ${index + 1} tidak valid.`;
+    return `Poin soal nomor ${index + 1} harus antara 0 dan 100.`;
   }
 
-  if (!isValidMedia(question.question_media)) {
+  if (!validMedia(question.media)) {
     return `Media soal nomor ${index + 1} tidak valid.`;
   }
 
-  if (question.question_type === "mcq") {
-    if (!Array.isArray(question.options)) {
-      return `Pilihan jawaban soal nomor ${index + 1} belum diisi.`;
-    }
-
-    if (question.options.length !== 5) {
-      return `Soal nomor ${index + 1} harus memiliki 5 pilihan A-E.`;
+  if (question.type === "mcq") {
+    if (!Array.isArray(question.options) || question.options.length !== 5) {
+      return `Soal pilihan ganda nomor ${index + 1} wajib memiliki 5 opsi A-E.`;
     }
 
     const labels = question.options.map((option) =>
@@ -108,33 +101,48 @@ function validateQuestion(
     );
 
     if (
-      !OPTION_LABELS.every((label) => labels.includes(label)) ||
-      new Set(labels).size !== 5
+      labels.length !== 5 ||
+      OPTION_LABELS.some((label) => !labels.includes(label))
     ) {
-      return `Label pilihan soal nomor ${index + 1} harus A, B, C, D, E.`;
+      return `Label opsi soal nomor ${index + 1} harus A, B, C, D, dan E.`;
     }
 
-    if (
-      !OPTION_LABELS.includes(
-        String(question.correct_option || "").toUpperCase(),
-      )
-    ) {
-      return `Kunci jawaban soal nomor ${index + 1} tidak valid.`;
+    const correctCount = question.options.filter(
+      (option) => option.isCorrect === true,
+    ).length;
+
+    if (correctCount !== 1) {
+      return `Soal nomor ${index + 1} harus memiliki tepat satu jawaban benar.`;
     }
 
     for (const option of question.options) {
-      if (!cleanText(option.text)) {
-        return `Teks pilihan jawaban soal nomor ${index + 1} belum lengkap.`;
+      if (
+        typeof option.text !== "string" ||
+        option.text.trim().length === 0 ||
+        option.text.length > 10000
+      ) {
+        return `Teks opsi ${option.label} pada soal nomor ${index + 1} tidak valid.`;
       }
 
-      if (!isValidMedia(option.media)) {
-        return `Media pilihan soal nomor ${index + 1} tidak valid.`;
+      if (!validMedia(option.media)) {
+        return `Media opsi ${option.label} pada soal nomor ${index + 1} tidak valid.`;
       }
     }
   }
 
-  if (question.question_type === "essay" && question.options?.length) {
-    return `Soal esai nomor ${index + 1} tidak boleh memiliki pilihan jawaban.`;
+  if (question.type === "essay" && question.options?.length) {
+    return `Soal esai nomor ${index + 1} tidak boleh memiliki opsi jawaban.`;
+  }
+
+  if (
+    question.rubric !== undefined &&
+    question.rubric !== null &&
+    (
+      typeof question.rubric !== "string" ||
+      question.rubric.length > 10000
+    )
+  ) {
+    return `Rubrik soal nomor ${index + 1} tidak valid.`;
   }
 
   return null;
@@ -144,258 +152,237 @@ Deno.serve(async (req: Request) => {
   const corsResponse = handleCors(req);
   if (corsResponse) return corsResponse;
 
-  const headers = getCorsHeaders(req.headers.get("origin"));
-
-  if (req.method !== "POST") {
-    return jsonResponse(
-      { success: false, message: "Metode request tidak diizinkan." },
-      405,
-      headers,
-    );
-  }
+  const origin = req.headers.get("origin");
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-    if (!supabaseUrl || !serviceRoleKey) {
-      throw new Error("Konfigurasi Supabase belum lengkap.");
-    }
-
-    const authorization = req.headers.get("Authorization");
-
-    if (!authorization?.startsWith("Bearer ")) {
-      return jsonResponse(
-        { success: false, message: "Token login tidak ditemukan." },
-        401,
-        headers,
+    if (req.method !== "POST") {
+      return withCors(
+        errorResponse("Metode request tidak diizinkan.", 405),
+        origin,
       );
     }
 
-    const token = authorization.replace("Bearer ", "").trim();
+    const auth = await authenticateRequest(req);
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
-
-    // Verifikasi identitas pengguna.
-    const { data: userData, error: userError } =
-      await supabase.auth.getUser(token);
-
-    if (userError || !userData.user) {
-      return jsonResponse(
-        { success: false, message: "Sesi login tidak valid." },
-        401,
-        headers,
+    if (!auth || !auth.profile) {
+      return withCors(
+        errorResponse("Silakan login terlebih dahulu.", 401),
+        origin,
       );
     }
 
-    // Hanya admin yang boleh mengimpor soal.
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, role, is_active")
-      .eq("id", userData.user.id)
-      .maybeSingle();
+    const profile = auth.profile;
+    const isAdmin = profile.role === "admin";
+    const isTeacher = profile.role === "teacher";
 
-    if (
-      profileError ||
-      !profile ||
-      profile.role !== "admin" ||
-      profile.is_active !== true
-    ) {
-      return jsonResponse(
-        { success: false, message: "Akses hanya untuk administrator." },
-        403,
-        headers,
+    if (!isAdmin && !isTeacher) {
+      return withCors(
+        errorResponse("Anda tidak memiliki hak untuk mengimpor soal.", 403),
+        origin,
       );
     }
 
     const body = await req.json();
 
-    const examId = String(body.examId || "").trim();
-    const questions = body.questions;
+    const { subjectId, questions } = body;
+
+    if (!isUuid(subjectId)) {
+      return withCors(
+        errorResponse("ID mata pelajaran tidak valid.", 400),
+        origin,
+      );
+    }
 
     if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-        .test(examId)
+      !Array.isArray(questions) ||
+      questions.length === 0 ||
+      questions.length > MAX_QUESTIONS
     ) {
-      return jsonResponse(
-        { success: false, message: "ID ujian tidak valid." },
-        400,
-        headers,
+      return withCors(
+        errorResponse(
+          `Jumlah soal harus antara 1 sampai ${MAX_QUESTIONS}.`,
+          400,
+        ),
+        origin,
       );
     }
-
-    if (!Array.isArray(questions) || questions.length === 0) {
-      return jsonResponse(
-        { success: false, message: "Data soal belum dikirim." },
-        400,
-        headers,
-      );
-    }
-
-    if (questions.length > MAX_QUESTIONS) {
-      return jsonResponse(
-        {
-          success: false,
-          message: `Maksimal ${MAX_QUESTIONS} soal dalam satu proses impor.`,
-        },
-        400,
-        headers,
-      );
-    }
-
-    // Pastikan ujian tersedia.
-    const { data: exam, error: examError } = await supabase
-      .from("exams")
-      .select("id, title")
-      .eq("id", examId)
-      .maybeSingle();
-
-    if (examError || !exam) {
-      return jsonResponse(
-        { success: false, message: "Data ujian tidak ditemukan." },
-        404,
-        headers,
-      );
-    }
-
-    // Validasi seluruh data sebelum menyimpan.
-    const validationErrors: string[] = [];
 
     for (let i = 0; i < questions.length; i++) {
-      const error = validateQuestion(questions[i], i);
+      const validationError = validateQuestion(questions[i], i);
 
-      if (error) {
-        validationErrors.push(error);
+      if (validationError) {
+        return withCors(
+          errorResponse(validationError, 400),
+          origin,
+        );
       }
     }
 
-    if (validationErrors.length > 0) {
-      return jsonResponse(
-        {
-          success: false,
-          message: "Terdapat data soal yang belum valid.",
-          errors: validationErrors.slice(0, 100),
-          total_errors: validationErrors.length,
-        },
-        400,
-        headers,
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return withCors(
+        errorResponse("Konfigurasi server belum lengkap.", 500),
+        origin,
       );
     }
 
-    let successCount = 0;
-    const failedRows: Array<{
-      number: number;
-      message: string;
-    }> = [];
+    const supabase = createClient(
+      supabaseUrl,
+      serviceRoleKey,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
+    );
 
-    // Simpan soal satu per satu agar kesalahan satu soal
-    // tidak otomatis menggagalkan seluruh proses impor.
-    for (let i = 0; i < questions.length; i++) {
-      const question = questions[i] as QuestionImport;
+    // Pastikan mata pelajaran tersedia.
+    const { data: subject, error: subjectError } = await supabase
+      .from("subjects")
+      .select("id")
+      .eq("id", subjectId)
+      .maybeSingle();
 
+    if (subjectError || !subject) {
+      return withCors(
+        errorResponse("Mata pelajaran tidak ditemukan.", 404),
+        origin,
+      );
+    }
+
+    // Guru hanya boleh mengelola bank soal mata pelajaran yang ditugaskan.
+    if (isTeacher) {
+      const { data: assignment, error: assignmentError } = await supabase
+        .from("teacher_subjects")
+        .select("subject_id")
+        .eq("teacher_profile_id", profile.id)
+        .eq("subject_id", subjectId)
+        .maybeSingle();
+
+      if (assignmentError || !assignment) {
+        return withCors(
+          errorResponse(
+            "Anda tidak ditugaskan mengelola mata pelajaran ini.",
+            403,
+          ),
+          origin,
+        );
+      }
+    }
+
+    const insertedQuestionIds: string[] = [];
+    let importedCount = 0;
+
+    for (const question of questions as QuestionInput[]) {
       const questionPayload = {
-        exam_id: examId,
-        question_type: question.question_type,
-        question_text: cleanText(question.question_text),
-        question_media: question.question_media || null,
-        points: question.points ?? 1,
-        essay_rubric:
-          question.question_type === "essay"
-            ? cleanText(question.essay_rubric, 5000) || null
-            : null,
+        subject_id: subjectId,
+        question_type: question.type,
+        question_text: question.text.trim(),
+        question_media: question.media || null,
+        points: question.points,
+        essay_rubric: question.type === "essay"
+          ? question.rubric?.trim() || null
+          : null,
         is_active: true,
+        created_by: profile.id,
       };
 
-      const { data: savedQuestion, error: insertError } =
+      const { data: insertedQuestion, error: insertQuestionError } =
         await supabase
           .from("questions")
           .insert(questionPayload)
           .select("id")
           .single();
 
-      if (insertError || !savedQuestion) {
-        failedRows.push({
-          number: i + 1,
-          message: "Gagal menyimpan data soal.",
-        });
-        continue;
+      if (insertQuestionError || !insertedQuestion) {
+        // Hapus soal yang sudah dibuat dalam proses impor ini.
+        if (insertedQuestionIds.length > 0) {
+          await supabase
+            .from("questions")
+            .delete()
+            .in("id", insertedQuestionIds);
+        }
+
+        return withCors(
+          errorResponse(
+            `Gagal menyimpan soal ke-${importedCount + 1}. Proses impor dibatalkan.`,
+            500,
+          ),
+          origin,
+        );
       }
 
-      // Simpan opsi jawaban untuk soal pilihan ganda.
-      if (question.question_type === "mcq") {
-        const optionPayload = (question.options || []).map((option) => {
-          const label = option.label.toUpperCase();
+      const questionId = insertedQuestion.id;
+      insertedQuestionIds.push(questionId);
 
-          return {
-            question_id: savedQuestion.id,
-            option_label: label,
-            option_text: cleanText(option.text),
+      if (question.type === "mcq") {
+        const optionPayload = question.options!
+          .map((option) => ({
+            question_id: questionId,
+            option_label: option.label.toUpperCase(),
+            option_text: option.text.trim(),
             option_media: option.media || null,
-            is_correct:
-              label === question.correct_option?.toUpperCase(),
-            sort_order: OPTION_LABELS.indexOf(label) + 1,
-          };
-        });
+            is_correct: option.isCorrect === true,
+            sort_order: OPTION_LABELS.indexOf(
+              option.label.toUpperCase(),
+            ) + 1,
+          }));
 
         const { error: optionError } = await supabase
           .from("question_options")
           .insert(optionPayload);
 
         if (optionError) {
-          // Hapus soal jika penyimpanan pilihan gagal.
           await supabase
             .from("questions")
             .delete()
-            .eq("id", savedQuestion.id);
+            .in("id", insertedQuestionIds);
 
-          failedRows.push({
-            number: i + 1,
-            message: "Gagal menyimpan pilihan jawaban.",
-          });
-
-          continue;
+          return withCors(
+            errorResponse(
+              `Gagal menyimpan opsi soal ke-${importedCount + 1}. Proses impor dibatalkan.`,
+              500,
+            ),
+            origin,
+          );
         }
       }
 
-      successCount++;
+      importedCount++;
     }
 
-    return jsonResponse(
-      {
-        success: failedRows.length === 0,
-        message:
-          failedRows.length === 0
-            ? "Impor soal berhasil."
-            : "Impor selesai dengan beberapa soal gagal.",
-        exam: {
-          id: exam.id,
-          title: exam.title,
+    // Catat aktivitas impor.
+    await supabase
+      .from("audit_logs")
+      .insert({
+        actor_profile_id: profile.id,
+        action: "import_questions",
+        entity_table: "questions",
+        entity_id: null,
+        details: {
+          subject_id: subjectId,
+          imported_count: importedCount,
+          question_ids: insertedQuestionIds,
         },
-        summary: {
-          total: questions.length,
-          imported: successCount,
-          failed: failedRows.length,
-        },
-        failed_rows: failedRows,
-      },
-      200,
-      headers,
+      });
+
+    return withCors(
+      successResponse({
+        importedCount,
+        subjectId,
+        message: `${importedCount} soal berhasil dimasukkan ke bank soal.`,
+      }),
+      origin,
     );
   } catch (error) {
-    console.error("IMPORT QUESTIONS ERROR:", error);
+    console.error("Import questions error:", error);
 
-    return jsonResponse(
-      {
-        success: false,
-        message: "Terjadi kesalahan saat mengimpor soal.",
-      },
-      500,
-      headers,
+    return withCors(
+      errorResponse("Terjadi kesalahan pada server saat mengimpor soal.", 500),
+      origin,
     );
   }
 });
