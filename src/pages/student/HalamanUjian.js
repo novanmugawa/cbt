@@ -390,7 +390,7 @@ export async function renderHalamanUjian(
     let answers = {};
     let isSubmitting = false;
     let isExpired = false;
-    let violationCount = 0;
+    let violationCount = Number(session.violation_count || 0);
     let lastViolationAt = 0;
     let saveQueue = Promise.resolve();
     const saveFailures = new Map();
@@ -804,7 +804,7 @@ export async function renderHalamanUjian(
             console.error('Callback pelanggaran gagal:', error);
         }
 
-        if (violationCount >= violationLimit) {
+        if (violationCount > violationLimit) {
             setSaveStatus(
                 'Batas pelanggaran tercapai. Hubungi pengawas.',
                 'error'
