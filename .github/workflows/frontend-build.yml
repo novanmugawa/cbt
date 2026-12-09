@@ -9,6 +9,8 @@ on:
       - main
     paths:
       - "src/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
       - "tests/**"
       - "index.html"
       - "package.json"
@@ -37,6 +39,14 @@ jobs:
 
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check student administration Edge Function
+        run: deno check supabase/functions/admin-manage-student/index.ts
 
       - name: Syntax-check Node utility scripts
         run: |
