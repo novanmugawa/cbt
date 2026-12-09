@@ -363,13 +363,21 @@ Deno.serve(async (req: Request) => {
       updated = { ...current, is_active: isActive };
     }
 
-    await db.from("audit_logs").insert({
+    const { error: auditError } = await db.from("audit_logs").insert({
       actor_profile_id: auth.user.id,
       action: action === "update" ? "update_student" : "change_student_status",
       entity_table: "students", entity_id: current.id,
       details: { action, is_active: updated.is_active ?? current.is_active },
     });
-    return withCors(successResponse({ student: updated }, "Data siswa berhasil diperbarui."), origin);
+    if (auditError) {
+      console.error("Student update audit log failed:", { studentId: current.id, code: auditError.code });
+    }
+    return withCors(successResponse(
+      { student: updated, audit_warning: Boolean(auditError) },
+      auditError
+        ? "Data siswa berhasil diperbarui, tetapi pencatatan audit gagal. Laporkan kepada administrator."
+        : "Data siswa berhasil diperbarui.",
+    ), origin);
   } catch (error) {
     console.error("admin-manage-student:", error);
     return withCors(errorResponse("Terjadi kesalahan pada layanan data siswa.", 500), origin);
