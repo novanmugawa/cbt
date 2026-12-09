@@ -12,57 +12,22 @@ import {
   authenticateRequest,
 } from "../_shared/auth.ts";
 
-type QuestionRow = {
-  id: string;
-  question_type: "mcq" | "essay";
-  question_text: string;
-  question_media: string | null;
-  points: number;
-  question_options?: {
-    id: string;
-    option_label: string;
-    option_text: string;
-    option_media: string | null;
-    sort_order: number;
-  }[];
+type ViolationInput = {
+  type: string;
+  details?: string;
 };
 
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items];
+const ALLOWED_VIOLATIONS = [
+  "tab_switch",
+  "window_blur",
+  "fullscreen_exit",
+  "visibility_hidden",
+  "copy_attempt",
+  "context_menu",
+  "multiple_screen",
+];
 
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-
-  return result;
-}
-
-function normalizeToken(token: string): string {
-  return token.trim().toUpperCase();
-}
-
-async function hashToken(token: string): Promise<string> {
-  const data = new TextEncoder().encode(token);
-  const hash = await crypto.subtle.digest("SHA-256", data);
-
-  return Array.from(new Uint8Array(hash))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function remapOptions(
-  options: NonNullable<QuestionRow["question_options"]>,
-) {
-  const shuffled = shuffle(options);
-
-  return shuffled.map((option, index) => ({
-    id: option.id,
-    label: String.fromCharCode(65 + index),
-    text: option.option_text,
-    media: option.option_media,
-  }));
-}
+const MAX_VIOLATIONS_PER_REQUEST = 5;
 
 Deno.serve(async (req: Request) => {
   const corsResponse = handleCors(req);
@@ -82,7 +47,7 @@ Deno.serve(async (req: Request) => {
 
     if (!auth || !auth.profile) {
       return withCors(
-        errorResponse("Silakan login terlebih dahulu.", 401),
+        errorResponse("Sesi login tidak valid.", 401),
         origin,
       );
     }
@@ -92,28 +57,56 @@ Deno.serve(async (req: Request) => {
       !auth.profile.is_active
     ) {
       return withCors(
-        errorResponse("Hanya peserta aktif yang dapat memulai ujian.", 403),
+        errorResponse("Akses hanya untuk peserta ujian aktif.", 403),
         origin,
       );
     }
 
     const body = await req.json();
 
-    const examId = body.examId;
-    const submittedToken =
-      typeof body.token === "string" ? body.token : "";
+    const sessionId = body.sessionId;
 
     if (
-      typeof examId !== "string" ||
-      !/^[0-9a-f-]{36}$/i.test(examId) ||
-      submittedToken.length < 3 ||
-      submittedToken.length > 50
+      typeof sessionId !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(sessionId)
     ) {
       return withCors(
-        errorResponse("ID ujian atau token tidak valid.", 400),
+        errorResponse("ID sesi ujian tidak valid.", 400),
         origin,
       );
     }
+
+    const violations: ViolationInput[] = Array.isArray(body.violations)
+      ? body.violations.slice(0, MAX_VIOLATIONS_PER_REQUEST)
+      : [];
+
+    const connectionState =
+      body.connectionState === "offline"
+        ? "offline"
+        : "online";
+
+    const clientMetadata = {
+      deviceType:
+        typeof body.deviceType === "string"
+          ? body.deviceType.slice(0, 50)
+          : "unknown",
+      browser:
+        typeof body.browser === "string"
+          ? body.browser.slice(0, 100)
+          : "unknown",
+      platform:
+        typeof body.platform === "string"
+          ? body.platform.slice(0, 100)
+          : "unknown",
+      fullscreen:
+        typeof body.fullscreen === "boolean"
+          ? body.fullscreen
+          : null,
+      visibilityState:
+        typeof body.visibilityState === "string"
+          ? body.visibilityState.slice(0, 30)
+          : "unknown",
+    };
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -136,573 +129,270 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    // Pastikan profil siswa mempunyai data siswa aktif.
+    // Ambil identitas peserta.
     const { data: student, error: studentError } = await supabase
       .from("students")
-      .select("id, profile_id, class_id, is_active")
+      .select("id, profile_id, is_active")
       .eq("profile_id", auth.profile.id)
       .maybeSingle();
 
     if (studentError || !student || !student.is_active) {
       return withCors(
-        errorResponse("Data peserta tidak ditemukan atau tidak aktif.", 403),
+        errorResponse("Data peserta tidak ditemukan.", 403),
         origin,
       );
     }
 
-    // Ambil data ujian.
-    const { data: exam, error: examError } = await supabase
-      .from("exams")
+    // Pastikan sesi milik peserta yang sedang login.
+    const { data: session, error: sessionError } = await supabase
+      .from("exam_sessions")
       .select(`
         id,
-        subject_id,
-        title,
-        instructions,
-        duration_minutes,
-        starts_at,
-        ends_at,
-        token_hash,
+        exam_id,
+        student_id,
         status,
-        shuffle_questions,
-        shuffle_options,
-        max_mcq_questions,
-        max_essay_questions
+        deadline_at,
+        violation_count,
+        locked_at,
+        lock_reason
       `)
-      .eq("id", examId)
+      .eq("id", sessionId)
+      .eq("student_id", student.id)
       .maybeSingle();
 
-    if (examError || !exam) {
+    if (sessionError || !session) {
       return withCors(
-        errorResponse("Ujian tidak ditemukan.", 404),
-        origin,
-      );
-    }
-
-    if (exam.status !== "published" && exam.status !== "ongoing") {
-      return withCors(
-        errorResponse("Ujian belum dibuka atau sudah ditutup.", 403),
+        errorResponse("Sesi ujian tidak ditemukan.", 404),
         origin,
       );
     }
 
     const now = new Date();
 
-    const startTime = new Date(exam.starts_at);
-    const endTime = new Date(exam.ends_at);
-
+    // Jangan menerima sinkronisasi untuk sesi yang sudah selesai.
     if (
-      Number.isNaN(startTime.getTime()) ||
-      Number.isNaN(endTime.getTime())
+      ["submitted", "auto_submitted", "expired"].includes(session.status)
     ) {
       return withCors(
-        errorResponse("Jadwal ujian tidak valid.", 500),
+        errorResponse("Ujian sudah selesai.", 409),
         origin,
       );
     }
 
-    if (now < startTime) {
+    if (session.status === "locked" || session.locked_at) {
       return withCors(
-        errorResponse("Ujian belum dimulai. Silakan tunggu jadwal ujian.", 403),
+        errorResponse(
+          "Sesi ujian Anda terkunci. Hubungi proktor.",
+          403,
+        ),
         origin,
       );
     }
 
-    if (now >= endTime) {
+    if (
+      session.deadline_at &&
+      new Date(session.deadline_at).getTime() <= now.getTime()
+    ) {
+      const { error: expireError } = await supabase
+        .from("exam_sessions")
+        .update({
+          status: "expired",
+          updated_at: now.toISOString(),
+        })
+        .eq("id", session.id)
+        .eq("status", "in_progress");
+
+      if (expireError) {
+        console.error("Expire session error:", expireError);
+      }
+
       return withCors(
-        errorResponse("Waktu ujian telah berakhir.", 403),
+        errorResponse(
+          "Waktu ujian telah habis. Silakan hubungi proktor.",
+          409,
+        ),
         origin,
       );
     }
 
-    // Verifikasi token menggunakan hash SHA-256.
-    const submittedTokenHash = await hashToken(
-      normalizeToken(submittedToken),
+    // Ambil batas pelanggaran dari pengaturan ujian.
+    const { data: exam, error: examError } = await supabase
+      .from("exams")
+      .select("max_violations, violation_policy")
+      .eq("id", session.exam_id)
+      .single();
+
+    if (examError || !exam) {
+      return withCors(
+        errorResponse("Pengaturan ujian tidak ditemukan.", 500),
+        origin,
+      );
+    }
+
+    const maxViolations = Math.max(
+      0,
+      Number(exam.max_violations ?? 3),
     );
 
-    if (submittedTokenHash !== exam.token_hash) {
-      return withCors(
-        errorResponse("Token ujian salah.", 401),
-        origin,
-      );
-    }
+    let violationCount = Number(session.violation_count || 0);
+    const insertedViolations: {
+      violation_type: string;
+      occurrence_number: number;
+      action_taken: string;
+    }[] = [];
 
-    // Pastikan siswa memperoleh penugasan ujian.
-    const { data: assignment, error: assignmentError } = await supabase
-      .from("exam_assignments")
-      .select("id, is_eligible")
-      .eq("exam_id", examId)
-      .eq("student_id", student.id)
-      .maybeSingle();
-
-    if (
-      assignmentError ||
-      !assignment ||
-      !assignment.is_eligible
-    ) {
-      return withCors(
-        errorResponse("Anda tidak terdaftar sebagai peserta ujian ini.", 403),
-        origin,
-      );
-    }
-
-    // Periksa apakah peserta sudah mempunyai sesi.
-    const { data: existingSession, error: existingSessionError } =
-      await supabase
-        .from("exam_sessions")
-        .select(`
-          id,
-          status,
-          started_at,
-          deadline_at,
-          submitted_at,
-          locked_at,
-          lock_reason
-        `)
-        .eq("exam_id", examId)
-        .eq("student_id", student.id)
-        .maybeSingle();
-
-    if (existingSessionError) {
-      console.error("Session lookup error:", existingSessionError);
-
-      return withCors(
-        errorResponse("Gagal memeriksa sesi ujian.", 500),
-        origin,
-      );
-    }
-
-    if (existingSession) {
+    // Validasi dan catat setiap pelanggaran.
+    for (const violation of violations) {
       if (
-        ["submitted", "auto_submitted", "expired"].includes(
-          existingSession.status,
-        )
+        !violation ||
+        !ALLOWED_VIOLATIONS.includes(violation.type)
       ) {
-        return withCors(
-          errorResponse("Ujian ini sudah diselesaikan.", 409),
-          origin,
-        );
+        continue;
       }
 
-      if (existingSession.status === "locked") {
-        return withCors(
-          errorResponse(
-            "Sesi ujian Anda terkunci. Silakan hubungi proktor.",
-            403,
-          ),
-          origin,
-        );
-      }
+      violationCount++;
 
-      if (
-        existingSession.deadline_at &&
-        new Date(existingSession.deadline_at).getTime() <= now.getTime()
-      ) {
-        return withCors(
-          errorResponse("Waktu sesi ujian telah habis.", 403),
-          origin,
-        );
-      }
+      const shouldLock = violationCount > maxViolations;
 
-      // Sesi lama dilanjutkan, bukan membuat sesi baru.
-      const { data: oldOrders, error: oldOrdersError } = await supabase
-        .from("exam_question_orders")
-        .select("question_id, question_position")
-        .eq("session_id", existingSession.id)
-        .order("question_position", { ascending: true });
-
-      if (oldOrdersError || !oldOrders || oldOrders.length === 0) {
-        return withCors(
-          errorResponse(
-            "Urutan soal sesi sebelumnya tidak tersedia. Hubungi administrator.",
-            500,
-          ),
-          origin,
-        );
-      }
-
-      const questionIds = oldOrders.map((item) => item.question_id);
-
-      const { data: oldQuestions, error: oldQuestionsError } =
-        await supabase
-          .from("questions")
-          .select(`
-            id,
-            question_type,
-            question_text,
-            question_media,
-            points,
-            question_options (
-              id,
-              option_label,
-              option_text,
-              option_media,
-              sort_order
-            )
-          `)
-          .in("id", questionIds)
-          .eq("is_active", true);
-
-      if (oldQuestionsError || !oldQuestions) {
-        return withCors(
-          errorResponse("Gagal memuat soal ujian.", 500),
-          origin,
-        );
-      }
-
-      const questionMap = new Map(
-        (oldQuestions as QuestionRow[]).map((question) => [
-          question.id,
-          question,
-        ]),
-      );
-
-      const orderedQuestions = oldOrders
-        .map((order) => questionMap.get(order.question_id))
-        .filter((question): question is QuestionRow => Boolean(question));
-
-      const { data: oldOptionOrders, error: oldOptionError } =
-        await supabase
-          .from("exam_option_orders")
-          .select("question_id, option_id, option_position")
-          .eq("session_id", existingSession.id)
-          .order("option_position", { ascending: true });
-
-      if (oldOptionError) {
-        return withCors(
-          errorResponse("Gagal memuat urutan pilihan jawaban.", 500),
-          origin,
-        );
-      }
-
-      const optionOrderMap = new Map<string, string[]>();
-
-      for (const order of oldOptionOrders || []) {
-        const current = optionOrderMap.get(order.question_id) || [];
-        current.push(order.option_id);
-        optionOrderMap.set(order.question_id, current);
-      }
-
-      const outputQuestions = orderedQuestions.map((question, index) => {
-        const options = question.question_type === "mcq"
-          ? optionOrderMap.get(question.id) || []
-          : [];
-
-        const optionMap = new Map(
-          (question.question_options || []).map((option) => [
-            option.id,
-            option,
-          ]),
-        );
-
-        return {
-          id: question.id,
-          number: index + 1,
-          type: question.question_type,
-          text: question.question_text,
-          media: question.question_media,
-          points: question.points,
-          options: options
-            .map((optionId, optionIndex) => {
-              const option = optionMap.get(optionId);
-
-              if (!option) return null;
-
-              return {
-                id: option.id,
-                label: String.fromCharCode(65 + optionIndex),
-                text: option.option_text,
-                media: option.option_media,
-              };
-            })
-            .filter(Boolean),
-        };
+      insertedViolations.push({
+        violation_type: violation.type,
+        occurrence_number: violationCount,
+        action_taken: shouldLock ? "locked" : "warning",
       });
+
+      const details =
+        typeof violation.details === "string"
+          ? violation.details.slice(0, 500)
+          : null;
+
+      const { error: violationError } = await supabase
+        .from("exam_violations")
+        .insert({
+          session_id: session.id,
+          violation_type: violation.type,
+          details: details
+            ? { message: details }
+            : {},
+          occurrence_number: violationCount,
+          action_taken: shouldLock ? "locked" : "warning",
+          occurred_at: now.toISOString(),
+          recorded_by: auth.profile.id,
+        });
+
+      if (violationError) {
+        console.error("Insert violation error:", violationError);
+
+        return withCors(
+          errorResponse("Gagal mencatat pelanggaran ujian.", 500),
+          origin,
+        );
+      }
+    }
+
+    // Periksa apakah peserta harus dikunci.
+    const shouldLock = violationCount > maxViolations;
+
+    if (shouldLock) {
+      const { error: lockError } = await supabase
+        .from("exam_sessions")
+        .update({
+          status: "locked",
+          violation_count: violationCount,
+          locked_at: now.toISOString(),
+          lock_reason: "Melebihi batas pelanggaran ujian.",
+          last_heartbeat_at: now.toISOString(),
+          updated_at: now.toISOString(),
+        })
+        .eq("id", session.id)
+        .eq("status", "in_progress");
+
+      if (lockError) {
+        console.error("Lock session error:", lockError);
+
+        return withCors(
+          errorResponse("Gagal mengunci sesi ujian.", 500),
+          origin,
+        );
+      }
 
       return withCors(
         successResponse({
-          resumed: true,
-          session: {
-            id: existingSession.id,
-            startedAt: existingSession.started_at,
-            deadlineAt: existingSession.deadline_at,
-            status: existingSession.status,
-          },
-          exam: {
-            id: exam.id,
-            title: exam.title,
-            instructions: exam.instructions,
-            durationMinutes: exam.duration_minutes,
-          },
-          questions: outputQuestions,
+          sessionId: session.id,
+          status: "locked",
+          violationCount,
+          maxViolations,
+          locked: true,
+          message:
+            "Sesi ujian dikunci karena melewati batas pelanggaran.",
         }),
         origin,
       );
     }
 
-    // Ambil bank soal berdasarkan mata pelajaran ujian.
-    const { data: bankQuestions, error: questionError } = await supabase
-      .from("questions")
-      .select(`
-        id,
-        question_type,
-        question_text,
-        question_media,
-        points,
-        question_options (
-          id,
-          option_label,
-          option_text,
-          option_media,
-          sort_order
-        )
-      `)
-      .eq("subject_id", exam.subject_id)
-      .eq("is_active", true);
-
-    if (questionError || !bankQuestions || bankQuestions.length === 0) {
-      return withCors(
-        errorResponse("Bank soal untuk mata pelajaran ini masih kosong.", 400),
-        origin,
-      );
-    }
-
-    const mcqQuestions = bankQuestions.filter(
-      (question) => question.question_type === "mcq",
-    );
-
-    const essayQuestions = bankQuestions.filter(
-      (question) => question.question_type === "essay",
-    );
-
-    if (
-      exam.max_mcq_questions > mcqQuestions.length ||
-      exam.max_essay_questions > essayQuestions.length
-    ) {
-      return withCors(
-        errorResponse(
-          "Jumlah soal dalam bank soal belum mencukupi pengaturan ujian.",
-          400,
-        ),
-        origin,
-      );
-    }
-
-    // Pilih jumlah soal sesuai konfigurasi ujian.
-    const selectedQuestions = [
-      ...shuffle(mcqQuestions).slice(0, exam.max_mcq_questions),
-      ...shuffle(essayQuestions).slice(0, exam.max_essay_questions),
-    ];
-
-    const randomizedQuestions = exam.shuffle_questions
-      ? shuffle(selectedQuestions)
-      : selectedQuestions;
-
-    if (randomizedQuestions.length === 0) {
-      return withCors(
-        errorResponse("Tidak ada soal yang dapat diberikan.", 400),
-        origin,
-      );
-    }
-
-    const startedAt = new Date();
-
-    const configuredDeadline = new Date(
-      startedAt.getTime() + exam.duration_minutes * 60 * 1000,
-    );
-
-    const deadlineAt = new Date(
-      Math.min(configuredDeadline.getTime(), endTime.getTime()),
-    );
-
-    // Buat sesi ujian.
-    const { data: session, error: sessionError } = await supabase
+    // Simpan jumlah pelanggaran dan heartbeat terbaru.
+    const { error: updateSessionError } = await supabase
       .from("exam_sessions")
-      .insert({
-        exam_id: examId,
-        student_id: student.id,
-        status: "in_progress",
-        started_at: startedAt.toISOString(),
-        deadline_at: deadlineAt.toISOString(),
-        last_heartbeat_at: startedAt.toISOString(),
-        violation_count: 0,
-        client_metadata: {
-          started_from: "web",
-        },
+      .update({
+        violation_count: violationCount,
+        last_heartbeat_at: now.toISOString(),
+        updated_at: now.toISOString(),
       })
-      .select("id, started_at, deadline_at, status")
-      .single();
+      .eq("id", session.id)
+      .eq("status", "in_progress");
 
-    if (sessionError || !session) {
-      console.error("Create exam session error:", sessionError);
+    if (updateSessionError) {
+      console.error("Update session error:", updateSessionError);
 
       return withCors(
-        errorResponse(
-          "Gagal membuat sesi ujian. Silakan coba kembali.",
-          500,
-        ),
+        errorResponse("Gagal memperbarui sesi ujian.", 500),
         origin,
       );
     }
 
-    // Simpan urutan soal untuk sesi peserta.
-    const questionOrderPayload = randomizedQuestions.map(
-      (question, index) => ({
+    // Perbarui catatan heartbeat peserta.
+    const { error: heartbeatError } = await supabase
+      .from("session_heartbeats")
+      .upsert({
         session_id: session.id,
-        question_id: question.id,
-        question_position: index + 1,
-      }),
-    );
-
-    const { error: questionOrderError } = await supabase
-      .from("exam_question_orders")
-      .insert(questionOrderPayload);
-
-    if (questionOrderError) {
-      console.error("Question order error:", questionOrderError);
-
-      await supabase
-        .from("exam_sessions")
-        .delete()
-        .eq("id", session.id);
-
-      return withCors(
-        errorResponse("Gagal menyimpan urutan soal ujian.", 500),
-        origin,
-      );
-    }
-
-    // Simpan urutan opsi jawaban.
-    const optionOrderPayload: {
-      session_id: string;
-      question_id: string;
-      option_id: string;
-      option_position: number;
-    }[] = [];
-
-    const outputQuestions = randomizedQuestions.map(
-      (question: QuestionRow, index: number) => {
-        let outputOptions: {
-          id: string;
-          label: string;
-          text: string;
-          media: string | null;
-        }[] = [];
-
-        if (question.question_type === "mcq") {
-          const options = question.question_options || [];
-
-          if (options.length !== 5) {
-            return null;
-          }
-
-          const orderedOptions = exam.shuffle_options
-            ? shuffle(options)
-            : [...options].sort(
-              (a, b) => a.sort_order - b.sort_order,
-            );
-
-          outputOptions = orderedOptions.map((option, optionIndex) => {
-            optionOrderPayload.push({
-              session_id: session.id,
-              question_id: question.id,
-              option_id: option.id,
-              option_position: optionIndex + 1,
-            });
-
-            return {
-              id: option.id,
-              label: String.fromCharCode(65 + optionIndex),
-              text: option.option_text,
-              media: option.option_media,
-            };
-          });
-        }
-
-        return {
-          id: question.id,
-          number: index + 1,
-          type: question.question_type,
-          text: question.question_text,
-          media: question.question_media,
-          points: question.points,
-          options: outputOptions,
-        };
-      },
-    );
-
-    if (outputQuestions.some((question) => question === null)) {
-      await supabase
-        .from("exam_sessions")
-        .delete()
-        .eq("id", session.id);
-
-      return withCors(
-        errorResponse(
-          "Terdapat soal pilihan ganda yang belum memiliki lima opsi jawaban.",
-          400,
-        ),
-        origin,
-      );
-    }
-
-    if (optionOrderPayload.length > 0) {
-      const { error: optionOrderError } = await supabase
-        .from("exam_option_orders")
-        .insert(optionOrderPayload);
-
-      if (optionOrderError) {
-        console.error("Option order error:", optionOrderError);
-
-        await supabase
-          .from("exam_sessions")
-          .delete()
-          .eq("id", session.id);
-
-        return withCors(
-          errorResponse("Gagal menyimpan urutan pilihan jawaban.", 500),
-          origin,
-        );
-      }
-    }
-
-    // Catat aktivitas awal ujian.
-    await supabase
-      .from("audit_logs")
-      .insert({
-        actor_profile_id: auth.profile.id,
-        action: "start_exam",
-        entity_table: "exam_sessions",
-        entity_id: session.id,
-        details: {
-          exam_id: examId,
-          question_count: randomizedQuestions.length,
-        },
+        last_seen_at: now.toISOString(),
+        connection_state: connectionState,
+        client_metadata: clientMetadata,
+      }, {
+        onConflict: "session_id",
       });
+
+    if (heartbeatError) {
+      console.error("Heartbeat error:", heartbeatError);
+
+      return withCors(
+        errorResponse("Gagal memperbarui status koneksi.", 500),
+        origin,
+      );
+    }
 
     return withCors(
       successResponse({
-        resumed: false,
-        session: {
-          id: session.id,
-          startedAt: session.started_at,
-          deadlineAt: session.deadline_at,
-          status: session.status,
-        },
-        exam: {
-          id: exam.id,
-          title: exam.title,
-          instructions: exam.instructions,
-          durationMinutes: exam.duration_minutes,
-        },
-        questions: outputQuestions,
+        sessionId: session.id,
+        status: "in_progress",
+        serverTime: now.toISOString(),
+        deadlineAt: session.deadline_at,
+        violationCount,
+        maxViolations,
+        remainingViolations: Math.max(
+          0,
+          maxViolations - violationCount,
+        ),
+        locked: false,
+        connectionState: "online",
+        message: "Sinkronisasi berhasil.",
       }),
       origin,
     );
   } catch (error) {
-    console.error("Exam start error:", error);
+    console.error("Exam sync error:", error);
 
     return withCors(
-      errorResponse("Terjadi kesalahan saat memulai ujian.", 500),
+      errorResponse("Terjadi kesalahan saat sinkronisasi ujian.", 500),
       origin,
     );
   }
