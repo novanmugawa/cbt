@@ -5,45 +5,27 @@ const klass = {
     name: 'X TKJ 1'
 };
 
-async function openImportPage(page, onImport = async () => ({
-    success: true,
-    data: { total: 1, succeeded: 1, failed: 0, results: [{ row_number: 2, nis: '20260001', success: true }] }
-})) {
+async function openImportPage(page) {
     await page.goto('/');
     await page.evaluate(async ({ classData }) => {
         const { renderImportSiswa } = await import('/src/pages/admin/ImportSiswa.js');
         const mount = document.createElement('div');
         mount.id = 'import-siswa-test-root';
         document.body.append(mount);
-        window.__studentImportCleanup = renderImportSiswa(mount, {
-            classes: [classData],
-            onImport: async (rows) => window.__studentImportCallback(rows)
-        });
-    }, { classData: klass });
-    await page.evaluate((callbackSource) => {
         window.__studentImportCalls = [];
-        window.__studentImportCallback = async (rows) => {
-            window.__studentImportCalls.push(rows);
-            return window.__studentImportHandler(rows);
-        };
-    }, '');
-    await page.evaluate(() => {
         window.__studentImportHandler = async () => ({
             success: true,
             data: { total: 1, succeeded: 1, failed: 0, results: [{ row_number: 2, nis: '20260001', success: true }] }
         });
-    });
-    if (onImport) {
-        await page.evaluate(() => {
-            window.__studentImportHandler = async (rows) => window.__customStudentImportHandler(rows);
+        renderImportSiswa(mount, {
+            classes: [classData],
+            onImport: async (rows) => {
+                window.__studentImportCalls.push(rows);
+                return window.__studentImportHandler(rows);
+            }
         });
-        await page.exposeFunction('__unusedExpose', () => {});
-        await page.evaluate((handlerSource) => {
-            window.__customStudentImportHandler = new Function('rows', `return (${handlerSource})(rows)`);
-        }, onImport.toString());
-    }
+    }, { classData: klass });
 }
-
 async function uploadCsv(page, lines) {
     const csv = ['NIS,Nama Lengkap,Kelas,Password', ...lines].join('\\n');
     await page.locator('#student-import-file').setInputFiles({
