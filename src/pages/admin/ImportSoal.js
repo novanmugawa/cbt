@@ -1,5 +1,5 @@
 
-import ExcelJS from 'exceljs';
+import { readSheet } from 'read-excel-file/browser';
 import * as mammothModule from 'mammoth/mammoth.browser';
 
 const mammoth = mammothModule.default || mammothModule;
@@ -160,17 +160,11 @@ const parseExcel = async (file, subjects) => {
         return rowsToQuestions(parseCsvRows(await file.text()), subjects);
     }
 
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await file.arrayBuffer());
-    const worksheet = workbook.worksheets[0];
-    if (!worksheet) throw new Error('Workbook tidak memiliki lembar kerja.');
-
-    const rows = [];
-    for (let rowNumber = 1; rowNumber <= worksheet.rowCount; rowNumber++) {
-        const row = worksheet.getRow(rowNumber);
-        rows.push(row.values.slice(1).map(cell => cellToText(cell)));
-    }
-    return rowsToQuestions(rows, subjects);
+    const rows = await readSheet(file);
+    return rowsToQuestions(
+        rows.map(row => row.map(cell => cellToText(cell))),
+        subjects
+    );
 };
 
 const parseTextQuestions = (text, subjects) => {
@@ -347,7 +341,7 @@ export const renderImportSoal = (target, {
                 <div class="cbt-import-format-heading">
                     <h3>Format file yang digunakan</h3>
                     <button type="button" class="cbt-import-template">
-                        Unduh Template Excel
+                        Unduh Template CSV (Excel)
                     </button>
                 </div>
                 <p>Untuk Excel, gunakan baris pertama sebagai judul kolom.</p>
@@ -601,17 +595,20 @@ export const renderImportSoal = (target, {
                 '', '', '', '', '', '', 5, 'Ketepatan konsep, perbedaan fungsi, dan contoh penerapan.', '', true]
         ];
 
-        const workbook = new ExcelJS.Workbook();
-        const worksheet = workbook.addWorksheet('Template Soal');
-        worksheet.addRows([headers, ...examples]);
-        const buffer = await workbook.xlsx.writeBuffer();
-        const blob = new Blob([buffer], {
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        });
+        const csvEscape = value => {
+            const text = String(value ?? '');
+            return /[",\\r\\n]/.test(text)
+                ? '"' + text.replace(/"/g, '""') + '"'
+                : text;
+        };
+        const csv = [headers, ...examples]
+            .map(row => row.map(csvEscape).join(','))
+            .join('\\r\\n');
+        const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'template-import-soal-cbt-asts.xlsx';
+        link.download = 'template-import-soal-cbt-asts.csv';
         document.body.appendChild(link);
         link.click();
         link.remove();
