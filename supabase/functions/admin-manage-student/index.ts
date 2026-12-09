@@ -16,6 +16,64 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+async function readJsonLimited(req: Request, maxBytes: number): Promise<Record<string, unknown>> {
+  const reader = req.body?.getReader();
+  if (!reader) return {};
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel();
+      throw new Error("REQUEST_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+
+  const bodyBytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bodyBytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(bodyBytes));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("INVALID_REQUEST_BODY");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+async function cleanupCreatedStudent(
+  db: ReturnType<typeof createClient>,
+  userId: string,
+  studentId?: string,
+): Promise<string[]> {
+  const failures: string[] = [];
+
+  if (studentId) {
+    const { error } = await db.from("students").delete().eq("id", studentId);
+    if (error) failures.push("students");
+  }
+
+  const { error: aliasError } = await db.from("auth_login_aliases").delete().eq("profile_id", userId);
+  if (aliasError) failures.push("auth_login_aliases");
+
+  const { error: profileError } = await db.from("profiles").delete().eq("id", userId);
+  if (profileError) failures.push("profiles");
+
+  const { error: authError } = await db.auth.admin.deleteUser(userId);
+  if (authError) failures.push("auth.users");
+
+  if (failures.length) {
+    console.error("Student account rollback incomplete:", { userId, failedResources: failures });
+  }
+  return failures;
+}
+
 Deno.serve(async (req: Request) => {
   const cors = handleCors(req);
   if (cors) return cors;
@@ -29,7 +87,16 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Hanya admin aktif yang dapat mengelola siswa.", 403), origin);
     }
 
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonLimited(req, 1024 * 1024);
+    } catch (parseError) {
+      const tooLarge = parseError instanceof Error && parseError.message === "REQUEST_TOO_LARGE";
+      return withCors(errorResponse(
+        tooLarge ? "Ukuran permintaan melebihi batas 1 MB." : "Format permintaan JSON tidak valid.",
+        tooLarge ? 413 : 400,
+      ), origin);
+    }
     const action = body.action as Action;
     if (!["create", "update", "deactivate", "set_status", "import"].includes(action)) {
       return withCors(errorResponse("Jenis operasi tidak valid.", 400), origin);
@@ -132,19 +199,35 @@ Deno.serve(async (req: Request) => {
         }
 
         if (failure) {
-          if (studentId) await db.from("students").delete().eq("id", studentId);
-          await db.from("profiles").delete().eq("id", userId);
-          await db.auth.admin.deleteUser(userId);
-          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: failure });
+          const rollbackFailures = await cleanupCreatedStudent(db, userId, studentId || undefined);
+          results.push({
+            row_number: rowNumber,
+            nis: studentNumber,
+            success: false,
+            message: rollbackFailures.length
+              ? `${failure} Pembersihan akun belum tuntas; perlu pemeriksaan administrator.`
+              : failure,
+          });
           continue;
         }
 
-        await db.from("audit_logs").insert({
+        const { error: auditError } = await db.from("audit_logs").insert({
           actor_profile_id: auth.user.id, action: "import_student",
           entity_table: "students", entity_id: studentId,
           details: { student_number: studentNumber, username, row_number: rowNumber },
         });
-        results.push({ row_number: rowNumber, nis: studentNumber, success: true, message: "Akun berhasil dibuat." });
+        if (auditError) {
+          console.error("Student import audit log failed:", { studentId, code: auditError.code });
+        }
+        results.push({
+          row_number: rowNumber,
+          nis: studentNumber,
+          success: true,
+          audit_warning: Boolean(auditError),
+          message: auditError
+            ? "Akun dibuat, tetapi pencatatan audit gagal. Jangan impor ulang; laporkan kepada administrator."
+            : "Akun berhasil dibuat.",
+        });
       }
 
       const succeeded = results.filter(item => item.success).length;
@@ -191,38 +274,58 @@ Deno.serve(async (req: Request) => {
         id: userId, username, full_name: fullName, role: "student", is_active: true,
       });
       if (profileError) {
-        await db.auth.admin.deleteUser(userId);
+        const rollbackFailures = await cleanupCreatedStudent(db, userId);
         console.error("Student profile insert error:", profileError);
-        return withCors(errorResponse("Gagal menyimpan profil siswa.", 500), origin);
+        return withCors(errorResponse(
+          rollbackFailures.length
+            ? "Gagal menyimpan profil siswa dan pembersihan akun belum tuntas. Periksa log server."
+            : "Gagal menyimpan profil siswa.",
+          500,
+        ), origin);
       }
 
       const { data: student, error: studentError } = await db.from("students").insert({
         profile_id: userId, student_number: studentNumber, class_id: classId, is_active: true,
       }).select("id,profile_id,student_number,class_id,is_active").single();
       if (studentError) {
-        await db.from("profiles").delete().eq("id", userId);
-        await db.auth.admin.deleteUser(userId);
+        const rollbackFailures = await cleanupCreatedStudent(db, userId);
         console.error("Student insert error:", studentError);
-        return withCors(errorResponse("Gagal menyimpan data siswa.", 500), origin);
+        return withCors(errorResponse(
+          rollbackFailures.length
+            ? "Gagal menyimpan data siswa dan pembersihan akun belum tuntas. Periksa log server."
+            : "Gagal menyimpan data siswa.",
+          500,
+        ), origin);
       }
 
       const { error: aliasError } = await db.from("auth_login_aliases").insert({
         profile_id: userId, username_normalized: username, auth_email: authEmail,
       });
       if (aliasError) {
-        await db.from("students").delete().eq("id", student.id);
-        await db.from("profiles").delete().eq("id", userId);
-        await db.auth.admin.deleteUser(userId);
+        const rollbackFailures = await cleanupCreatedStudent(db, userId, student.id);
         console.error("Student alias insert error:", aliasError);
-        return withCors(errorResponse("Gagal menyiapkan username untuk login siswa.", 500), origin);
+        return withCors(errorResponse(
+          rollbackFailures.length
+            ? "Gagal menyiapkan username dan pembersihan akun belum tuntas. Periksa log server."
+            : "Gagal menyiapkan username untuk login siswa.",
+          500,
+        ), origin);
       }
 
-      await db.from("audit_logs").insert({
+      const { error: auditError } = await db.from("audit_logs").insert({
         actor_profile_id: auth.user.id, action: "create_student",
         entity_table: "students", entity_id: student.id,
         details: { student_number: studentNumber, username },
       });
-      return withCors(successResponse({ student }, "Akun siswa berhasil dibuat."), origin);
+      if (auditError) {
+        console.error("Student create audit log failed:", { studentId: student.id, code: auditError.code });
+      }
+      return withCors(successResponse(
+        { student, audit_warning: Boolean(auditError) },
+        auditError
+          ? "Akun siswa dibuat, tetapi pencatatan audit gagal. Jangan buat ulang akun; laporkan kepada administrator."
+          : "Akun siswa berhasil dibuat.",
+      ), origin);
     }
 
     if (!isUuid(body.student_id)) return withCors(errorResponse("ID siswa tidak valid.", 400), origin);
