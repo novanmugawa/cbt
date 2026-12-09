@@ -106,11 +106,11 @@ export async function getAdminDashboardStats() {
                 { column: 'is_active', value: true }
             ]),
             countRows('classes'),
-            countRows('teacher_subjects'),
+            countRows('teachers'),
             countRows('subjects'),
             countRows('exams'),
             countRows('exams', [
-                { column: 'is_active', value: true }
+                { column: 'status', value: 'ongoing' }
             ]),
             countRows('questions'),
             countRows('exam_sessions'),
@@ -785,11 +785,11 @@ export async function getAdminRecentActivities(limit = 20) {
             .from('audit_logs')
             .select(`
                 id,
-                actor_id,
+                actor_profile_id,
                 action,
-                entity_type,
+                entity_table,
                 entity_id,
-                description,
+                details,
                 created_at
             `)
             .order('created_at', { ascending: false })
@@ -799,7 +799,14 @@ export async function getAdminRecentActivities(limit = 20) {
 
         return {
             success: true,
-            data: data || []
+            data: (data || []).map(item => ({
+                ...item,
+                type: 'info',
+                title: String(item.action || 'Aktivitas sistem').replace(/_/g, ' '),
+                description: item.entity_table
+                    ? `Tabel: ${item.entity_table}`
+                    : 'Aktivitas sistem'
+            }))
         };
     } catch (error) {
         console.error('getAdminRecentActivities:', error);
