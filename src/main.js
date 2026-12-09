@@ -16,6 +16,7 @@ import {
 } from './services/authService.js';
 import {
     getStudentDashboardData,
+    getExamResultDetail,
     getExamDetail,
     startExam,
     submitExam,
@@ -28,7 +29,8 @@ import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
 import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
 import { renderPetunjukUjian } from './pages/student/PetunjukUjian.js';
 import { renderDashboardSiswa } from './pages/student/DashboardSiswa.js';
-import { renderHalamanUjian } from './pages/student/HalamanUjian.js';\nimport { renderHasilUjian } from './pages/student/HasilUjian.js';
+import { renderHalamanUjian } from './pages/student/HalamanUjian.js';
+import { renderHasilUjian } from './pages/student/HasilUjian.js';
 
 const app = document.getElementById('app');
 const loadingScreen = document.getElementById('app-loading');
