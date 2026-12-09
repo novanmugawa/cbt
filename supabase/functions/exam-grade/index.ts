@@ -1,303 +1,565 @@
 
-/**
- * CBT ASTS - Exam Grade
- * SMK Muhammadiyah 3 Wates
- *
- * Koreksi jawaban esai oleh guru.
- * Admin dapat melakukan koreksi sesuai kewenangannya.
- */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  authenticateRequest,
+} from "../_shared/auth.ts";
+import {
+  getCorsHeaders,
+  handleCors,
+} from "../_shared/cors.ts";
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get(
+  "SUPABASE_SERVICE_ROLE_KEY",
+)!;
 
-import { authenticateRequest } from '../_shared/auth.ts';
-import { handleCors, getCorsHeaders } from '../_shared/cors.ts';
+const supabaseAdmin = createClient(
+  SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  },
+);
 
-interface GradeRequest {
-    answerId: string;
-    score: number;
-    feedback?: string;
+function jsonResponse(
+  body: Record<string, unknown>,
+  status = 200,
+  origin = "",
+) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...getCorsHeaders(origin),
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
-function respond(
-    body: Record<string, unknown>,
-    status: number,
-    origin: string | null
-): Response {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: {
-            ...getCorsHeaders(origin),
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store'
-        }
-    });
-}
-
-function getAdminClient() {
-    const url = Deno.env.get('SUPABASE_URL');
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-
-    if (!url || !key) {
-        throw new Error('Konfigurasi database server belum lengkap.');
-    }
-
-    return createClient(url, key, {
-        auth: {
-            persistSession: false,
-            autoRefreshToken: false
-        }
-    });
-}
-
-function isUuid(value: unknown): value is string {
-    return typeof value === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+function errorResponse(
+  message: string,
+  status: number,
+  origin = "",
+) {
+  return jsonResponse(
+    {
+      success: false,
+      message,
+      timestamp: new Date().toISOString(),
+    },
+    status,
+    origin,
+  );
 }
 
 Deno.serve(async (req: Request) => {
-    const origin = req.headers.get('origin');
+  const origin = req.headers.get("origin") ?? "";
 
-    const corsResponse = handleCors(req);
-    if (corsResponse) return corsResponse;
+  if (req.method === "OPTIONS") {
+    const preflight = handleCors(req);
+    if (preflight) return preflight;
+  }
 
-    if (req.method !== 'POST') {
-        return respond({
-            success: false,
-            message: 'Metode HTTP tidak diizinkan.'
-        }, 405, origin);
+  if (req.method !== "POST") {
+    return errorResponse(
+      "Metode request tidak diizinkan.",
+      405,
+      origin,
+    );
+  }
+
+  try {
+    // 1. Autentikasi pengguna
+    const auth = await authenticateRequest(req);
+
+    if (!auth?.user || !auth?.profile) {
+      return errorResponse(
+        "Sesi login tidak valid atau sudah berakhir.",
+        401,
+        origin,
+      );
     }
 
-    try {
-        // 1. Autentikasi petugas.
-        const auth = await authenticateRequest(req);
+    const userId = auth.user.id;
+    const role = auth.profile.role;
 
-        if (!auth.success || !auth.user) {
-            return respond({
-                success: false,
-                message: auth.error || 'Silakan login terlebih dahulu.'
-            }, auth.status || 401, origin);
-        }
-
-        const role = auth.user.role;
-
-        if (!['admin', 'teacher'].includes(role)) {
-            return respond({
-                success: false,
-                message: 'Anda tidak memiliki akses koreksi esai.'
-            }, 403, origin);
-        }
-
-        // 2. Validasi input.
-        const input = await req.json() as GradeRequest;
-
-        if (!input || !isUuid(input.answerId)) {
-            return respond({
-                success: false,
-                message: 'ID jawaban tidak valid.'
-            }, 422, origin);
-        }
-
-        if (
-            typeof input.score !== 'number' ||
-            !Number.isFinite(input.score) ||
-            input.score < 0
-        ) {
-            return respond({
-                success: false,
-                message: 'Nilai harus berupa angka nol atau lebih.'
-            }, 422, origin);
-        }
-
-        const feedback = String(input.feedback || '').trim();
-
-        if (feedback.length > 3000) {
-            return respond({
-                success: false,
-                message: 'Catatan koreksi maksimal 3000 karakter.'
-            }, 422, origin);
-        }
-
-        const db = getAdminClient();
-
-        // 3. Ambil jawaban peserta.
-        const { data: answer, error: answerError } = await db
-            .from('exam_answers')
-            .select(`
-                id,
-                session_id,
-                question_id,
-                answer_text,
-                points_awarded
-            `)
-            .eq('id', input.answerId)
-            .maybeSingle();
-
-        if (answerError) throw answerError;
-
-        if (!answer) {
-            return respond({
-                success: false,
-                message: 'Jawaban peserta tidak ditemukan.'
-            }, 404, origin);
-        }
-
-        // 4. Ambil sesi ujian.
-        const { data: session, error: sessionError } = await db
-            .from('exam_sessions')
-            .select(`
-                id,
-                exam_id,
-                student_id,
-                status
-            `)
-            .eq('id', answer.session_id)
-            .maybeSingle();
-
-        if (sessionError) throw sessionError;
-
-        if (!session) {
-            return respond({
-                success: false,
-                message: 'Sesi ujian tidak ditemukan.'
-            }, 404, origin);
-        }
-
-        if (!['submitted', 'expired'].includes(session.status)) {
-            return respond({
-                success: false,
-                message: 'Jawaban hanya dapat dikoreksi setelah ujian selesai.'
-            }, 409, origin);
-        }
-
-        // 5. Ambil informasi ujian dan mata pelajaran.
-        const { data: exam, error: examError } = await db
-            .from('exams')
-            .select('id, subject_id, title')
-            .eq('id', session.exam_id)
-            .maybeSingle();
-
-        if (examError) throw examError;
-
-        if (!exam) {
-            return respond({
-                success: false,
-                message: 'Data ujian tidak ditemukan.'
-            }, 404, origin);
-        }
-
-        // 6. Periksa kewenangan guru.
-        // Admin dapat mengoreksi seluruh ujian.
-        // Guru hanya dapat mengoreksi mapel yang ditugaskan.
-        if (role === 'teacher') {
-            const { data: teachingAssignment, error: teachingError } =
-                await db
-                    .from('teacher_subjects')
-                    .select('id')
-                    .eq('teacher_id', auth.user.id)
-                    .eq('subject_id', exam.subject_id)
-                    .maybeSingle();
-
-            if (teachingError) throw teachingError;
-
-            if (!teachingAssignment) {
-                return respond({
-                    success: false,
-                    message: 'Anda tidak memiliki kewenangan mengoreksi ujian ini.'
-                }, 403, origin);
-            }
-        }
-
-        // 7. Pastikan soal benar-benar esai.
-        const { data: question, error: questionError } = await db
-            .from('questions')
-            .select(`
-                id,
-                question_type,
-                points,
-                essay_rubric
-            `)
-            .eq('id', answer.question_id)
-            .eq('exam_id', session.exam_id)
-            .maybeSingle();
-
-        if (questionError) throw questionError;
-
-        if (!question || question.question_type !== 'essay') {
-            return respond({
-                success: false,
-                message: 'Jawaban ini bukan jawaban esai.'
-            }, 422, origin);
-        }
-
-        // 8. Validasi skor.
-        const maximumScore = Number(question.points);
-
-        if (
-            !Number.isFinite(maximumScore) ||
-            maximumScore < 0 ||
-            input.score > maximumScore
-        ) {
-            return respond({
-                success: false,
-                message: `Nilai harus berada pada rentang 0 sampai ${maximumScore}.`,
-                maximumScore
-            }, 422, origin);
-        }
-
-        if (!answer.answer_text || !answer.answer_text.trim()) {
-            return respond({
-                success: false,
-                message: 'Peserta belum mengisi jawaban esai ini.'
-            }, 422, origin);
-        }
-
-        // 9. Simpan hasil koreksi.
-        // Kolom graded_by, graded_at, teacher_feedback,
-        // dan is_graded perlu tersedia di migration.
-        const gradedAt = new Date().toISOString();
-
-        const { data: updatedAnswer, error: updateError } = await db
-            .from('exam_answers')
-            .update({
-                points_awarded: input.score,
-                teacher_feedback: feedback || null,
-                graded_by: auth.user.id,
-                graded_at: gradedAt,
-                is_graded: true
-            })
-            .eq('id', answer.id)
-            .select(`
-                id,
-                points_awarded,
-                teacher_feedback,
-                graded_by,
-                graded_at,
-                is_graded
-            `)
-            .single();
-
-        if (updateError) throw updateError;
-
-        // 10. Respons hasil koreksi.
-        return respond({
-            success: true,
-            message: 'Koreksi esai berhasil disimpan.',
-            grading: {
-                answer_id: updatedAnswer.id,
-                score: updatedAnswer.points_awarded,
-                maximum_score: maximumScore,
-                feedback: updatedAnswer.teacher_feedback,
-                graded_at: updatedAnswer.graded_at,
-                is_graded: updatedAnswer.is_graded
-            }
-        }, 200, origin);
-
-    } catch (error) {
-        console.error('[EXAM GRADE ERROR]', error);
-
-        return respond({
-            success: false,
-            message: 'Gagal menyimpan koreksi esai.'
-        }, 500, origin);
+    if (!["admin", "teacher"].includes(role)) {
+      return errorResponse(
+        "Hanya admin dan guru yang dapat mengoreksi esai.",
+        403,
+        origin,
+      );
     }
+
+    // 2. Validasi request
+    const contentLength = Number(
+      req.headers.get("content-length") ?? 0,
+    );
+
+    if (contentLength > 20_000) {
+      return errorResponse(
+        "Ukuran data terlalu besar.",
+        413,
+        origin,
+      );
+    }
+
+    const body = await req.json();
+
+    const sessionId = String(body.sessionId ?? "").trim();
+    const questionId = String(body.questionId ?? "").trim();
+    const feedback =
+      typeof body.feedback === "string"
+        ? body.feedback.trim()
+        : "";
+
+    const awardedPoints = Number(body.awardedPoints);
+
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    if (
+      !uuidPattern.test(sessionId) ||
+      !uuidPattern.test(questionId)
+    ) {
+      return errorResponse(
+        "ID sesi atau ID soal tidak valid.",
+        400,
+        origin,
+      );
+    }
+
+    if (
+      !Number.isFinite(awardedPoints) ||
+      awardedPoints < 0
+    ) {
+      return errorResponse(
+        "Nilai yang diberikan tidak valid.",
+        400,
+        origin,
+      );
+    }
+
+    if (feedback.length > 3000) {
+      return errorResponse(
+        "Umpan balik maksimal 3.000 karakter.",
+        400,
+        origin,
+      );
+    }
+
+    // 3. Ambil sesi ujian
+    const { data: session, error: sessionError } =
+      await supabaseAdmin
+        .from("exam_sessions")
+        .select(
+          "id, exam_id, student_id, status, submitted_at",
+        )
+        .eq("id", sessionId)
+        .maybeSingle();
+
+    if (sessionError) {
+      console.error("Session query:", sessionError);
+      return errorResponse(
+        "Gagal memeriksa sesi ujian.",
+        500,
+        origin,
+      );
+    }
+
+    if (!session) {
+      return errorResponse(
+        "Sesi ujian tidak ditemukan.",
+        404,
+        origin,
+      );
+    }
+
+    const finalStatuses = [
+      "submitted",
+      "auto_submitted",
+      "expired",
+    ];
+
+    if (!finalStatuses.includes(session.status)) {
+      return errorResponse(
+        "Koreksi hanya dapat dilakukan setelah ujian selesai.",
+        409,
+        origin,
+      );
+    }
+
+    // 4. Periksa mata pelajaran ujian
+    const { data: exam, error: examError } =
+      await supabaseAdmin
+        .from("exams")
+        .select("id, title, subject_id")
+        .eq("id", session.exam_id)
+        .maybeSingle();
+
+    if (examError || !exam) {
+      console.error("Exam query:", examError);
+      return errorResponse(
+        "Data ujian tidak ditemukan.",
+        404,
+        origin,
+      );
+    }
+
+    // 5. Guru hanya boleh mengoreksi mapel yang ditugaskan
+    if (role === "teacher") {
+      const { data: assignment, error: assignmentError } =
+        await supabaseAdmin
+          .from("teacher_subjects")
+          .select("teacher_profile_id")
+          .eq("teacher_profile_id", userId)
+          .eq("subject_id", exam.subject_id)
+          .maybeSingle();
+
+      if (assignmentError) {
+        console.error("Teacher assignment:", assignmentError);
+        return errorResponse(
+          "Gagal memeriksa kewenangan guru.",
+          500,
+          origin,
+        );
+      }
+
+      if (!assignment) {
+        return errorResponse(
+          "Anda tidak memiliki kewenangan mengoreksi mata pelajaran ini.",
+          403,
+          origin,
+        );
+      }
+    }
+
+    // 6. Pastikan soal termasuk dalam urutan soal sesi tersebut
+    const { data: questionOrder, error: orderError } =
+      await supabaseAdmin
+        .from("exam_question_orders")
+        .select("question_id")
+        .eq("session_id", sessionId)
+        .eq("question_id", questionId)
+        .maybeSingle();
+
+    if (orderError) {
+      console.error("Question order:", orderError);
+      return errorResponse(
+        "Gagal memeriksa soal ujian.",
+        500,
+        origin,
+      );
+    }
+
+    if (!questionOrder) {
+      return errorResponse(
+        "Soal tidak termasuk dalam sesi ujian peserta ini.",
+        403,
+        origin,
+      );
+    }
+
+    // 7. Pastikan soal benar-benar bertipe esai
+    const { data: question, error: questionError } =
+      await supabaseAdmin
+        .from("questions")
+        .select("id, subject_id, question_type, points")
+        .eq("id", questionId)
+        .maybeSingle();
+
+    if (questionError || !question) {
+      console.error("Question query:", questionError);
+      return errorResponse(
+        "Soal tidak ditemukan.",
+        404,
+        origin,
+      );
+    }
+
+    if (question.question_type !== "essay") {
+      return errorResponse(
+        "Soal ini bukan soal esai.",
+        400,
+        origin,
+      );
+    }
+
+    if (question.subject_id !== exam.subject_id) {
+      return errorResponse(
+        "Mata pelajaran soal tidak sesuai dengan ujian.",
+        400,
+        origin,
+      );
+    }
+
+    const maximumPoints = Number(question.points);
+
+    if (awardedPoints > maximumPoints) {
+      return errorResponse(
+        `Nilai maksimal soal ini adalah ${maximumPoints}.`,
+        400,
+        origin,
+      );
+    }
+
+    // 8. Pastikan jawaban peserta tersedia
+    const { data: answer, error: answerError } =
+      await supabaseAdmin
+        .from("exam_answers")
+        .select("id, answer_data")
+        .eq("session_id", sessionId)
+        .eq("question_id", questionId)
+        .maybeSingle();
+
+    if (answerError) {
+      console.error("Answer query:", answerError);
+      return errorResponse(
+        "Gagal mengambil jawaban peserta.",
+        500,
+        origin,
+      );
+    }
+
+    if (!answer) {
+      return errorResponse(
+        "Jawaban esai peserta belum tersedia.",
+        404,
+        origin,
+      );
+    }
+
+    // 9. Simpan hasil koreksi
+    const { error: updateAnswerError } =
+      await supabaseAdmin
+        .from("exam_answers")
+        .update({
+          awarded_points: awardedPoints,
+          graded_by: userId,
+          graded_at: new Date().toISOString(),
+          teacher_feedback: feedback || null,
+        })
+        .eq("id", answer.id);
+
+    if (updateAnswerError) {
+      console.error("Update answer:", updateAnswerError);
+      return errorResponse(
+        "Gagal menyimpan hasil koreksi.",
+        500,
+        origin,
+      );
+    }
+
+    // 10. Ambil seluruh soal yang diberikan pada sesi ini
+    const { data: questionOrders, error: allOrdersError } =
+      await supabaseAdmin
+        .from("exam_question_orders")
+        .select("question_id")
+        .eq("session_id", sessionId);
+
+    if (allOrdersError) {
+      console.error("All question orders:", allOrdersError);
+      return errorResponse(
+        "Koreksi tersimpan, tetapi perhitungan nilai gagal.",
+        500,
+        origin,
+      );
+    }
+
+    const questionIds = (questionOrders ?? []).map(
+      (item) => item.question_id,
+    );
+
+    if (questionIds.length === 0) {
+      return errorResponse(
+        "Daftar soal sesi ujian kosong.",
+        500,
+        origin,
+      );
+    }
+
+    // 11. Ambil tipe dan poin maksimal seluruh soal
+    const { data: allQuestions, error: allQuestionsError } =
+      await supabaseAdmin
+        .from("questions")
+        .select("id, question_type, points")
+        .in("id", questionIds);
+
+    if (allQuestionsError) {
+      console.error("All questions:", allQuestionsError);
+      return errorResponse(
+        "Gagal menghitung nilai maksimal.",
+        500,
+        origin,
+      );
+    }
+
+    // 12. Ambil seluruh jawaban final peserta
+    const { data: allAnswers, error: allAnswersError } =
+      await supabaseAdmin
+        .from("exam_answers")
+        .select(
+          "question_id, awarded_points, graded_at",
+        )
+        .eq("session_id", sessionId);
+
+    if (allAnswersError) {
+      console.error("All answers:", allAnswersError);
+      return errorResponse(
+        "Koreksi tersimpan, tetapi perhitungan nilai gagal.",
+        500,
+        origin,
+      );
+    }
+
+    const questionMap = new Map(
+      (allQuestions ?? []).map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+
+    const answerMap = new Map(
+      (allAnswers ?? []).map((item) => [
+        item.question_id,
+        item,
+      ]),
+    );
+
+    let mcqScore = 0;
+    let essayScore = 0;
+    let maxScore = 0;
+    let essayCount = 0;
+    let gradedEssayCount = 0;
+
+    for (const id of questionIds) {
+      const item = questionMap.get(id);
+
+      if (!item) continue;
+
+      const points = Number(item.points ?? 0);
+      maxScore += points;
+
+      const participantAnswer = answerMap.get(id);
+
+      if (item.question_type === "mcq") {
+        mcqScore += Number(
+          participantAnswer?.awarded_points ?? 0,
+        );
+      }
+
+      if (item.question_type === "essay") {
+        essayCount++;
+
+        if (
+          participantAnswer?.graded_at &&
+          participantAnswer.awarded_points !== null
+        ) {
+          gradedEssayCount++;
+        }
+
+        essayScore += Number(
+          participantAnswer?.awarded_points ?? 0,
+        );
+      }
+    }
+
+    const totalScore = mcqScore + essayScore;
+
+    const essayGraded =
+      essayCount === 0 ||
+      gradedEssayCount === essayCount;
+
+    // 13. Simpan / perbarui rekap hasil ujian
+    const { error: resultError } =
+      await supabaseAdmin
+        .from("exam_results")
+        .upsert(
+          {
+            session_id: sessionId,
+            mcq_score: mcqScore,
+            essay_score: essayScore,
+            total_score: totalScore,
+            max_score: maxScore,
+            essay_graded: essayGraded,
+            finalized_at: essayGraded
+              ? new Date().toISOString()
+              : null,
+            updated_at: new Date().toISOString(),
+          },
+          {
+            onConflict: "session_id",
+          },
+        );
+
+    if (resultError) {
+      console.error("Update result:", resultError);
+      return errorResponse(
+        "Koreksi tersimpan, tetapi rekap nilai gagal diperbarui. Silakan lakukan koreksi ulang untuk sinkronisasi.",
+        500,
+        origin,
+      );
+    }
+
+    // 14. Catat aktivitas koreksi
+    const { error: auditError } =
+      await supabaseAdmin
+        .from("audit_logs")
+        .insert({
+          actor_profile_id: userId,
+          action: "grade_essay",
+          entity_table: "exam_answers",
+          entity_id: answer.id,
+          details: {
+            session_id: sessionId,
+            exam_id: session.exam_id,
+            question_id: questionId,
+            student_id: session.student_id,
+            awarded_points: awardedPoints,
+            maximum_points: maximumPoints,
+          },
+        });
+
+    if (auditError) {
+      // Nilai sudah tersimpan; kegagalan audit dicatat di log server.
+      console.error("Audit log insert:", auditError);
+    }
+
+    return jsonResponse(
+      {
+        success: true,
+        message: "Koreksi esai berhasil disimpan.",
+        data: {
+          sessionId,
+          questionId,
+          awardedPoints,
+          maximumPoints,
+          feedback,
+          result: {
+            mcqScore,
+            essayScore,
+            totalScore,
+            maxScore,
+            essayGraded,
+            gradedEssayCount,
+            essayCount,
+          },
+        },
+        timestamp: new Date().toISOString(),
+      },
+      200,
+      origin,
+    );
+  } catch (error) {
+    console.error("Exam grading error:", error);
+
+    return errorResponse(
+      "Terjadi kesalahan pada server saat mengoreksi esai.",
+      500,
+      origin,
+    );
+  }
 });
