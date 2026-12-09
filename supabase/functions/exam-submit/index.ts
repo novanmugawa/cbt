@@ -329,12 +329,12 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------------------------------------------------
-    // 7. LOAD QUESTION DATA
+    // 7. VALIDATE QUESTION TYPES AND BUILD ATOMIC RPC PAYLOAD
     // ---------------------------------------------------------
     const { data: questions, error: questionError } =
       await supabaseAdmin
         .from("questions")
-        .select("id, question_type, points")
+        .select("id, question_type")
         .in("id", questionIds);
 
     if (questionError || !questions) {
@@ -348,63 +348,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const questionMap = new Map(
-      questions.map((question) => [
-        question.id,
-        question,
-      ]),
+      questions.map((question) => [question.id, question]),
     );
 
-    // ---------------------------------------------------------
-    // 8. LOAD OPTIONS FOR MCQ QUESTIONS
-    // ---------------------------------------------------------
-    const mcqIds = questions
-      .filter((question) => question.question_type === "multiple_choice")
-      .map((question) => question.id);
+    const rpcAnswers: Array<Record<string, unknown>> = [];
 
-    let options: Array<{
-      id: string;
-      question_id: string;
-      is_correct: boolean;
-    }> = [];
-
-    if (mcqIds.length > 0) {
-      const { data, error: optionError } =
-        await supabaseAdmin
-          .from("question_options")
-          .select("id, question_id, is_correct")
-          .in("question_id", mcqIds);
-
-      if (optionError || !data) {
-        console.error("Option lookup:", optionError);
-
-        return response(
-          { success: false, message: "Gagal membaca pilihan jawaban." },
-          500,
-          origin,
-        );
-      }
-
-      options = data;
-    }
-
-    const optionMap = new Map(
-      options.map((option) => [
-        option.id,
-        option,
-      ]),
-    );
-
-    // ---------------------------------------------------------
-    // 9. PREPARE FINAL ANSWERS
-    // ---------------------------------------------------------
-    const answerRows: Array<Record<string, unknown>> = [];
-
-    let mcqScore = 0;
-    let maxScore = 0;
-    let essayCount = 0;
-
-    for (const questionId of questionIds) {
-      const question = questionMap.get(questionId);
+    for (const submitted of answers) {
+      const question = questionMap.get(submitted.questionId);
 
       if (!question) {
         return response(
@@ -414,77 +364,37 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const points = Number(question.points ?? 0);
-
-      if (!Number.isFinite(points) || points < 0) {
-        return response(
-          { success: false, message: "Konfigurasi nilai soal tidak valid." },
-          500,
-          origin,
-        );
-      }
-
-      maxScore += points;
-
-      const submitted = answers.find(
-        (item) => item.questionId === questionId,
-      );
-
-      // Jawaban kosong tidak dibuat sebagai jawaban baru.
-      if (!submitted) {
-        if (question.question_type === "essay") {
-          essayCount++;
-        }
-
-        continue;
-      }
-
-      const answerData = submitted.answerData;
-
+      // Bentuk data penilaian dibuat ulang di server. Jangan percaya
+      // properti "answer" dari browser karena dapat dimanipulasi untuk
+      // menunjuk pilihan benar yang berbeda dari pilihan yang disimpan.
       if (question.question_type === "multiple_choice") {
-        const selectedOptionId = answerData.selected_option_id;
+        const selectedOptionId = submitted.answerData.selected_option_id;
 
-        if (!selectedOptionId) {
+        if (!selectedOptionId || submitted.answerData.text !== undefined) {
           return response(
-            { success: false, message: "Pilihan jawaban belum dipilih." },
+            { success: false, message: "Format jawaban pilihan ganda tidak valid." },
             400,
             origin,
           );
         }
 
-        const selectedOption = optionMap.get(selectedOptionId);
-
-        if (
-          !selectedOption ||
-          selectedOption.question_id !== questionId
-        ) {
-          return response(
-            { success: false, message: "Pilihan jawaban tidak sesuai dengan soal." },
-            400,
-            origin,
-          );
-        }
-
-        const correct = selectedOption.is_correct;
-        const awardedPoints = correct ? points : 0;
-
-        mcqScore += awardedPoints;
-
-        answerRows.push({
-          session_id: session.id,
-          question_id: questionId,
-          answer_data: {
+        rpcAnswers.push({
+          questionId: submitted.questionId,
+          answerData: {
             selected_option_id: selectedOptionId,
           },
-          is_doubtful: submitted.isDoubtful === true,
-          is_correct: correct,
-          awarded_points: awardedPoints,
-          submitted_at: now.toISOString(),
+          answer: {
+            optionId: selectedOptionId,
+          },
+          isDoubtful: submitted.isDoubtful === true,
         });
       } else if (question.question_type === "essay") {
-        const essayText = answerData.text;
+        const essayText = submitted.answerData.text;
 
-        if (typeof essayText !== "string") {
+        if (
+          typeof essayText !== "string" ||
+          submitted.answerData.selected_option_id !== undefined
+        ) {
           return response(
             { success: false, message: "Format jawaban esai tidak valid." },
             400,
@@ -492,18 +402,15 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        essayCount++;
-
-        answerRows.push({
-          session_id: session.id,
-          question_id: questionId,
-          answer_data: {
+        rpcAnswers.push({
+          questionId: submitted.questionId,
+          answerData: {
             text: essayText.trim(),
           },
-          is_doubtful: submitted.isDoubtful === true,
-          is_correct: null,
-          awarded_points: null,
-          submitted_at: now.toISOString(),
+          answer: {
+            text: essayText.trim(),
+          },
+          isDoubtful: submitted.isDoubtful === true,
         });
       } else {
         return response(
@@ -515,156 +422,77 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------------------------------------------------
-    // 10. SAVE ANSWERS
+    // 8. SUBMIT ALL ANSWERS IN ONE DATABASE TRANSACTION
     // ---------------------------------------------------------
-    if (answerRows.length > 0) {
-      const { error: saveError } = await supabaseAdmin
-        .from("exam_answers")
-        .upsert(answerRows, {
-          onConflict: "session_id,question_id",
-        });
+    const now = new Date();
+    const deadline = session.deadline_at
+      ? new Date(session.deadline_at)
+      : null;
+    const isExpired = !deadline || now.getTime() >= deadline.getTime();
+    const submitType = isExpired ? "auto" : "manual";
 
-      if (saveError) {
-        console.error("Save answers error:", saveError);
-
-        return response(
-          {
-            success: false,
-            message: "Gagal menyimpan jawaban. Silakan coba kembali.",
-          },
-          500,
-          origin,
-        );
-      }
-    }
-
-    // ---------------------------------------------------------
-    // 11. UPDATE SESSION STATUS
-    // ---------------------------------------------------------
-    const submittedAt = now.toISOString();
-
-    const { data: updatedSession, error: updateSessionError } =
-      await supabaseAdmin
-        .from("exam_sessions")
-        .update({
-          status: finalStatus,
-          submitted_at: submittedAt,
-          updated_at: submittedAt,
-        })
-        .eq("id", session.id)
-        .eq("student_id", student.id)
-        .eq("status", "in_progress")
-        .select("id, status, submitted_at")
-        .maybeSingle();
-
-    if (updateSessionError || !updatedSession) {
-      console.error("Update session error:", updateSessionError);
-
-      return response(
-        {
-          success: false,
-          message: "Jawaban tersimpan, tetapi status sesi belum berhasil diperbarui. Hubungi proktor.",
-        },
-        500,
-        origin,
-      );
-    }
-
-    // ---------------------------------------------------------
-    // 12. CREATE INITIAL EXAM RESULT
-    // ---------------------------------------------------------
-    const hasEssay = essayCount > 0;
-
-    const { error: resultError } = await supabaseAdmin
-      .from("exam_results")
-      .upsert(
-        {
-          session_id: session.id,
-          mcq_score: mcqScore,
-          essay_score: 0,
-          total_score: mcqScore,
-          max_score: maxScore,
-          essay_graded: !hasEssay,
-          finalized_at: hasEssay ? null : submittedAt,
-          updated_at: submittedAt,
-        },
-        {
-          onConflict: "session_id",
-        },
-      );
-
-    if (resultError) {
-      console.error("Create result error:", resultError);
-
-      return response(
-        {
-          success: false,
-          message: "Jawaban terkirim, tetapi rekap nilai belum berhasil dibuat. Hubungi administrator.",
-          sessionId: session.id,
-        },
-        500,
-        origin,
-      );
-    }
-
-    // ---------------------------------------------------------
-    // 13. AUDIT LOG
-    // ---------------------------------------------------------
-    const { error: auditError } = await supabaseAdmin
-      .from("audit_logs")
-      .insert({
-        actor_profile_id: auth.user.id,
-        action: "exam_submitted",
-        entity_table: "exam_sessions",
-        entity_id: session.id,
-        details: {
-          exam_id: session.exam_id,
-          answer_count: answerRows.length,
-          mcq_score: mcqScore,
-          max_score: maxScore,
-          final_status: finalStatus,
-        },
+    const { data: submitResult, error: submitError } =
+      await supabaseAdmin.rpc("submit_exam_answers_atomic", {
+        p_session_id: session.id,
+        p_answers: rpcAnswers,
+        p_submit_type: submitType,
       });
 
-    if (auditError) {
-      // Audit gagal tidak membatalkan jawaban yang sudah tersimpan.
-      console.error("Audit log error:", auditError);
+    if (submitError || !submitResult?.success) {
+      console.error("Atomic exam submission error:", submitError);
+
+      return response(
+        {
+          success: false,
+          message: submitError?.message?.includes("Waktu asesmen telah berakhir")
+            ? "Waktu ujian telah berakhir. Silakan kirim ulang jawaban agar diproses sebagai pengumpulan otomatis."
+            : "Jawaban belum berhasil dikirim. Silakan coba kembali.",
+        },
+        409,
+        origin,
+      );
     }
 
-    // ---------------------------------------------------------
-    // 14. RESPONSE
-    // ---------------------------------------------------------
+    // Ambil waktu submit yang ditetapkan database, bukan jam perangkat.
+    const { data: completedSession, error: completedSessionError } =
+      await supabaseAdmin
+        .from("exam_sessions")
+        .select("submitted_at, status")
+        .eq("id", session.id)
+        .maybeSingle();
+
+    if (completedSessionError) {
+      console.error("Submitted session lookup:", completedSessionError);
+    }
+
+    const submittedAt = completedSession?.submitted_at ?? new Date().toISOString();
+
+    // Audit dan pembuatan rekap nilai sudah dilakukan atomik oleh RPC.
     return response(
       {
         success: true,
+        submitted: true,
+        submittedAt,
+        sessionId: session.id,
         message: isExpired
           ? "Waktu ujian berakhir. Jawaban yang diterima telah diproses."
           : "Jawaban berhasil dikirim.",
-        submitted: true,
-        submittedAt,
         result: {
           sessionId: session.id,
-          status: finalStatus,
-          mcqScore,
-          maxScore,
-          essayCount,
-          needsEssayGrading: hasEssay,
-          resultStatus: hasEssay
-            ? "waiting_for_teacher"
-            : "completed",
+          status: submitResult.status,
+          mcqScore: submitResult.mcqScore,
+          essayScore: submitResult.essayScore,
+          totalScore: submitResult.totalScore,
+          maxScore: submitResult.maxScore,
+          essayGraded: submitResult.essayGraded,
+          questionCount: submitResult.questionCount,
         },
         data: {
           sessionId: session.id,
-          status: finalStatus,
+          status: submitResult.status,
           submittedAt,
-          answerCount: answerRows.length,
-          mcqScore,
-          maxScore,
-          essayCount,
-          needsEssayGrading: hasEssay,
-          resultStatus: hasEssay
-            ? "waiting_for_teacher"
-            : "completed",
+          answerCount: rpcAnswers.length,
+          result: submitResult,
         },
       },
       200,
