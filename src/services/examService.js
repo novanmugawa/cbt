@@ -48,6 +48,21 @@ async function callFunction(functionName, payload = {}) {
         );
     }
 
+    // Sebagian Edge Function memakai successResponse() yang
+    // membungkus hasil di properti data. Normalisasi agar service
+    // selalu menerima isi respons dengan bentuk yang sama.
+    if (data?.data && typeof data.data === 'object') {
+        return {
+            ...data.data,
+            success: data.success,
+            message: data.message,
+            timestamp: data.timestamp,
+            submitted: data.submitted,
+            submittedAt: data.submittedAt,
+            result: data.result
+        };
+    }
+
     return data;
 }
 
@@ -153,7 +168,7 @@ export async function syncExamStatus({
  * [
  *   {
  *     questionId: 'uuid',
- *     answerData: { optionId: 'uuid' },
+ *     answerData: { selected_option_id: 'uuid' },
  *     isDoubtful: false
  *   }
  * ]
