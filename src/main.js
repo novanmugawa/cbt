@@ -23,6 +23,15 @@ import {
     syncExamStatus
 } from './services/examService.js';
 import { reportViolation } from './services/violationService.js';
+import {
+    getAdminDashboard,
+    getTeacherDashboard,
+    getProctorDashboard
+} from './services/dashboardService.js';
+
+import { renderDashboardAdmin } from './pages/admin/DashboardAdmin.js';
+import { renderDashboardGuru } from './pages/teacher/DashboardGuru.js';
+import { renderDashboardProktor } from './pages/proctor/DashboardProktor.js';
 
 import { renderLoginSiswa } from './pages/auth/LoginSiswa.js';
 import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
@@ -316,37 +325,139 @@ async function startSelectedExam({ exam }) {
 
 async function handleStaffLogin(result) {
     const profile = result?.profile;
-    if (!profile?.role) throw new Error('Profil petugas tidak valid.');
+
+    if (!profile?.id || !profile?.role) {
+        throw new Error('Profil petugas tidak valid.');
+    }
+
+    if (!['admin', 'teacher', 'proctor'].includes(profile.role)) {
+        throw new Error('Peran akun tidak diizinkan masuk ke area petugas.');
+    }
+
+    if (profile.is_active === false) {
+        throw new Error('Akun petugas sedang tidak aktif. Hubungi administrator.');
+    }
 
     currentProfile = profile;
-
-    const roleNames = {
-        admin: 'Administrator',
-        teacher: 'Guru',
-        proctor: 'Proktor'
-    };
-
-    pageContainer.innerHTML = `
-        <section class="welcome-section">
-            <div class="welcome-card">
-                <div class="welcome-icon"><span>CBT</span></div>
-                <div class="welcome-text">
-                    <span class="welcome-label">AREA PETUGAS</span>
-                    <h2>Login berhasil</h2>
-                    <p>Selamat datang, <strong>${escapeHTML(profile.full_name || profile.username || 'Petugas')}</strong>.</p>
-                    <p>Peran akun: <strong>${escapeHTML(roleNames[profile.role] || profile.role)}</strong></p>
-                </div>
-                <div class="welcome-divider"></div>
-                <p>Login petugas sudah terhubung. Dashboard dan modul kerja berdasarkan peran akan diintegrasikan pada tahap berikutnya.</p>
-                <button type="button" id="btn-staff-logout" class="btn btn-secondary">Keluar</button>
-            </div>
-        </section>
-    `;
-
-    document.getElementById('btn-staff-logout')
-        ?.addEventListener('click', handleLogout);
+    await loadStaffDashboard();
 }
 
+async function loadStaffDashboard() {
+    if (!currentProfile?.id || !['admin', 'teacher', 'proctor'].includes(currentProfile.role)) {
+        throw new Error('Sesi petugas tidak valid. Silakan login kembali.');
+    }
+
+    pageContainer.innerHTML = '<div class="app-loading"><p>Memuat dashboard petugas...</p></div>';
+
+    try {
+        if (currentProfile.role === 'admin') {
+            const data = await getAdminDashboard();
+
+            renderDashboardAdmin(pageContainer, {
+                admin: currentProfile,
+                stats: {
+                    students: data.stats.totalStudents,
+                    teachers: data.stats.totalTeachers,
+                    classes: data.stats.totalClasses,
+                    exams: data.stats.totalExams,
+                    activeExams: data.stats.activeExams,
+                    participants: data.stats.totalSessions
+                },
+                activities: data.activities,
+                onNavigate: handleStaffNavigation,
+                onRefresh: loadStaffDashboard,
+                onLogout: handleLogout
+            });
+            return;
+        }
+
+        if (currentProfile.role === 'teacher') {
+            const data = await getTeacherDashboard();
+
+            renderDashboardGuru(pageContainer, {
+                teacher: currentProfile,
+                stats: {
+                    totalExams: data.stats.totalExams,
+                    totalParticipants: data.stats.totalSessions,
+                    pendingEssays: data.stats.pendingEssayGrading,
+                    completedExams: data.stats.completedExams
+                },
+                exams: data.assignedExams,
+                pendingGrading: data.pendingEssays,
+                loading: false,
+                onNavigate: handleStaffNavigation,
+                onRefresh: loadStaffDashboard,
+                onLogout: handleLogout
+            });
+            return;
+        }
+
+        const data = await getProctorDashboard();
+
+        renderDashboardProktor(pageContainer, {
+            stats: data.stats,
+            activities: data.activities,
+            participants: data.participants,
+            loading: false,
+            onNavigate: handleStaffNavigation,
+            onRefresh: loadStaffDashboard,
+            onLogout: handleLogout
+        });
+    } catch (error) {
+        console.error('Gagal memuat dashboard petugas:', error);
+
+        pageContainer.innerHTML = `
+            <section class="welcome-section">
+                <div class="welcome-card">
+                    <div class="welcome-icon"><span>CBT</span></div>
+                    <div class="welcome-text">
+                        <span class="welcome-label">AREA PETUGAS</span>
+                        <h2>Dashboard belum dapat dimuat</h2>
+                        <p>Login berhasil, tetapi data dashboard belum berhasil diambil dari server.</p>
+                        <p><strong>Pesan:</strong> ${escapeHTML(error.message || 'Kesalahan tidak diketahui.')}</p>
+                    </div>
+                    <div class="welcome-divider"></div>
+                    <div class="login-options">
+                        <button type="button" id="btn-staff-retry" class="btn btn-primary">Coba Lagi</button>
+                        <button type="button" id="btn-staff-logout" class="btn btn-secondary">Keluar</button>
+                    </div>
+                </div>
+            </section>
+        `;
+
+        document.getElementById('btn-staff-retry')
+            ?.addEventListener('click', loadStaffDashboard);
+        document.getElementById('btn-staff-logout')
+            ?.addEventListener('click', handleLogout);
+    }
+}
+
+function handleStaffNavigation(page, params = {}) {
+    const pageLabels = {
+        'data-siswa': 'Data Siswa',
+        'data-guru': 'Data Guru',
+        'data-kelas': 'Data Kelas',
+        'data-mapel': 'Mata Pelajaran',
+        'bank-soal': 'Bank Soal',
+        'import-soal': 'Import Soal',
+        'pengaturan-ujian': 'Pengaturan Ujian',
+        'manajemen-akun': 'Manajemen Akun',
+        'daftar-ujian': 'Daftar Ujian',
+        'koreksi-esai': 'Koreksi Esai',
+        'analisis-nilai': 'Analisis Nilai',
+        monitoring: 'Monitoring Peserta',
+        'riwayat-pelanggaran': 'Riwayat Pelanggaran'
+    };
+
+    const label = pageLabels[page] || 'Modul Petugas';
+    const detail = params?.sessionId
+        ? ' Sesi: ' + params.sessionId
+        : params?.examId
+            ? ' Ujian: ' + params.examId
+            : '';
+
+    notify(label + ' akan dihubungkan pada tahap integrasi modul berikutnya.' + detail, 'info');
+}
 function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;',
