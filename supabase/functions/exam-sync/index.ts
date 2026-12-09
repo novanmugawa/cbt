@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
     if (
       session.status === "submitted" ||
       session.status === "auto_submitted" ||
-      session.status === "cancelled"
+      session.status === "expired"
     ) {
       return jsonResponse(
         {
@@ -206,7 +206,7 @@ Deno.serve(async (req: Request) => {
           updated_at: now.toISOString(),
         })
         .eq("id", session.id)
-        .eq("status", "started");
+        .eq("status", "in_progress");
 
       if (expireError) {
         console.error("Expire session error:", expireError);
@@ -244,7 +244,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (exam.status !== "published" && exam.status !== "active") {
+    if (exam.status !== "published" && exam.status !== "ongoing") {
       return jsonResponse(
         {
           success: false,
@@ -268,7 +268,7 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", session.id)
         .eq("student_id", student.id)
-        .eq("status", "started");
+        .eq("status", "in_progress");
 
     if (sessionUpdateError) {
       console.error("Session heartbeat update error:", sessionUpdateError);
