@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
     // -------------------------------------------------------
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const role = auth.profile.role;
+    const role = auth.user.role;
 
     if (!["admin", "proctor", "teacher"].includes(role)) {
       return jsonResponse(
