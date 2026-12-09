@@ -37,7 +37,9 @@ import {
     getAdminStudents, getAdminClasses, getAdminTeachers,
     getAdminSubjects, getAdminExams, getAdminQuestions,
     createAdminClass, updateAdminClass, deleteAdminClass,
-    saveAdminSubject, deleteAdminSubject
+    saveAdminSubject, deleteAdminSubject,
+    createAdminStudent, updateAdminStudent, deleteAdminStudent,
+    toggleAdminStudentStatus
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -507,9 +509,40 @@ async function handleStaffNavigation(page, params = {}) {
 
     try {
         if (page === 'data-siswa') {
-            const result = await getAdminStudents({ limit: 200 });
-            if (!result.success) throw new Error(result.message || 'Gagal mengambil data siswa.');
-            renderDataSiswa(pageContainer, { students: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            const [result, classResult] = await Promise.all([
+                getAdminStudents({ limit: 200 }),
+                getAdminClasses({ limit: 200, active: true })
+            ]);
+            if (!result.success || !classResult.success) {
+                throw new Error(result.message || classResult.message || 'Gagal mengambil data siswa dan kelas.');
+            }
+            renderDataSiswa(pageContainer, {
+                students: result.data || [],
+                classes: classResult.data || [],
+                onAdd: async (data) => {
+                    const response = await createAdminStudent(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal membuat akun siswa.');
+                    await handleStaffNavigation(page);
+                },
+                onUpdate: async (id, data) => {
+                    const response = await updateAdminStudent(id, data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui data siswa.');
+                    await handleStaffNavigation(page);
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminStudent(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menonaktifkan siswa.');
+                    await handleStaffNavigation(page);
+                },
+                onToggleStatus: async (id, isActive) => {
+                    const response = await toggleAdminStudentStatus(id, isActive);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status akun siswa.');
+                    await handleStaffNavigation(page);
+                },
+                onImport: () => staffActionNotice(),
+                onRefresh: () => handleStaffNavigation(page),
+                onBack
+            });
             return;
         }
         if (page === 'data-guru') {
