@@ -397,7 +397,7 @@ export async function getProctorRecentActivities(limit = 10) {
                     )
                 )
             `)
-            .order('created_at', { ascending: false })
+            .order('occurred_at', { ascending: false })
             .limit(Math.min(Math.max(Number(limit) || 10, 1), 100));
 
         if (error) throw error;
