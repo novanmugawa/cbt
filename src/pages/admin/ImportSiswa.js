@@ -167,6 +167,8 @@ export function renderImportSiswa(target, options = {}) {
                 if (succeeded) {
                     validRows = [];
                     parsedRows = [];
+                    const fileInput = target.querySelector('#student-import-file');
+                    if (fileInput) fileInput.value = '';
                     showPreview();
                 }
             } catch (error) {
