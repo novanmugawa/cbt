@@ -35,7 +35,9 @@ import { renderDashboardProktor } from './pages/proctor/DashboardProktor.js';
 
 import {
     getAdminStudents, getAdminClasses, getAdminTeachers,
-    getAdminSubjects, getAdminExams, getAdminQuestions
+    getAdminSubjects, getAdminExams, getAdminQuestions,
+    createAdminClass, updateAdminClass, deleteAdminClass,
+    saveAdminSubject, deleteAdminSubject
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -519,13 +521,57 @@ async function handleStaffNavigation(page, params = {}) {
         if (page === 'data-kelas') {
             const result = await getAdminClasses({ limit: 200 });
             if (!result.success) throw new Error(result.message || 'Gagal mengambil data kelas.');
-            renderDataKelas(pageContainer, { classes: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            renderDataKelas(pageContainer, {
+                classes: result.data || [],
+                onAdd: async (data) => {
+                    const response = await createAdminClass(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal membuat kelas.');
+                    await handleStaffNavigation(page);
+                },
+                onUpdate: async (id, data) => {
+                    const response = await updateAdminClass(id, data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui kelas.');
+                    await handleStaffNavigation(page);
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminClass(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menghapus kelas.');
+                    await handleStaffNavigation(page);
+                },
+                onRefresh: () => handleStaffNavigation(page),
+                onBack
+            });
             return;
         }
         if (page === 'data-mapel') {
             const result = await getAdminSubjects({ limit: 200 });
             if (!result.success) throw new Error(result.message || 'Gagal mengambil mata pelajaran.');
-            renderDataMapel(pageContainer, { subjects: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            renderDataMapel(pageContainer, {
+                subjects: result.data || [],
+                onAdd: async (data) => {
+                    const response = await saveAdminSubject(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menambahkan mata pelajaran.');
+                    await handleStaffNavigation(page);
+                },
+                onUpdate: async (id, data) => {
+                    const response = await saveAdminSubject({ ...data, id });
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui mata pelajaran.');
+                    await handleStaffNavigation(page);
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminSubject(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menghapus mata pelajaran.');
+                    await handleStaffNavigation(page);
+                },
+                onToggleStatus: async (id, is_active) => {
+                    const subject = (result.data || []).find(item => item.id === id);
+                    const response = await saveAdminSubject({ ...subject, id, is_active });
+                    if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status mata pelajaran.');
+                    await handleStaffNavigation(page);
+                },
+                onRefresh: () => handleStaffNavigation(page),
+                onBack
+            });
             return;
         }
         if (page === 'bank-soal') {
