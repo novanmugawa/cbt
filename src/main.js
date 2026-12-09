@@ -33,6 +33,33 @@ import { renderDashboardAdmin } from './pages/admin/DashboardAdmin.js';
 import { renderDashboardGuru } from './pages/teacher/DashboardGuru.js';
 import { renderDashboardProktor } from './pages/proctor/DashboardProktor.js';
 
+import {
+    getAdminStudents, getAdminClasses, getAdminTeachers,
+    getAdminSubjects, getAdminExams, getAdminQuestions
+} from './services/adminService.js';
+import {
+    getTeacherExams, getPendingEssays, getTeacherResults,
+    gradeEssay, getTeacherExamClasses
+} from './services/teacherService.js';
+import {
+    getMonitoringParticipants, getProctorParticipantDetail
+} from './services/proctorService.js';
+import { getViolations } from './services/violationService.js';
+
+import { renderDataSiswa } from './pages/admin/DataSiswa.js';
+import { renderDataGuru } from './pages/admin/DataGuru.js';
+import { renderDataKelas } from './pages/admin/DataKelas.js';
+import { renderDataMapel } from './pages/admin/DataMapel.js';
+import { renderBankSoal } from './pages/admin/BankSoal.js';
+import { renderPengaturanUjian } from './pages/admin/PengaturanUjian.js';
+import { renderManajemenAkun } from './pages/admin/ManajemenAkun.js';
+import { renderDaftarUjian } from './pages/teacher/DaftarUjian.js';
+import { renderKoreksiEsai } from './pages/teacher/KoreksiEsai.js';
+import { renderAnalisisNilai } from './pages/teacher/AnalisisNilai.js';
+import { renderMonitoringPeserta } from './pages/proctor/MonitoringPeserta.js';
+import { renderDetailPeserta } from './pages/proctor/DetailPeserta.js';
+import { renderRiwayatPelanggaran } from './pages/proctor/RiwayatPelanggaran.js';
+
 import { renderLoginSiswa } from './pages/auth/LoginSiswa.js';
 import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
 import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
@@ -432,31 +459,153 @@ async function loadStaffDashboard() {
     }
 }
 
-function handleStaffNavigation(page, params = {}) {
-    const pageLabels = {
-        'data-siswa': 'Data Siswa',
-        'data-guru': 'Data Guru',
-        'data-kelas': 'Data Kelas',
-        'data-mapel': 'Mata Pelajaran',
-        'bank-soal': 'Bank Soal',
-        'import-soal': 'Import Soal',
-        'pengaturan-ujian': 'Pengaturan Ujian',
-        'manajemen-akun': 'Manajemen Akun',
-        'daftar-ujian': 'Daftar Ujian',
-        'koreksi-esai': 'Koreksi Esai',
-        'analisis-nilai': 'Analisis Nilai',
-        monitoring: 'Monitoring Peserta',
-        'riwayat-pelanggaran': 'Riwayat Pelanggaran'
+const STAFF_PAGE_ROLES = {
+    'data-siswa': ['admin'],
+    'data-guru': ['admin'],
+    'data-kelas': ['admin'],
+    'data-mapel': ['admin'],
+    'bank-soal': ['admin'],
+    'import-soal': ['admin'],
+    'pengaturan-ujian': ['admin'],
+    'manajemen-akun': ['admin'],
+    'daftar-ujian': ['teacher'],
+    'koreksi-esai': ['teacher'],
+    'analisis-nilai': ['teacher'],
+    'monitoring': ['admin', 'proctor'],
+    'monitoring-peserta': ['admin', 'proctor'],
+    'detail-peserta': ['admin', 'proctor'],
+    'riwayat-pelanggaran': ['admin', 'proctor']
+};
+
+function staffActionNotice() {
+    notify('Tampilan modul sudah dibuka. Fungsi tambah, ubah, hapus, dan ekspor akan diaktifkan setelah integrasi layanan CRUD dan pengujian keamanan.', 'info');
+}
+
+async function handleStaffNavigation(page, params = {}) {
+    const role = currentProfile?.role;
+    const allowedRoles = STAFF_PAGE_ROLES[page];
+
+    if (!role || !allowedRoles?.includes(role)) {
+        notify('Akses ke modul tersebut tidak diizinkan untuk akun ini.', 'error');
+        return;
+    }
+
+    pageContainer.innerHTML = '<div class="app-loading"><p>Memuat modul...</p></div>';
+    const onBack = loadStaffDashboard;
+    const readOnlyActions = {
+        onAdd: staffActionNotice,
+        onUpdate: staffActionNotice,
+        onDelete: staffActionNotice,
+        onToggleStatus: staffActionNotice,
+        onImport: staffActionNotice,
+        onResetPassword: staffActionNotice
     };
 
-    const label = pageLabels[page] || 'Modul Petugas';
-    const detail = params?.sessionId
-        ? ' Sesi: ' + params.sessionId
-        : params?.examId
-            ? ' Ujian: ' + params.examId
-            : '';
-
-    notify(label + ' akan dihubungkan pada tahap integrasi modul berikutnya.' + detail, 'info');
+    try {
+        if (page === 'data-siswa') {
+            const result = await getAdminStudents({ limit: 200 });
+            if (!result.success) throw new Error(result.message || 'Gagal mengambil data siswa.');
+            renderDataSiswa(pageContainer, { students: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'data-guru') {
+            const [teachers, subjects] = await Promise.all([getAdminTeachers(), getAdminSubjects()]);
+            if (!teachers.success || !subjects.success) throw new Error(teachers.message || subjects.message || 'Gagal mengambil data guru.');
+            renderDataGuru(pageContainer, { teachers: teachers.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'data-kelas') {
+            const result = await getAdminClasses({ limit: 200 });
+            if (!result.success) throw new Error(result.message || 'Gagal mengambil data kelas.');
+            renderDataKelas(pageContainer, { classes: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'data-mapel') {
+            const result = await getAdminSubjects({ limit: 200 });
+            if (!result.success) throw new Error(result.message || 'Gagal mengambil mata pelajaran.');
+            renderDataMapel(pageContainer, { subjects: result.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'bank-soal') {
+            const [questions, subjects] = await Promise.all([getAdminQuestions({ limit: 200 }), getAdminSubjects({ limit: 200 })]);
+            if (!questions.success || !subjects.success) throw new Error(questions.message || subjects.message || 'Gagal mengambil bank soal.');
+            renderBankSoal(pageContainer, { questions: questions.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'pengaturan-ujian') {
+            const [exams, subjects] = await Promise.all([getAdminExams({ limit: 200 }), getAdminSubjects({ limit: 200 })]);
+            if (!exams.success || !subjects.success) throw new Error(exams.message || subjects.message || 'Gagal mengambil data ujian.');
+            renderPengaturanUjian(pageContainer, { exams: exams.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'manajemen-akun') {
+            renderManajemenAkun(pageContainer, { accounts: [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            notify('Daftar akun menunggu endpoint manajemen akun yang aman di backend.', 'info');
+            return;
+        }
+        if (page === 'daftar-ujian') {
+            const exams = await getTeacherExams();
+            renderDaftarUjian(pageContainer, { exams, onView: (id) => notify('Detail ujian ' + id + ' akan dibuka pada integrasi berikutnya.'), onMonitor: (id) => notify('Monitoring ujian ' + id + ' akan dibuka melalui modul proktor.'), onResults: () => handleStaffNavigation('analisis-nilai'), onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'koreksi-esai') {
+            const [essays, exams] = await Promise.all([getPendingEssays(), getTeacherExams()]);
+            renderKoreksiEsai(pageContainer, { essays, exams, onSave: gradeEssay, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'analisis-nilai') {
+            const [resultData, exams, classes] = await Promise.all([getTeacherResults({ limit: 100 }), getTeacherExams(), getTeacherExamClasses()]);
+            renderAnalisisNilai(pageContainer, { results: resultData.results || [], exams, classes, onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'monitoring' || page === 'monitoring-peserta') {
+            const result = await getMonitoringParticipants({ limit: 300 });
+            if (!result.success) throw new Error(result.message || 'Gagal mengambil data monitoring.');
+            renderMonitoringPeserta(pageContainer, {
+                participants: result.data || [],
+                onRefresh: () => handleStaffNavigation(page),
+                onBack,
+                onDetail: (id) => handleStaffNavigation('detail-peserta', { sessionId: id })
+            });
+            return;
+        }
+        if (page === 'detail-peserta') {
+            const sessionId = typeof params === 'string' ? params : params.sessionId;
+            const result = await getProctorParticipantDetail(sessionId);
+            if (!result.success) throw new Error(result.message || 'Detail peserta tidak ditemukan.');
+            renderDetailPeserta(pageContainer, { participant: result.data?.participant || result.data, violations: result.data?.violations || [], answers: result.data?.answers || [], onBack: () => handleStaffNavigation('monitoring-peserta'), onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }) });
+            return;
+        }
+        if (page === 'riwayat-pelanggaran') {
+            const result = await getViolations({ limit: 500 });
+            if (!result.success) throw new Error(result.message || 'Gagal mengambil riwayat pelanggaran.');
+            renderRiwayatPelanggaran(pageContainer, { violations: result.data || [], onRefresh: () => handleStaffNavigation(page), onBack });
+            return;
+        }
+        if (page === 'import-soal') {
+            notify('Modul import soal tersedia, tetapi alur upload akan disambungkan pada tahap berikutnya.', 'info');
+            onBack();
+            return;
+        }
+    } catch (error) {
+        console.error('Gagal membuka modul petugas:', error);
+        pageContainer.innerHTML = `
+            <section class="welcome-section">
+                <div class="welcome-card">
+                    <div class="welcome-text">
+                        <span class="welcome-label">MODUL PETUGAS</span>
+                        <h2>Data belum dapat dimuat</h2>
+                        <p>${escapeHTML(error.message || 'Terjadi kesalahan saat memuat modul.')}</p>
+                    </div>
+                    <div class="login-options">
+                        <button type="button" id="btn-module-retry" class="btn btn-primary">Coba Lagi</button>
+                        <button type="button" id="btn-module-back" class="btn btn-secondary">Kembali</button>
+                    </div>
+                </div>
+            </section>`;
+        document.getElementById('btn-module-retry')?.addEventListener('click', () => handleStaffNavigation(page, params));
+        document.getElementById('btn-module-back')?.addEventListener('click', onBack);
+    }
 }
 function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
