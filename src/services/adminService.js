@@ -433,60 +433,47 @@ export async function getAdminExams(filters = {}) {
 export async function getAdminQuestions(filters = {}) {
     try {
         const client = getClient();
-
         let query = client
             .from('questions')
             .select(`
-                id,
-                subject_id,
-                question_type,
-                question_text,
-                question_media,
-                points,
-                essay_rubric,
-                is_active,
-                created_at,
-                subjects (
-                    name
+                id, subject_id, question_type, question_text, question_media,
+                points, essay_rubric, is_active, created_at,
+                subjects (name),
+                question_options (
+                    id, option_label, option_text, option_media, is_correct, sort_order
                 )
             `);
-
-        if (filters.subjectId) {
-            query = query.eq('subject_id', filters.subjectId);
-        }
-
+        if (filters.subjectId) query = query.eq('subject_id', filters.subjectId);
         if (filters.questionType) {
-            query = query.eq('question_type', filters.questionType);
+            query = query.eq('question_type', filters.questionType === 'mcq' ? 'multiple_choice' : filters.questionType);
         }
-
-        if (filters.active !== undefined) {
-            query = query.eq('is_active', filters.active);
-        }
-
+        if (filters.active !== undefined) query = query.eq('is_active', filters.active);
         const { data, error } = await query
             .order('created_at', { ascending: false })
-            .range(
-                Number(filters.from || 0),
-                Number(filters.from || 0) + clampLimit(filters.limit) - 1
-            );
-
+            .range(Number(filters.from || 0), Number(filters.from || 0) + clampLimit(filters.limit) - 1);
         if (error) throw error;
-
         return {
             success: true,
             data: (data || []).map(item => ({
                 ...item,
-                subject_name: item.subjects?.name || '-'
+                question_type: item.question_type === 'multiple_choice' ? 'mcq' : item.question_type,
+                question_media: typeof item.question_media === 'string'
+                    ? item.question_media : (item.question_media?.url || ''),
+                essay_rubric: typeof item.essay_rubric === 'string'
+                    ? item.essay_rubric : (item.essay_rubric?.text || ''),
+                subject_name: item.subjects?.name || '-',
+                options: (item.question_options || [])
+                    .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+                    .map(option => ({
+                        ...option,
+                        option_media: typeof option.option_media === 'string'
+                            ? option.option_media : (option.option_media?.url || '')
+                    }))
             }))
         };
     } catch (error) {
         console.error('getAdminQuestions:', error);
-
-        return {
-            success: false,
-            message: errorMessage(error),
-            data: []
-        };
+        return { success: false, message: errorMessage(error), data: [] };
     }
 }
 
@@ -737,7 +724,27 @@ export async function deleteAdminExam(examId) {
  * Membuat atau memperbarui soal.
  */
 export async function saveAdminQuestion(payload) {
-    return invokeAdminFunction('admin-save-question', payload);
+    const isUpdate = Boolean(payload?.id);
+    const { id, ...data } = payload || {};
+    return invokeAdminFunction('admin-manage-question', {
+        action: isUpdate ? 'update' : 'create',
+        question_id: id || undefined,
+        data
+    });
+}
+
+/**
+ * Mengaktifkan atau menonaktifkan soal.
+ */
+export async function toggleAdminQuestionStatus(questionId, isActive) {
+    if (!questionId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID soal dan status wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'set_status',
+        question_id: questionId,
+        is_active: isActive
+    });
 }
 
 /**
@@ -751,7 +758,8 @@ export async function deleteAdminQuestion(questionId) {
         };
     }
 
-    return invokeAdminFunction('admin-delete-question', {
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'deactivate',
         question_id: questionId
     });
 }
