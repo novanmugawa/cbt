@@ -71,7 +71,11 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("ID ujian tidak valid.", 400), origin);
     }
 
-    if (body?.resultSessionId !== undefined && !isUuid(body.resultSessionId)) {\n      return withCors(errorResponse("ID sesi hasil tidak valid.", 400), origin);\n    }\n\n    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (body?.resultSessionId !== undefined && !isUuid(body.resultSessionId)) {
+      return withCors(errorResponse("ID sesi hasil tidak valid.", 400), origin);
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceRoleKey) {
       return withCors(errorResponse("Konfigurasi server belum lengkap.", 500), origin);
