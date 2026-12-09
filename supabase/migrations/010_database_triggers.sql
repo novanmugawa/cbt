@@ -185,31 +185,45 @@ CREATE OR REPLACE FUNCTION public.prevent_answer_change_after_submit()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = ''
-AS $$
+AS $
 DECLARE
   v_status TEXT;
 BEGIN
+  IF TG_OP = 'DELETE' THEN
+    SELECT status::TEXT
+    INTO v_status
+    FROM public.exam_sessions
+    WHERE id = OLD.session_id;
+
+    IF v_status IN ('submitted', 'auto_submitted', 'expired') THEN
+      RAISE EXCEPTION
+        'Jawaban yang sudah dikumpulkan tidak dapat dihapus.';
+    END IF;
+
+    RETURN OLD;
+  END IF;
+
   SELECT status::TEXT
   INTO v_status
   FROM public.exam_sessions
-  WHERE id = COALESCE(NEW.session_id, OLD.session_id);
+  WHERE id = NEW.session_id;
 
-  IF v_status IN (
-    'submitted',
-    'auto_submitted',
-    'expired'
-  ) THEN
-    RAISE EXCEPTION
-      'Jawaban sudah dikumpulkan dan tidak dapat diubah.';
-  END IF;
-
-  IF TG_OP = 'DELETE' THEN
-    RETURN OLD;
+  IF v_status IN ('submitted', 'auto_submitted', 'expired') THEN
+    -- Setelah pengumpulan, peserta tidak boleh mengubah isi jawaban.
+    -- Guru tetap boleh mengubah kolom penilaian esai.
+    IF NEW.session_id IS DISTINCT FROM OLD.session_id
+       OR NEW.question_id IS DISTINCT FROM OLD.question_id
+       OR NEW.answer_data IS DISTINCT FROM OLD.answer_data
+       OR NEW.is_doubtful IS DISTINCT FROM OLD.is_doubtful
+       OR NEW.submitted_at IS DISTINCT FROM OLD.submitted_at THEN
+      RAISE EXCEPTION
+        'Isi jawaban yang sudah dikumpulkan tidak dapat diubah.';
+    END IF;
   END IF;
 
   RETURN NEW;
 END;
-$$;
+$;
 
 REVOKE ALL ON FUNCTION public.prevent_answer_change_after_submit()
 FROM PUBLIC, anon, authenticated;
