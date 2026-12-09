@@ -223,10 +223,25 @@ export function renderImportSiswa(target, options = {}) {
                 feedback.innerHTML = `<p><strong>Impor selesai.</strong> Berhasil: ${succeeded}; gagal: ${failed}.</p>` +
                     (details.length ? `<ul>${details.filter(item => !item.success).map(item => `<li>Baris ${item.row_number}: ${escapeHtml(item.nis)} — ${escapeHtml(item.message)}</li>`).join('')}</ul>` : '');
                 if (succeeded) {
-                    validRows = [];
-                    parsedRows = [];
-                    const fileInput = target.querySelector('#student-import-file');
-                    if (fileInput) fileInput.value = '';
+                    const resultByRow = new Map(details.map(item => [Number(item.row_number), item]));
+                    parsedRows = parsedRows
+                        .filter(row => {
+                            const outcome = resultByRow.get(Number(row.row_number));
+                            return row.error || !outcome?.success;
+                        })
+                        .map(row => {
+                            const outcome = resultByRow.get(Number(row.row_number));
+                            return outcome && !outcome.success
+                                ? { ...row, error: outcome.message || 'Impor baris ini gagal.' }
+                                : row;
+                        });
+                    validRows = parsedRows
+                        .filter(row => !row.error)
+                        .map(({ error, class_name, ...row }) => row);
+                    if (!parsedRows.length) {
+                        const fileInput = target.querySelector('#student-import-file');
+                        if (fileInput) fileInput.value = '';
+                    }
                     showPreview();
                 }
             } catch (error) {
