@@ -1,521 +1,614 @@
 
-/**
- * CBT ASTS - Import Students
- * SMK Muhammadiyah 3 Wates
- *
- * Import massal peserta didik dan pembuatan akun login.
- *
- * Keamanan:
- * - Hanya admin.
- * - Service role hanya di backend.
- * - Password tidak disimpan sebagai teks biasa.
- * - Akun Auth dihapus jika insert data siswa gagal.
- */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  authenticateRequest,
+} from "../_shared/auth.ts";
+import {
+  getCorsHeaders,
+  handleCors,
+} from "../_shared/cors.ts";
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get(
+  "SUPABASE_SERVICE_ROLE_KEY",
+)!;
 
-import { authenticateRequest } from '../_shared/auth.ts';
-import { handleCors, getCorsHeaders } from '../_shared/cors.ts';
+const EMAIL_DOMAIN = Deno.env.get(
+  "STUDENT_AUTH_EMAIL_DOMAIN",
+);
 
-interface StudentImportRow {
-    nis: string;
-    full_name: string;
-    username: string;
-    password: string;
-    class_id?: string;
-    class_name?: string;
-    email?: string;
-    phone?: string;
-    is_active?: boolean;
+const supabaseAdmin = createClient(
+  SUPABASE_URL,
+  SERVICE_ROLE_KEY,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  },
+);
+
+type StudentImportRow = {
+  student_number: string;
+  full_name: string;
+  username: string;
+  password: string;
+  class_id: string;
+};
+
+type ImportResult = {
+  row: number;
+  student_number: string;
+  full_name: string;
+  success: boolean;
+  message: string;
+};
+
+function response(
+  body: Record<string, unknown>,
+  status = 200,
+  origin = "",
+) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...getCorsHeaders(origin),
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
-interface ImportRequest {
-    students: StudentImportRow[];
+function validUUID(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
 }
 
-interface ImportResult {
-    row: number;
-    nis: string;
-    name: string;
-    success: boolean;
-    message: string;
+function normalizeUsername(value: string) {
+  return value.trim().toLowerCase();
 }
 
-function respond(
-    body: Record<string, unknown>,
-    status: number,
-    origin: string | null
-): Response {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: {
-            ...getCorsHeaders(origin),
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store'
-        }
-    });
-}
-
-function getAdminClient() {
-    const url = Deno.env.get('SUPABASE_URL');
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-
-    if (!url || !key) {
-        throw new Error('Konfigurasi database server belum lengkap.');
-    }
-
-    return createClient(url, key, {
-        auth: {
-            persistSession: false,
-            autoRefreshToken: false
-        }
-    });
-}
-
-function cleanString(value: unknown): string {
-    return String(value ?? '').trim();
-}
-
-function validUsername(value: string): boolean {
-    return /^[a-zA-Z0-9._-]{4,30}$/.test(value);
-}
-
-function validNis(value: string): boolean {
-    return /^[0-9]{4,30}$/.test(value);
-}
-
-function validEmail(value: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
-function validPhone(value: string): boolean {
-    return /^[0-9+()\-\s]{8,20}$/.test(value);
-}
-
-function validUuid(value: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+function normalizeStudentNumber(value: string) {
+  return value.trim();
 }
 
 Deno.serve(async (req: Request) => {
-    const origin = req.headers.get('origin');
+  const origin = req.headers.get("origin") ?? "";
 
-    const corsResponse = handleCors(req);
-    if (corsResponse) return corsResponse;
+  if (req.method === "OPTIONS") {
+    const preflight = handleCors(req);
+    if (preflight) return preflight;
+  }
 
-    if (req.method !== 'POST') {
-        return respond({
-            success: false,
-            message: 'Metode HTTP tidak diizinkan.'
-        }, 405, origin);
+  if (req.method !== "POST") {
+    return response(
+      {
+        success: false,
+        message: "Metode request tidak diizinkan.",
+      },
+      405,
+      origin,
+    );
+  }
+
+  try {
+    // 1. Autentikasi admin
+    const auth = await authenticateRequest(req);
+
+    if (!auth?.user || !auth?.profile) {
+      return response(
+        {
+          success: false,
+          message: "Sesi login tidak valid.",
+        },
+        401,
+        origin,
+      );
     }
 
-    try {
-        // 1. Autentikasi admin.
-        const auth = await authenticateRequest(req);
+    if (auth.profile.role !== "admin") {
+      return response(
+        {
+          success: false,
+          message: "Hanya admin yang dapat mengimpor siswa.",
+        },
+        403,
+        origin,
+      );
+    }
 
-        if (!auth.success || !auth.user) {
-            return respond({
-                success: false,
-                message: auth.error || 'Silakan login terlebih dahulu.'
-            }, auth.status || 401, origin);
+    // 2. Periksa konfigurasi email alias
+    if (
+      !EMAIL_DOMAIN ||
+      !/^[a-z0-9.-]+$/i.test(EMAIL_DOMAIN)
+    ) {
+      return response(
+        {
+          success: false,
+          message:
+            "Konfigurasi STUDENT_AUTH_EMAIL_DOMAIN belum benar.",
+        },
+        500,
+        origin,
+      );
+    }
+
+    // 3. Batasi ukuran request
+    const contentLength = Number(
+      req.headers.get("content-length") ?? 0,
+    );
+
+    if (contentLength > 5_000_000) {
+      return response(
+        {
+          success: false,
+          message: "Ukuran file impor terlalu besar.",
+        },
+        413,
+        origin,
+      );
+    }
+
+    const body = await req.json();
+
+    if (
+      !Array.isArray(body.students) ||
+      body.students.length === 0
+    ) {
+      return response(
+        {
+          success: false,
+          message: "Data siswa tidak ditemukan.",
+        },
+        400,
+        origin,
+      );
+    }
+
+    const students: StudentImportRow[] = body.students;
+
+    if (students.length > 500) {
+      return response(
+        {
+          success: false,
+          message:
+            "Maksimal 500 siswa dalam satu proses impor.",
+        },
+        400,
+        origin,
+      );
+    }
+
+    // 4. Validasi semua data sebelum membuat akun
+    const validationErrors: string[] = [];
+    const studentNumbers = new Set<string>();
+    const usernames = new Set<string>();
+
+    for (let i = 0; i < students.length; i++) {
+      const row = students[i];
+      const rowNumber = i + 2;
+
+      if (
+        !row ||
+        typeof row !== "object"
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: data tidak valid.`,
+        );
+        continue;
+      }
+
+      row.student_number = normalizeStudentNumber(
+        String(row.student_number ?? ""),
+      );
+
+      row.username = normalizeUsername(
+        String(row.username ?? ""),
+      );
+
+      row.full_name = String(
+        row.full_name ?? "",
+      ).trim();
+
+      row.password = String(
+        row.password ?? "",
+      );
+
+      row.class_id = String(
+        row.class_id ?? "",
+      ).trim();
+
+      if (
+        !/^[A-Za-z0-9-]{4,30}$/.test(
+          row.student_number,
+        )
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: NIS tidak valid.`,
+        );
+      }
+
+      if (
+        row.full_name.length < 3 ||
+        row.full_name.length > 150
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: nama siswa harus 3-150 karakter.`,
+        );
+      }
+
+      if (
+        !/^[a-z0-9._-]{3,50}$/.test(
+          row.username,
+        )
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: username tidak valid.`,
+        );
+      }
+
+      if (
+        row.password.length < 8 ||
+        row.password.length > 72
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: password harus 8-72 karakter.`,
+        );
+      }
+
+      if (!validUUID(row.class_id)) {
+        validationErrors.push(
+          `Baris ${rowNumber}: ID kelas tidak valid.`,
+        );
+      }
+
+      if (
+        studentNumbers.has(row.student_number)
+      ) {
+        validationErrors.push(
+          `Baris ${rowNumber}: NIS duplikat dalam file.`,
+        );
+      }
+
+      if (usernames.has(row.username)) {
+        validationErrors.push(
+          `Baris ${rowNumber}: username duplikat dalam file.`,
+        );
+      }
+
+      studentNumbers.add(row.student_number);
+      usernames.add(row.username);
+    }
+
+    if (validationErrors.length > 0) {
+      return response(
+        {
+          success: false,
+          message: "Validasi data impor gagal.",
+          errors: validationErrors.slice(0, 100),
+          totalErrors: validationErrors.length,
+        },
+        400,
+        origin,
+      );
+    }
+
+    // 5. Periksa kelas yang digunakan
+    const classIds = [
+      ...new Set(students.map((s) => s.class_id)),
+    ];
+
+    const { data: classes, error: classError } =
+      await supabaseAdmin
+        .from("classes")
+        .select("id, name, is_active")
+        .in("id", classIds);
+
+    if (classError) {
+      console.error("Class query:", classError);
+
+      return response(
+        {
+          success: false,
+          message: "Gagal memeriksa data kelas.",
+        },
+        500,
+        origin,
+      );
+    }
+
+    const classMap = new Map(
+      (classes ?? []).map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+
+    for (let i = 0; i < students.length; i++) {
+      const classItem = classMap.get(
+        students[i].class_id,
+      );
+
+      if (!classItem || !classItem.is_active) {
+        validationErrors.push(
+          `Baris ${i + 2}: kelas tidak ditemukan atau tidak aktif.`,
+        );
+      }
+    }
+
+    if (validationErrors.length > 0) {
+      return response(
+        {
+          success: false,
+          message: "Terdapat kelas yang tidak valid.",
+          errors: validationErrors,
+        },
+        400,
+        origin,
+      );
+    }
+
+    // 6. Periksa NIS yang sudah terdaftar
+    const { data: existingStudents, error: existingError } =
+      await supabaseAdmin
+        .from("students")
+        .select("student_number")
+        .in(
+          "student_number",
+          students.map((s) => s.student_number),
+        );
+
+    if (existingError) {
+      console.error("Existing students:", existingError);
+
+      return response(
+        {
+          success: false,
+          message: "Gagal memeriksa NIS.",
+        },
+        500,
+        origin,
+      );
+    }
+
+    const existingNumbers = new Set(
+      (existingStudents ?? []).map(
+        (s) => s.student_number,
+      ),
+    );
+
+    // 7. Periksa username yang sudah terdaftar
+    const { data: existingProfiles, error: profileCheckError } =
+      await supabaseAdmin
+        .from("profiles")
+        .select("username")
+        .in(
+          "username",
+          students.map((s) => s.username),
+        );
+
+    if (profileCheckError) {
+      console.error(
+        "Existing profiles:",
+        profileCheckError,
+      );
+
+      return response(
+        {
+          success: false,
+          message: "Gagal memeriksa username.",
+        },
+        500,
+        origin,
+      );
+    }
+
+    const existingUsernames = new Set(
+      (existingProfiles ?? []).map(
+        (p) => String(p.username).toLowerCase(),
+      ),
+    );
+
+    // 8. Tolak data yang sudah digunakan
+    for (let i = 0; i < students.length; i++) {
+      const row = students[i];
+
+      if (existingNumbers.has(row.student_number)) {
+        validationErrors.push(
+          `Baris ${i + 2}: NIS ${row.student_number} sudah terdaftar.`,
+        );
+      }
+
+      if (existingUsernames.has(row.username)) {
+        validationErrors.push(
+          `Baris ${i + 2}: username ${row.username} sudah digunakan.`,
+        );
+      }
+    }
+
+    if (validationErrors.length > 0) {
+      return response(
+        {
+          success: false,
+          message: "Terdapat data siswa yang sudah terdaftar.",
+          errors: validationErrors,
+        },
+        409,
+        origin,
+      );
+    }
+
+    // 9. Proses pembuatan akun dan data siswa
+    const results: ImportResult[] = [];
+
+    let successCount = 0;
+    let failedCount = 0;
+
+    for (let i = 0; i < students.length; i++) {
+      const row = students[i];
+
+      const email =
+        `${row.username}@${EMAIL_DOMAIN}`;
+
+      let authUserId: string | null = null;
+
+      try {
+        // Buat akun autentikasi
+        const { data: authData, error: authError } =
+          await supabaseAdmin.auth.admin.createUser({
+            email,
+            password: row.password,
+            email_confirm: true,
+            user_metadata: {
+              username: row.username,
+              full_name: row.full_name,
+              account_type: "student",
+            },
+          });
+
+        if (authError || !authData.user) {
+          throw new Error(
+            authError?.message ??
+              "Gagal membuat akun autentikasi.",
+          );
         }
 
-        if (auth.user.role !== 'admin') {
-            return respond({
-                success: false,
-                message: 'Hanya administrator yang dapat mengimpor peserta.'
-            }, 403, origin);
-        }
+        authUserId = authData.user.id;
 
-        // 2. Baca dan validasi payload.
-        const input = await req.json() as ImportRequest;
-
-        if (!input || !Array.isArray(input.students)) {
-            return respond({
-                success: false,
-                message: 'Format data impor tidak valid.'
-            }, 422, origin);
-        }
-
-        if (input.students.length === 0) {
-            return respond({
-                success: false,
-                message: 'Tidak ada data peserta untuk diimpor.'
-            }, 422, origin);
-        }
-
-        if (input.students.length > 5000) {
-            return respond({
-                success: false,
-                message: 'Maksimal 5000 peserta dalam satu proses impor.'
-            }, 422, origin);
-        }
-
-        const emailDomain = cleanString(
-            Deno.env.get('STUDENT_AUTH_EMAIL_DOMAIN')
-        ).toLowerCase();
-
-        if (!emailDomain || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(emailDomain)) {
-            return respond({
-                success: false,
-                message: 'Domain email akun peserta belum dikonfigurasi di server.'
-            }, 500, origin);
-        }
-
-        const db = getAdminClient();
-
-        // 3. Validasi awal dan duplikasi dalam file.
-        const results: ImportResult[] = [];
-        const validRows: {
-            row: number;
-            data: StudentImportRow;
-            authEmail: string;
-        }[] = [];
-
-        const seenNis = new Set<string>();
-        const seenUsernames = new Set<string>();
-
-        for (let i = 0; i < input.students.length; i++) {
-            const raw = input.students[i];
-
-            const nis = cleanString(raw?.nis);
-            const fullName = cleanString(raw?.full_name);
-            const username = cleanString(raw?.username).toLowerCase();
-            const password = cleanString(raw?.password);
-            const classId = cleanString(raw?.class_id);
-            const className = cleanString(raw?.class_name);
-            const email = cleanString(raw?.email).toLowerCase();
-            const phone = cleanString(raw?.phone);
-
-            const fail = (message: string) => {
-                results.push({
-                    row: i + 1,
-                    nis,
-                    name: fullName,
-                    success: false,
-                    message
-                });
-            };
-
-            if (!validNis(nis)) {
-                fail('NIS harus berupa angka 4–30 digit.');
-                continue;
-            }
-
-            if (fullName.length < 2 || fullName.length > 150) {
-                fail('Nama peserta harus berisi 2–150 karakter.');
-                continue;
-            }
-
-            if (!validUsername(username)) {
-                fail('Username harus 4–30 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.');
-                continue;
-            }
-
-            if (password.length < 8 || password.length > 72) {
-                fail('Password harus 8–72 karakter.');
-                continue;
-            }
-
-            if (email && !validEmail(email)) {
-                fail('Format email tidak valid.');
-                continue;
-            }
-
-            if (phone && !validPhone(phone)) {
-                fail('Format nomor telepon tidak valid.');
-                continue;
-            }
-
-            if (classId && !validUuid(classId)) {
-                fail('ID kelas tidak valid.');
-                continue;
-            }
-
-            if (!classId && !className) {
-                fail('Kelas harus diisi.');
-                continue;
-            }
-
-            if (seenNis.has(nis)) {
-                fail('NIS duplikat di dalam file impor.');
-                continue;
-            }
-
-            if (seenUsernames.has(username)) {
-                fail('Username duplikat di dalam file impor.');
-                continue;
-            }
-
-            seenNis.add(nis);
-            seenUsernames.add(username);
-
-            // Supabase Auth membutuhkan email atau nomor telepon.
-            // Untuk peserta tanpa email pribadi, gunakan domain
-            // internal yang dikonfigurasi administrator.
-            const authEmail = email || `${username}@${emailDomain}`;
-
-            validRows.push({
-                row: i + 1,
-                data: {
-                    nis,
-                    full_name: fullName,
-                    username,
-                    password,
-                    class_id: classId || undefined,
-                    class_name: className || undefined,
-                    email: email || undefined,
-                    phone: phone || undefined,
-                    is_active: raw.is_active !== false
-                },
-                authEmail
-            });
-        }
-
-        // 4. Periksa kelas yang tersedia.
-        const classIds = [
-            ...new Set(
-                validRows
-                    .map(item => item.data.class_id)
-                    .filter(Boolean)
-            )
-        ] as string[];
-
-        const classNames = [
-            ...new Set(
-                validRows
-                    .filter(item => !item.data.class_id)
-                    .map(item => item.data.class_name!.toLowerCase())
-            )
-        ];
-
-        const classMap = new Map<string, string>();
-
-        if (classIds.length > 0) {
-            const { data: classes, error } = await db
-                .from('classes')
-                .select('id, name')
-                .in('id', classIds);
-
-            if (error) throw error;
-
-            for (const item of classes || []) {
-                classMap.set(item.id, item.id);
-            }
-        }
-
-        if (classNames.length > 0) {
-            const { data: classes, error } = await db
-                .from('classes')
-                .select('id, name');
-
-            if (error) throw error;
-
-            for (const item of classes || []) {
-                classMap.set(
-                    cleanString(item.name).toLowerCase(),
-                    item.id
-                );
-            }
-        }
-
-        const rowsToImport = validRows.filter(item => {
-            const key = item.data.class_id ||
-                item.data.class_name!.toLowerCase();
-
-            if (!classMap.has(key)) {
-                results.push({
-                    row: item.row,
-                    nis: item.data.nis,
-                    name: item.data.full_name,
-                    success: false,
-                    message: 'Kelas tidak ditemukan di database.'
-                });
-                return false;
-            }
-
-            return true;
-        });
-
-        // 5. Periksa NIS dan username yang sudah ada.
-        const nisList = rowsToImport.map(item => item.data.nis);
-        const usernameList = rowsToImport.map(item => item.data.username);
-
-        const existingNis = new Set<string>();
-        const existingUsernames = new Set<string>();
-
-        for (let i = 0; i < nisList.length; i += 500) {
-            const batch = nisList.slice(i, i + 500);
-
-            const { data, error } = await db
-                .from('students')
-                .select('nis')
-                .in('nis', batch);
-
-            if (error) throw error;
-
-            for (const item of data || []) {
-                existingNis.add(String(item.nis));
-            }
-        }
-
-        for (let i = 0; i < usernameList.length; i += 500) {
-            const batch = usernameList.slice(i, i + 500);
-
-            const { data, error } = await db
-                .from('students')
-                .select('username')
-                .in('username', batch);
-
-            if (error) throw error;
-
-            for (const item of data || []) {
-                existingUsernames.add(String(item.username).toLowerCase());
-            }
-        }
-
-        const uniqueRows = rowsToImport.filter(item => {
-            const nisExists = existingNis.has(item.data.nis);
-            const usernameExists = existingUsernames.has(
-                item.data.username
+        // Trigger database dapat membuat profil awal.
+        // Upsert memperbarui data profil tersebut.
+        const { error: profileError } =
+          await supabaseAdmin
+            .from("profiles")
+            .upsert(
+              {
+                id: authUserId,
+                username: row.username,
+                full_name: row.full_name,
+                role: "student",
+                is_active: true,
+              },
+              {
+                onConflict: "id",
+              },
             );
 
-            if (nisExists || usernameExists) {
-                results.push({
-                    row: item.row,
-                    nis: item.data.nis,
-                    name: item.data.full_name,
-                    success: false,
-                    message: nisExists
-                        ? 'NIS sudah terdaftar.'
-                        : 'Username sudah digunakan.'
-                });
-                return false;
-            }
-
-            return true;
-        });
-
-        // 6. Buat akun Auth dan data siswa.
-        let importedCount = 0;
-
-        for (const item of uniqueRows) {
-            const data = item.data;
-            const classKey = data.class_id ||
-                data.class_name!.toLowerCase();
-
-            const classId = classMap.get(classKey);
-
-            let createdUserId: string | null = null;
-
-            try {
-                // Buat akun Supabase Auth.
-                const { data: authData, error: authError } =
-                    await db.auth.admin.createUser({
-                        email: item.authEmail,
-                        password: data.password,
-                        email_confirm: true,
-                        user_metadata: {
-                            full_name: data.full_name,
-                            role: 'student',
-                            username: data.username
-                        }
-                    });
-
-                if (authError) throw authError;
-
-                if (!authData.user) {
-                    throw new Error('Akun login gagal dibuat.');
-                }
-
-                createdUserId = authData.user.id;
-
-                // Buat profil peserta.
-                const { error: profileError } = await db
-                    .from('profiles')
-                    .upsert({
-                        id: createdUserId,
-                        full_name: data.full_name,
-                        email: item.authEmail,
-                        role: 'student',
-                        is_active: data.is_active
-                    });
-
-                if (profileError) throw profileError;
-
-                // Buat data peserta.
-                const { error: studentError } = await db
-                    .from('students')
-                    .insert({
-                        profile_id: createdUserId,
-                        nis: data.nis,
-                        username: data.username,
-                        class_id: classId,
-                        is_active: data.is_active
-                    });
-
-                if (studentError) throw studentError;
-
-                importedCount++;
-
-                results.push({
-                    row: item.row,
-                    nis: data.nis,
-                    name: data.full_name,
-                    success: true,
-                    message: 'Peserta berhasil diimpor.'
-                });
-
-            } catch (error) {
-                console.error(
-                    `Import student row ${item.row}:`,
-                    error
-                );
-
-                // Rollback akun Auth jika penyimpanan gagal.
-                if (createdUserId) {
-                    try {
-                        await db.auth.admin.deleteUser(createdUserId);
-                    } catch (rollbackError) {
-                        console.error(
-                            'Rollback Auth error:',
-                            rollbackError
-                        );
-                    }
-                }
-
-                results.push({
-                    row: item.row,
-                    nis: data.nis,
-                    name: data.full_name,
-                    success: false,
-                    message: 'Gagal membuat akun atau menyimpan data peserta. Periksa data dan konfigurasi database.'
-                });
-            }
+        if (profileError) {
+          throw new Error(
+            `Gagal membuat profil: ${profileError.message}`,
+          );
         }
 
-        // 7. Rekap hasil impor.
-        const failedCount = results.filter(
-            item => !item.success
-        ).length;
+        // Simpan data siswa
+        const { error: studentError } =
+          await supabaseAdmin
+            .from("students")
+            .insert({
+              profile_id: authUserId,
+              student_number: row.student_number,
+              class_id: row.class_id,
+              is_active: true,
+            });
 
-        return respond({
-            success: true,
-            message: 'Proses impor peserta selesai.',
-            summary: {
-                total_rows: input.students.length,
-                imported: importedCount,
-                failed: failedCount
-            },
-            results
-        }, 200, origin);
+        if (studentError) {
+          throw new Error(
+            `Gagal menyimpan data siswa: ${studentError.message}`,
+          );
+        }
 
-    } catch (error) {
-        console.error('[IMPORT STUDENTS ERROR]', error);
+        successCount++;
 
-        return respond({
-            success: false,
-            message: 'Proses impor peserta gagal. Periksa konfigurasi database.'
-        }, 500, origin);
+        results.push({
+          row: i + 2,
+          student_number: row.student_number,
+          full_name: row.full_name,
+          success: true,
+          message: "Berhasil diimpor.",
+        });
+      } catch (error) {
+        console.error(
+          `Import row ${i + 2}:`,
+          error,
+        );
+
+        // Hapus akun Auth jika proses penyimpanan gagal.
+        if (authUserId) {
+          const { error: deleteError } =
+            await supabaseAdmin.auth.admin.deleteUser(
+              authUserId,
+            );
+
+          if (deleteError) {
+            console.error(
+              "Rollback Auth user:",
+              deleteError,
+            );
+          }
+        }
+
+        failedCount++;
+
+        results.push({
+          row: i + 2,
+          student_number: row.student_number,
+          full_name: row.full_name,
+          success: false,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Gagal mengimpor siswa.",
+        });
+      }
     }
+
+    // 10. Audit aktivitas impor
+    const { error: auditError } =
+      await supabaseAdmin
+        .from("audit_logs")
+        .insert({
+          actor_profile_id: auth.user.id,
+          action: "import_students",
+          entity_table: "students",
+          entity_id: null,
+          details: {
+            total: students.length,
+            success: successCount,
+            failed: failedCount,
+          },
+        });
+
+    if (auditError) {
+      console.error("Import audit:", auditError);
+    }
+
+    return response(
+      {
+        success: failedCount === 0,
+        message:
+          failedCount === 0
+            ? "Seluruh siswa berhasil diimpor."
+            : "Impor selesai dengan beberapa kegagalan.",
+        summary: {
+          total: students.length,
+          success: successCount,
+          failed: failedCount,
+        },
+        results,
+      },
+      200,
+      origin,
+    );
+  } catch (error) {
+    console.error("Student import error:", error);
+
+    return response(
+      {
+        success: false,
+        message: "Terjadi kesalahan pada proses impor siswa.",
+      },
+      500,
+      origin,
+    );
+  }
 });
