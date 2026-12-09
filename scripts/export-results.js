@@ -11,13 +11,13 @@ function toCsv(rows) {
   const escapeCell = (value) => {
     let text = String(value ?? "");
     if (typeof value === "string" && /^[=+@-]/.test(text)) text = "'" + text;
-    return /[",\\r\\n]/.test(text)
+    return /[",\r\n]/.test(text)
       ? '"' + text.replace(/"/g, '""') + '"'
       : text;
   };
-  return "\\uFEFF" + rows
+  return "\uFEFF" + rows
     .map((row) => row.map(escapeCell).join(","))
-    .join("\\r\\n");
+    .join("\r\n");
 }
 
 function safeText(value) {
