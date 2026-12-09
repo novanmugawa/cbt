@@ -41,7 +41,8 @@ import {
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
     toggleAdminStudentStatus, importAdminStudents,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
-    toggleAdminTeacherStatus
+    toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
+    toggleAdminQuestionStatus
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -473,7 +474,7 @@ const STAFF_PAGE_ROLES = {
     'data-guru': ['admin'],
     'data-kelas': ['admin'],
     'data-mapel': ['admin'],
-    'bank-soal': ['admin'],
+    'bank-soal': ['admin', 'teacher'],
     'import-soal': ['admin'],
     'pengaturan-ujian': ['admin'],
     'manajemen-akun': ['admin'],
@@ -657,9 +658,39 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'bank-soal') {
-            const [questions, subjects] = await Promise.all([getAdminQuestions({ limit: 200 }), getAdminSubjects({ limit: 200 })]);
-            if (!questions.success || !subjects.success) throw new Error(questions.message || subjects.message || 'Gagal mengambil bank soal.');
-            renderBankSoal(pageContainer, { questions: questions.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            const [questions, subjects] = await Promise.all([
+                getAdminQuestions({ limit: 200 }),
+                getAdminSubjects({ limit: 500, active: true })
+            ]);
+            if (!questions.success || !subjects.success) {
+                throw new Error(questions.message || subjects.message || 'Gagal mengambil bank soal.');
+            }
+            renderBankSoal(pageContainer, {
+                questions: questions.data || [],
+                subjects: subjects.data || [],
+                onAdd: async (data) => {
+                    const response = await saveAdminQuestion(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menyimpan soal.');
+                },
+                onUpdate: async (id, data) => {
+                    const response = await saveAdminQuestion({ ...data, id });
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui soal.');
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminQuestion(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menonaktifkan soal.');
+                },
+                onToggleStatus: async (id, isActive) => {
+                    const response = await toggleAdminQuestionStatus(id, isActive);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status soal.');
+                },
+                onRefresh: async () => {
+                    const response = await getAdminQuestions({ limit: 200 });
+                    if (!response.success) throw new Error(response.message || 'Gagal memuat ulang bank soal.');
+                    return response.data || [];
+                },
+                onBack
+            });
             return;
         }
         if (page === 'pengaturan-ujian') {
