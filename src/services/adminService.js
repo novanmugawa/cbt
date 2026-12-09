@@ -553,7 +553,8 @@ export async function updateAdminTeacher(teacherId, payload) {
             full_name: payload.full_name,
             nip: payload.nip,
             email: payload.email,
-            subject_ids: payload.subject_ids || []
+            subject_ids: payload.subject_ids || [],
+            is_active: payload.is_active !== false
         }
     });
 }
