@@ -116,27 +116,23 @@ test('baris gagal dari server tetap dapat dicoba ulang tanpa mengirim ulang bari
 });
 
 
-test('baris dengan rollback tidak tuntas diblokir dari impor ulang', async ({ page }) => {
+test('baris dengan rollback tidak tuntas diblokir dari impor ulang meski semua baris gagal', async ({ page }) => {
     await openImportPage(page);
     await page.evaluate(() => {
         window.__studentImportHandler = async () => ({
             success: true,
             data: {
-                total: 2, succeeded: 1, failed: 1,
-                results: [
-                    { row_number: 2, nis: '20260001', success: true, message: 'Berhasil' },
-                    {
-                        row_number: 3, nis: '20260002', success: false,
-                        manual_intervention: true,
-                        message: 'Pembersihan akun belum tuntas; perlu pemeriksaan administrator.'
-                    }
-                ]
+                total: 1, succeeded: 0, failed: 1,
+                results: [{
+                    row_number: 2, nis: '20260001', success: false,
+                    manual_intervention: true,
+                    message: 'Pembersihan akun belum tuntas; perlu pemeriksaan administrator.'
+                }]
             }
         });
     });
     await uploadCsv(page, [
-        '20260001,"Siswa Satu",X TKJ 1,PasswordAman123',
-        '20260002,"Siswa Dua",X TKJ 1,PasswordAman456'
+        '20260001,"Siswa Satu",X TKJ 1,PasswordAman123'
     ]);
 
     await page.locator('[data-action="import"]').click();
