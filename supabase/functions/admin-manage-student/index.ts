@@ -5,6 +5,13 @@ import { authenticateRequest } from "../_shared/auth.ts";
 
 const EMAIL_DOMAIN = "students.cbt-asts.invalid";
 type Action = "create" | "update" | "deactivate" | "set_status" | "import";
+type StudentRequestBody = Record<string, unknown> & {
+  action?: unknown;
+  data?: Record<string, unknown>;
+  students?: unknown;
+  student_id?: unknown;
+  is_active?: unknown;
+};
 
 function textValue(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -16,7 +23,7 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-async function readJsonLimited(req: Request, maxBytes: number): Promise<Record<string, unknown>> {
+async function readJsonLimited(req: Request, maxBytes: number): Promise<StudentRequestBody> {
   const reader = req.body?.getReader();
   if (!reader) return {};
 
@@ -44,7 +51,7 @@ async function readJsonLimited(req: Request, maxBytes: number): Promise<Record<s
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("INVALID_REQUEST_BODY");
   }
-  return parsed as Record<string, unknown>;
+  return parsed as StudentRequestBody;
 }
 
 async function cleanupCreatedStudent(
