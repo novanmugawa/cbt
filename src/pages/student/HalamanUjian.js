@@ -3,7 +3,8 @@ let examCleanup = null;
 let activeExamController = null;
 
 const DATABASE_NAME = 'CBT_ASTS_DATABASE';
-const DATABASE_VERSION = 1;
+// Naikkan versi agar object store tersedia meskipun database lama pernah dibuat.
+const DATABASE_VERSION = 2;
 
 function escapeHTML(value = '') {
     return String(value).replace(/[&<>"']/g, (char) => ({
@@ -24,7 +25,33 @@ function openExamDatabase() {
 
         const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
 
-        request.onsuccess = () => resolve(request.result);
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains('exam_answers')) {
+                const store = db.createObjectStore('exam_answers', {
+                    keyPath: 'id'
+                });
+                store.createIndex('sessionId', 'sessionId', { unique: false });
+                store.createIndex('questionId', 'questionId', { unique: false });
+            } else {
+                const transaction = event.target.transaction;
+                const store = transaction.objectStore('exam_answers');
+
+                if (!store.indexNames.contains('sessionId')) {
+                    store.createIndex('sessionId', 'sessionId', { unique: false });
+                }
+                if (!store.indexNames.contains('questionId')) {
+                    store.createIndex('questionId', 'questionId', { unique: false });
+                }
+            }
+        };
+
+        request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = () => db.close();
+            resolve(db);
+        };
         request.onerror = () => reject(
             request.error || new Error('Gagal membuka database lokal.')
         );
@@ -366,6 +393,7 @@ export async function renderHalamanUjian(
     let violationCount = 0;
     let lastViolationAt = 0;
     let saveQueue = Promise.resolve();
+    const saveFailures = new Map();
     let timerInterval = null;
     let heartbeatInterval = null;
     let monitorStarted = false;
@@ -679,18 +707,26 @@ export async function renderHalamanUjian(
     function queueAnswerSave(questionId, answer) {
         setSaveStatus('Menyimpan jawaban...', 'saving');
 
-        saveQueue = saveQueue
-            .catch(() => {})
-            .then(() => saveLocalAnswer(sessionId, questionId, answer))
-            .then(() => {
-                setSaveStatus('Jawaban tersimpan di perangkat', 'saved');
-            })
-            .catch((error) => {
-                console.error('Gagal menyimpan jawaban:', error);
-                setSaveStatus('Gagal menyimpan jawaban lokal', 'error');
-            });
+        const task = saveQueue.then(() =>
+            saveLocalAnswer(sessionId, questionId, answer)
+        );
 
-        return saveQueue;
+        // Antrean berikutnya tetap berjalan, tetapi kegagalan tidak disamarkan.
+        saveQueue = task.then(() => {
+            saveFailures.delete(questionId);
+            setSaveStatus(
+                saveFailures.size
+                    ? 'Ada jawaban yang belum tersimpan'
+                    : 'Jawaban tersimpan di perangkat',
+                saveFailures.size ? 'error' : 'saved'
+            );
+        }).catch((error) => {
+            saveFailures.set(questionId, error);
+            console.error('Gagal menyimpan jawaban:', error);
+            setSaveStatus('Gagal menyimpan jawaban lokal', 'error');
+        });
+
+        return task;
     }
 
     function setAnswer(questionId, answer) {
@@ -864,6 +900,12 @@ export async function renderHalamanUjian(
 
         try {
             await saveQueue;
+
+            if (saveFailures.size > 0) {
+                throw new Error(
+                    'Ada jawaban yang belum tersimpan di perangkat. Periksa koneksi penyimpanan browser dan coba lagi.'
+                );
+            }
 
             const finalAnswers = normalizedQuestions.map((question) => ({
                 question_id: question.id,
