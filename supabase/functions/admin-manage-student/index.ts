@@ -261,10 +261,17 @@ Deno.serve(async (req: Request) => {
         .select("id").eq("id", classId).eq("is_active", true).maybeSingle();
       if (classError || !klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
 
-      const { data: existingStudent } = await db.from("students").select("id")
-        .eq("student_number", studentNumber).maybeSingle();
-      const { data: existingProfile } = await db.from("profiles").select("id")
-        .eq("username", username).maybeSingle();
+      const [
+        { data: existingStudent, error: studentLookupError },
+        { data: existingProfile, error: profileLookupError },
+      ] = await Promise.all([
+        db.from("students").select("id").eq("student_number", studentNumber).maybeSingle(),
+        db.from("profiles").select("id").eq("username", username).maybeSingle(),
+      ]);
+      if (studentLookupError || profileLookupError) {
+        console.error("Student create duplicate lookup error:", studentLookupError || profileLookupError);
+        return withCors(errorResponse("Gagal memeriksa duplikasi NIS. Silakan coba lagi.", 503), origin);
+      }
       if (existingStudent || existingProfile) return withCors(errorResponse("NIS atau username sudah digunakan.", 409), origin);
 
       const authEmail = `${username}@${EMAIL_DOMAIN}`;
@@ -353,7 +360,12 @@ Deno.serve(async (req: Request) => {
       if (studentNumber.toLowerCase() !== current.student_number.toLowerCase()) {
         return withCors(errorResponse("NIS tidak dapat diubah setelah akun dibuat karena menjadi username login.", 400), origin);
       }
-      const { data: klass } = await db.from("classes").select("id").eq("id", classId).eq("is_active", true).maybeSingle();
+      const { data: klass, error: classLookupError } = await db.from("classes")
+        .select("id").eq("id", classId).eq("is_active", true).maybeSingle();
+      if (classLookupError) {
+        console.error("Student update class lookup error:", classLookupError);
+        return withCors(errorResponse("Gagal memeriksa kelas. Silakan coba lagi.", 503), origin);
+      }
       if (!klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
 
       const { error: profileError } = await db.from("profiles").update({ full_name: fullName }).eq("id", current.profile_id);
