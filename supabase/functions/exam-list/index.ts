@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("ID ujian tidak valid.", 400), origin);
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (body?.resultSessionId !== undefined && !isUuid(body.resultSessionId)) {\n      return withCors(errorResponse("ID sesi hasil tidak valid.", 400), origin);\n    }\n\n    const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceRoleKey) {
       return withCors(errorResponse("Konfigurasi server belum lengkap.", 500), origin);
@@ -90,6 +90,53 @@ Deno.serve(async (req: Request) => {
     if (studentError || !student || !student.is_active) {
       console.error("Exam list student lookup:", studentError);
       return withCors(errorResponse("Data peserta tidak ditemukan atau tidak aktif.", 403), origin);
+    }
+
+    if (body?.resultSessionId) {
+      const { data: resultSession, error: sessionError } = await supabase
+        .from("exam_sessions")
+        .select("id, exam_id, status, submitted_at")
+        .eq("id", body.resultSessionId)
+        .eq("student_id", student.id)
+        .maybeSingle();
+
+      if (sessionError || !resultSession ||
+          !["submitted", "auto_submitted"].includes(String(resultSession.status))) {
+        return withCors(errorResponse("Hasil ujian tidak ditemukan atau belum dapat dilihat.", 404), origin);
+      }
+
+      const { data: result, error: resultError } = await supabase
+        .from("exam_results")
+        .select("session_id, mcq_score, essay_score, total_score, max_score, essay_graded, finalized_at")
+        .eq("session_id", resultSession.id)
+        .maybeSingle();
+
+      if (resultError || !result) {
+        return withCors(errorResponse("Nilai ujian belum tersedia.", 404), origin);
+      }
+
+      const { data: exam } = await supabase
+        .from("exams")
+        .select("id, title, subject_id, subjects(name)")
+        .eq("id", resultSession.exam_id)
+        .maybeSingle();
+
+      const subject = exam?.subjects as { name?: string } | null;
+      return withCors(successResponse({
+        result: {
+          session_id: result.session_id,
+          exam_id: exam?.id ?? resultSession.exam_id,
+          exam_title: exam?.title ?? "Ujian",
+          subject_name: subject?.name ?? "-",
+          mcq_score: result.mcq_score,
+          essay_score: result.essay_score,
+          total_score: result.total_score,
+          max_score: result.max_score,
+          essay_graded: result.essay_graded,
+          finalized_at: result.finalized_at,
+          submitted_at: resultSession.submitted_at
+        }
+      }, "Detail hasil ujian berhasil diambil."), origin);
     }
 
     let assignmentQuery = supabase
@@ -141,7 +188,7 @@ Deno.serve(async (req: Request) => {
     if (sessionIds.length) {
       const { data, error } = await supabase
         .from("exam_results")
-        .select("session_id, total_score, essay_graded, finalized_at")
+        .select("session_id, mcq_score, essay_score, total_score, max_score, essay_graded, finalized_at")
         .in("session_id", sessionIds);
 
       if (error) {
