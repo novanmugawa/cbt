@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
     // ---------------------------------------------------------
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return response(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (auth.profile.role !== "student") {
+    if (auth.user.role !== "student") {
       return response(
         { success: false, message: "Hanya peserta yang dapat mengirim jawaban." },
         403,
