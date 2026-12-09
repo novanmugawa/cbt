@@ -723,6 +723,16 @@ export async function deleteAdminExam(examId) {
 /**
  * Membuat atau memperbarui soal.
  */
+export async function importAdminQuestions(questions) {
+    if (!Array.isArray(questions) || questions.length < 1 || questions.length > 100) {
+        return { success: false, message: 'Impor harus berisi 1 sampai 100 soal.' };
+    }
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'import',
+        questions
+    });
+}
+
 export async function saveAdminQuestion(payload) {
     const isUpdate = Boolean(payload?.id);
     const { id, ...data } = payload || {};
