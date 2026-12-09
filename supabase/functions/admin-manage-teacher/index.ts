@@ -127,8 +127,13 @@ Deno.serve(async (req: Request) => {
       }
       const { error: profileError } = await db.from("profiles").update({ full_name: fullName, username: email }).eq("id", current.profile_id);
       if (profileError) return withCors(errorResponse("Gagal memperbarui profil guru.", 500), origin);
-      const { error: teacherError } = await db.from("teachers").update({ employee_number: employeeNumber }).eq("id", current.id);
+      const isActive = data.is_active !== false;
+      const { error: teacherError } = await db.from("teachers").update({
+        employee_number: employeeNumber, is_active: isActive,
+      }).eq("id", current.id);
       if (teacherError) return withCors(errorResponse("Gagal memperbarui NIP/NBM guru.", 500), origin);
+      const { error: statusError } = await db.from("profiles").update({ is_active: isActive }).eq("id", current.profile_id);
+      if (statusError) return withCors(errorResponse("Data guru tersimpan, tetapi status akun gagal diperbarui.", 500), origin);
       const { error: clearError } = await db.from("teacher_subjects").delete().eq("teacher_profile_id", current.profile_id);
       if (clearError) return withCors(errorResponse("Gagal memperbarui penugasan mata pelajaran.", 500), origin);
       if (subjects.length) {
