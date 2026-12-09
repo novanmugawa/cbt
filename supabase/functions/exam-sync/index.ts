@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     // 1. Verifikasi token login peserta
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (auth.profile.role !== "student") {
+    if (auth.user.role !== "student") {
       return jsonResponse(
         { success: false, message: "Akses khusus peserta ujian." },
         403,
