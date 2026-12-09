@@ -239,7 +239,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (session.status !== "started") {
+    if (session.status !== "in_progress") {
       return response(
         {
           success: false,
