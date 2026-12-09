@@ -259,7 +259,11 @@ Deno.serve(async (req: Request) => {
 
       const { data: klass, error: classError } = await db.from("classes")
         .select("id").eq("id", classId).eq("is_active", true).maybeSingle();
-      if (classError || !klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
+      if (classError) {
+        console.error("Student create class lookup error:", classError);
+        return withCors(errorResponse("Gagal memeriksa kelas. Silakan coba lagi.", 503), origin);
+      }
+      if (!klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
 
       const [
         { data: existingStudent, error: studentLookupError },
@@ -346,7 +350,11 @@ Deno.serve(async (req: Request) => {
     if (!isUuid(body.student_id)) return withCors(errorResponse("ID siswa tidak valid.", 400), origin);
     const { data: current, error: currentError } = await db.from("students")
       .select("id,profile_id,student_number,class_id,is_active").eq("id", body.student_id).maybeSingle();
-    if (currentError || !current) return withCors(errorResponse("Data siswa tidak ditemukan.", 404), origin);
+    if (currentError) {
+      console.error("Student record lookup error:", currentError);
+      return withCors(errorResponse("Gagal mengambil data siswa. Silakan coba lagi.", 503), origin);
+    }
+    if (!current) return withCors(errorResponse("Data siswa tidak ditemukan.", 404), origin);
 
     let updated: Record<string, unknown> = {};
     if (action === "update") {
