@@ -105,8 +105,8 @@ export function renderImportSiswa(target, options = {}) {
             <td>${escapeHtml(row.nis)}</td>
             <td>${escapeHtml(row.full_name)}</td>
             <td>${escapeHtml(row.class_name)}</td>
-            <td>${row.error ? '<span style="color:#b42318">Tidak valid</span>' : row.server_error ? '<span style="color:#b54708">Perlu dicoba lagi</span>' : '<span style="color:#067647">Valid</span>'}</td>
-            <td>${escapeHtml(row.error || row.server_error || 'Siap diimpor')}</td>
+            <td>${row.error ? '<span style="color:#b42318">Tidak valid</span>' : row.manual_intervention ? '<span style="color:#b42318">Perlu pemeriksaan admin</span>' : row.server_error ? '<span style="color:#b54708">Perlu dicoba lagi</span>' : '<span style="color:#067647">Valid</span>'}</td>
+            <td>${escapeHtml(row.error || row.server_error || (row.manual_intervention ? 'Jangan impor ulang. Hubungi administrator.' : 'Siap diimpor'))}</td>
           </tr>
         `).join('');
         preview.innerHTML = parsedRows.length ? `
@@ -233,12 +233,16 @@ export function renderImportSiswa(target, options = {}) {
                             const outcome = resultByRow.get(Number(row.row_number));
                             if (outcome?.success) return row;
                             return outcome
-                                ? { ...row, server_error: outcome.message || 'Impor baris ini gagal.' }
+                                ? {
+                                    ...row,
+                                    server_error: outcome.message || 'Impor baris ini gagal.',
+                                    manual_intervention: outcome.manual_intervention === true
+                                }
                                 : row;
                         });
                     validRows = parsedRows
-                        .filter(row => !row.error)
-                        .map(({ error, class_name, server_error, ...row }) => row);
+                        .filter(row => !row.error && !row.manual_intervention)
+                        .map(({ error, class_name, server_error, manual_intervention, ...row }) => row);
                     if (!parsedRows.length) {
                         const fileInput = target.querySelector('#student-import-file');
                         if (fileInput) fileInput.value = '';
