@@ -25,7 +25,7 @@ const supabaseAdmin = createClient(
 type SubmittedAnswer = {
   questionId: string;
   answerData: {
-    optionId?: string;
+    selected_option_id?: string;
     text?: string;
   };
   isDoubtful?: boolean;
@@ -54,6 +54,33 @@ function isUuid(value: unknown): value is string {
   );
 }
 
+function isValidAnswerData(
+  value: unknown,
+): value is SubmittedAnswer["answerData"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const data = value as Record<string, unknown>;
+
+  return (
+    Object.keys(data).every((key) =>
+      ["selected_option_id", "text"].includes(key)
+    ) &&
+    (
+      data.selected_option_id === undefined ||
+      isUuid(data.selected_option_id)
+    ) &&
+    (
+      data.text === undefined ||
+      (
+        typeof data.text === "string" &&
+        data.text.length <= 20000
+      )
+    )
+  );
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
 
@@ -70,7 +97,9 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // 1. Autentikasi peserta
+    // ---------------------------------------------------------
+    // 1. AUTHENTICATION
+    // ---------------------------------------------------------
     const auth = await authenticateRequest(req);
 
     if (!auth?.user || !auth?.profile) {
@@ -83,13 +112,15 @@ Deno.serve(async (req: Request) => {
 
     if (auth.profile.role !== "student") {
       return response(
-        { success: false, message: "Akses khusus peserta ujian." },
+        { success: false, message: "Hanya peserta yang dapat mengirim jawaban." },
         403,
         origin,
       );
     }
 
-    // 2. Validasi permintaan
+    // ---------------------------------------------------------
+    // 2. VALIDATE REQUEST
+    // ---------------------------------------------------------
     const body = await req.json().catch(() => null);
 
     if (
@@ -98,16 +129,13 @@ Deno.serve(async (req: Request) => {
       !Array.isArray(body.answers)
     ) {
       return response(
-        { success: false, message: "Data pengumpulan jawaban tidak valid." },
+        { success: false, message: "Data pengiriman jawaban tidak valid." },
         400,
         origin,
       );
     }
 
-    const sessionId = body.sessionId as string;
-    const answers = body.answers as SubmittedAnswer[];
-
-    if (answers.length > 100) {
+    if (body.answers.length > 200) {
       return response(
         { success: false, message: "Jumlah jawaban melebihi batas." },
         400,
@@ -115,7 +143,37 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 3. Pastikan akun terhubung dengan data peserta aktif
+    const answers = body.answers as SubmittedAnswer[];
+
+    const seenQuestions = new Set<string>();
+
+    for (const answer of answers) {
+      if (
+        !answer ||
+        !isUuid(answer.questionId) ||
+        !isValidAnswerData(answer.answerData)
+      ) {
+        return response(
+          { success: false, message: "Format jawaban tidak valid." },
+          400,
+          origin,
+        );
+      }
+
+      if (seenQuestions.has(answer.questionId)) {
+        return response(
+          { success: false, message: "Terdapat soal duplikat dalam pengiriman." },
+          400,
+          origin,
+        );
+      }
+
+      seenQuestions.add(answer.questionId);
+    }
+
+    // ---------------------------------------------------------
+    // 3. FIND STUDENT
+    // ---------------------------------------------------------
     const { data: student, error: studentError } =
       await supabaseAdmin
         .from("students")
@@ -131,7 +189,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 4. Ambil sesi dan periksa kepemilikannya
+    // ---------------------------------------------------------
+    // 4. VERIFY EXAM SESSION
+    // ---------------------------------------------------------
     const { data: session, error: sessionError } =
       await supabaseAdmin
         .from("exam_sessions")
@@ -143,12 +203,12 @@ Deno.serve(async (req: Request) => {
           deadline_at,
           submitted_at
         `)
-        .eq("id", sessionId)
+        .eq("id", body.sessionId)
         .eq("student_id", student.id)
         .maybeSingle();
 
     if (sessionError) {
-      console.error("Session query error:", sessionError);
+      console.error("Session lookup:", sessionError);
 
       return response(
         { success: false, message: "Gagal memeriksa sesi ujian." },
@@ -165,12 +225,25 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    if (session.status === "submitted" ||
+        session.status === "auto_submitted") {
+      return response(
+        {
+          success: true,
+          code: "ALREADY_SUBMITTED",
+          message: "Jawaban telah dikirim sebelumnya.",
+          sessionId: session.id,
+        },
+        200,
+        origin,
+      );
+    }
+
     if (session.status !== "started") {
       return response(
         {
           success: false,
-          code: "SESSION_NOT_ACTIVE",
-          message: "Sesi ujian sudah tidak dapat menerima jawaban.",
+          message: "Sesi ujian tidak dapat menerima jawaban.",
           status: session.status,
         },
         409,
@@ -178,74 +251,51 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 5. Periksa batas waktu berdasarkan waktu server
+    // ---------------------------------------------------------
+    // 5. CHECK DEADLINE
+    // ---------------------------------------------------------
     const now = new Date();
     const deadline = new Date(session.deadline_at);
 
-    if (now.getTime() > deadline.getTime()) {
-      await supabaseAdmin
-        .from("exam_sessions")
-        .update({
-          status: "expired",
-          updated_at: now.toISOString(),
-        })
-        .eq("id", session.id)
-        .eq("status", "started");
+    const isExpired = now.getTime() >= deadline.getTime();
 
-      return response(
-        {
-          success: false,
-          code: "TIME_EXPIRED",
-          message: "Waktu ujian telah berakhir. Hubungi petugas ujian.",
-        },
-        409,
-        origin,
-      );
-    }
+    // Jika waktu sudah habis, jawaban yang diterima diproses
+    // sebagai pengumpulan otomatis.
+    const finalStatus = isExpired
+      ? "auto_submitted"
+      : "submitted";
 
-    // 6. Pastikan semua soal yang dikirim memang milik sesi ini
-    const questionIds = answers.map((item) => item?.questionId);
-
-    if (
-      questionIds.some((id) => !isUuid(id)) ||
-      new Set(questionIds).size !== questionIds.length
-    ) {
-      return response(
-        {
-          success: false,
-          message: "Terdapat ID soal tidak valid atau jawaban ganda.",
-        },
-        400,
-        origin,
-      );
-    }
-
+    // ---------------------------------------------------------
+    // 6. GET QUESTIONS ASSIGNED TO THIS SESSION
+    // ---------------------------------------------------------
     const { data: questionOrders, error: orderError } =
       await supabaseAdmin
         .from("exam_question_orders")
         .select("question_id")
         .eq("session_id", session.id);
 
-    if (orderError) {
-      console.error("Question order error:", orderError);
+    if (orderError || !questionOrders?.length) {
+      console.error("Question order lookup:", orderError);
 
       return response(
-        { success: false, message: "Gagal memeriksa daftar soal ujian." },
-        500,
+        { success: false, message: "Daftar soal sesi tidak ditemukan." },
+        400,
         origin,
       );
     }
 
-    const allowedQuestionIds = new Set(
-      (questionOrders ?? []).map((item) => item.question_id),
+    const questionIds = questionOrders.map(
+      (item) => item.question_id,
     );
 
-    for (const id of questionIds as string[]) {
-      if (!allowedQuestionIds.has(id)) {
+    // Peserta hanya boleh mengirim jawaban untuk soal
+    // yang memang diberikan pada sesi tersebut.
+    for (const answer of answers) {
+      if (!questionIds.includes(answer.questionId)) {
         return response(
           {
             success: false,
-            message: "Terdapat soal yang tidak termasuk dalam sesi ujian.",
+            message: "Terdapat jawaban untuk soal di luar sesi ujian.",
           },
           400,
           origin,
@@ -253,102 +303,88 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 7. Ambil data soal dari database
+    // ---------------------------------------------------------
+    // 7. LOAD QUESTION DATA
+    // ---------------------------------------------------------
     const { data: questions, error: questionError } =
       await supabaseAdmin
         .from("questions")
-        .select(`
-          id,
-          question_type,
-          points
-        `)
-        .in("id", questionIds as string[]);
+        .select("id, question_type, points")
+        .in("id", questionIds);
 
-    if (questionError) {
-      console.error("Question query error:", questionError);
+    if (questionError || !questions) {
+      console.error("Question lookup:", questionError);
 
       return response(
-        { success: false, message: "Gagal memeriksa data soal." },
+        { success: false, message: "Gagal membaca data soal." },
         500,
         origin,
       );
     }
 
     const questionMap = new Map(
-      (questions ?? []).map((question) => [
+      questions.map((question) => [
         question.id,
         question,
       ]),
     );
 
-    if (questionMap.size !== questionIds.length) {
-      return response(
-        { success: false, message: "Sebagian soal tidak ditemukan." },
-        400,
-        origin,
-      );
-    }
-
-    // 8. Ambil pilihan jawaban yang benar dari database
-    const mcqIds = (questions ?? [])
+    // ---------------------------------------------------------
+    // 8. LOAD OPTIONS FOR MCQ QUESTIONS
+    // ---------------------------------------------------------
+    const mcqIds = questions
       .filter((question) => question.question_type === "mcq")
       .map((question) => question.id);
 
-    let optionMap = new Map<
-      string,
-      { id: string; question_id: string; is_correct: boolean }
-    >();
+    let options: Array<{
+      id: string;
+      question_id: string;
+      is_correct: boolean;
+    }> = [];
 
     if (mcqIds.length > 0) {
-      const { data: options, error: optionError } =
+      const { data, error: optionError } =
         await supabaseAdmin
           .from("question_options")
           .select("id, question_id, is_correct")
           .in("question_id", mcqIds);
 
-      if (optionError) {
-        console.error("Option query error:", optionError);
+      if (optionError || !data) {
+        console.error("Option lookup:", optionError);
 
         return response(
-          { success: false, message: "Gagal memeriksa pilihan jawaban." },
+          { success: false, message: "Gagal membaca pilihan jawaban." },
           500,
           origin,
         );
       }
 
-      optionMap = new Map(
-        (options ?? []).map((option) => [option.id, option]),
-      );
+      options = data;
     }
 
-    // 9. Validasi dan koreksi otomatis jawaban pilihan ganda
-    const answerRecords = [];
+    const optionMap = new Map(
+      options.map((option) => [
+        option.id,
+        option,
+      ]),
+    );
+
+    // ---------------------------------------------------------
+    // 9. PREPARE FINAL ANSWERS
+    // ---------------------------------------------------------
+    const answerRows: Array<Record<string, unknown>> = [];
+
     let mcqScore = 0;
-    let essayCount = 0;
     let maxScore = 0;
+    let essayCount = 0;
 
-    for (const item of answers) {
-      if (
-        !item ||
-        typeof item !== "object" ||
-        !isUuid(item.questionId) ||
-        !item.answerData ||
-        typeof item.answerData !== "object" ||
-        Array.isArray(item.answerData)
-      ) {
-        return response(
-          { success: false, message: "Format jawaban tidak valid." },
-          400,
-          origin,
-        );
-      }
-
-      const question = questionMap.get(item.questionId);
+    for (const questionId of questionIds) {
+      const question = questionMap.get(questionId);
 
       if (!question) {
         return response(
-          { success: false, message: "Soal tidak ditemukan." },
-          400,
+          { success: false, message: "Data soal sesi tidak lengkap." },
+          500,
           origin,
         );
       }
@@ -365,98 +401,101 @@ Deno.serve(async (req: Request) => {
 
       maxScore += points;
 
-      let answerData: Record<string, unknown>;
-      let isCorrect: boolean | null = null;
-      let awardedPoints = 0;
+      const submitted = answers.find(
+        (item) => item.questionId === questionId,
+      );
+
+      // Jawaban kosong tidak dibuat sebagai jawaban baru.
+      if (!submitted) {
+        if (question.question_type === "essay") {
+          essayCount++;
+        }
+
+        continue;
+      }
+
+      const answerData = submitted.answerData;
 
       if (question.question_type === "mcq") {
-        const optionId = item.answerData.optionId;
+        const selectedOptionId = answerData.selected_option_id;
 
-        if (optionId !== undefined && !isUuid(optionId)) {
+        if (!selectedOptionId) {
           return response(
-            { success: false, message: "ID pilihan jawaban tidak valid." },
+            { success: false, message: "Pilihan jawaban belum dipilih." },
             400,
             origin,
           );
         }
 
-        if (typeof optionId === "string") {
-          const selectedOption = optionMap.get(optionId);
-
-          if (
-            !selectedOption ||
-            selectedOption.question_id !== question.id
-          ) {
-            return response(
-              {
-                success: false,
-                message: "Pilihan jawaban tidak sesuai dengan soal.",
-              },
-              400,
-              origin,
-            );
-          }
-
-          isCorrect = selectedOption.is_correct;
-          awardedPoints = isCorrect ? points : 0;
-        } else {
-          awardedPoints = 0;
-        }
-
-        answerData = {
-          optionId: optionId ?? null,
-        };
-
-        mcqScore += awardedPoints;
-      } else if (question.question_type === "essay") {
-        const essayText = item.answerData.text;
+        const selectedOption = optionMap.get(selectedOptionId);
 
         if (
-          essayText !== undefined &&
-          typeof essayText !== "string"
+          !selectedOption ||
+          selectedOption.question_id !== questionId
         ) {
           return response(
-            { success: false, message: "Jawaban esai harus berupa teks." },
+            { success: false, message: "Pilihan jawaban tidak sesuai dengan soal." },
             400,
             origin,
           );
         }
 
-        const cleanText = String(essayText ?? "").slice(0, 20000);
+        const correct = selectedOption.is_correct;
+        const awardedPoints = correct ? points : 0;
 
-        answerData = {
-          text: cleanText,
-        };
+        mcqScore += awardedPoints;
 
-        // Esai menunggu koreksi guru.
-        isCorrect = null;
-        awardedPoints = 0;
+        answerRows.push({
+          session_id: session.id,
+          question_id: questionId,
+          answer_data: {
+            selected_option_id: selectedOptionId,
+          },
+          is_doubtful: submitted.isDoubtful === true,
+          is_correct: correct,
+          awarded_points: awardedPoints,
+          submitted_at: now.toISOString(),
+        });
+      } else if (question.question_type === "essay") {
+        const essayText = answerData.text;
+
+        if (typeof essayText !== "string") {
+          return response(
+            { success: false, message: "Format jawaban esai tidak valid." },
+            400,
+            origin,
+          );
+        }
+
         essayCount++;
+
+        answerRows.push({
+          session_id: session.id,
+          question_id: questionId,
+          answer_data: {
+            text: essayText.trim(),
+          },
+          is_doubtful: submitted.isDoubtful === true,
+          is_correct: null,
+          awarded_points: null,
+          submitted_at: now.toISOString(),
+        });
       } else {
         return response(
-          { success: false, message: "Tipe soal tidak didukung." },
+          { success: false, message: "Jenis soal tidak dikenali." },
           400,
           origin,
         );
       }
-
-      answerRecords.push({
-        session_id: session.id,
-        question_id: question.id,
-        answer_data: answerData,
-        is_doubtful: item.isDoubtful === true,
-        is_correct: isCorrect,
-        awarded_points: awardedPoints,
-        submitted_at: now.toISOString(),
-        updated_at: now.toISOString(),
-      });
     }
 
-    // 10. Simpan seluruh jawaban akhir
-    if (answerRecords.length > 0) {
+    // ---------------------------------------------------------
+    // 10. SAVE ANSWERS
+    // ---------------------------------------------------------
+    if (answerRows.length > 0) {
       const { error: saveError } = await supabaseAdmin
         .from("exam_answers")
-        .upsert(answerRecords, {
+        .upsert(answerRows, {
           onConflict: "session_id,question_id",
         });
 
@@ -464,21 +503,26 @@ Deno.serve(async (req: Request) => {
         console.error("Save answers error:", saveError);
 
         return response(
-          { success: false, message: "Gagal menyimpan jawaban ujian." },
+          {
+            success: false,
+            message: "Gagal menyimpan jawaban. Silakan coba kembali.",
+          },
           500,
           origin,
         );
       }
     }
 
-    // 11. Tandai sesi sebagai selesai
-    const submittedAt = new Date().toISOString();
+    // ---------------------------------------------------------
+    // 11. UPDATE SESSION STATUS
+    // ---------------------------------------------------------
+    const submittedAt = now.toISOString();
 
-    const { data: updatedSession, error: updateError } =
+    const { data: updatedSession, error: updateSessionError } =
       await supabaseAdmin
         .from("exam_sessions")
         .update({
-          status: "submitted",
+          status: finalStatus,
           submitted_at: submittedAt,
           updated_at: submittedAt,
         })
@@ -488,21 +532,24 @@ Deno.serve(async (req: Request) => {
         .select("id, status, submitted_at")
         .maybeSingle();
 
-    if (updateError || !updatedSession) {
-      console.error("Submit session update error:", updateError);
+    if (updateSessionError || !updatedSession) {
+      console.error("Update session error:", updateSessionError);
 
       return response(
         {
           success: false,
           message: "Jawaban tersimpan, tetapi status sesi belum berhasil diperbarui. Hubungi proktor.",
-          code: "SESSION_UPDATE_FAILED",
         },
         500,
         origin,
       );
     }
 
-    // 12. Simpan rekap nilai sementara
+    // ---------------------------------------------------------
+    // 12. CREATE INITIAL EXAM RESULT
+    // ---------------------------------------------------------
+    const hasEssay = essayCount > 0;
+
     const { error: resultError } = await supabaseAdmin
       .from("exam_results")
       .upsert(
@@ -512,8 +559,8 @@ Deno.serve(async (req: Request) => {
           essay_score: 0,
           total_score: mcqScore,
           max_score: maxScore,
-          essay_graded: essayCount === 0,
-          finalized_at: essayCount === 0 ? submittedAt : null,
+          essay_graded: !hasEssay,
+          finalized_at: hasEssay ? null : submittedAt,
           updated_at: submittedAt,
         },
         {
@@ -522,25 +569,64 @@ Deno.serve(async (req: Request) => {
       );
 
     if (resultError) {
-      console.error("Save result error:", resultError);
+      console.error("Create result error:", resultError);
 
-      // Sesi sudah berhasil dikirim. Nilai dapat dihitung ulang
-      // melalui proses administrasi tanpa meminta peserta mengirim ulang.
+      return response(
+        {
+          success: false,
+          message: "Jawaban terkirim, tetapi rekap nilai belum berhasil dibuat. Hubungi administrator.",
+          sessionId: session.id,
+        },
+        500,
+        origin,
+      );
     }
 
+    // ---------------------------------------------------------
+    // 13. AUDIT LOG
+    // ---------------------------------------------------------
+    const { error: auditError } = await supabaseAdmin
+      .from("audit_logs")
+      .insert({
+        actor_profile_id: auth.user.id,
+        action: "exam_submitted",
+        entity_table: "exam_sessions",
+        entity_id: session.id,
+        details: {
+          exam_id: session.exam_id,
+          answer_count: answerRows.length,
+          mcq_score: mcqScore,
+          max_score: maxScore,
+          final_status: finalStatus,
+        },
+      });
+
+    if (auditError) {
+      // Audit gagal tidak membatalkan jawaban yang sudah tersimpan.
+      console.error("Audit log error:", auditError);
+    }
+
+    // ---------------------------------------------------------
+    // 14. RESPONSE
+    // ---------------------------------------------------------
     return response(
       {
         success: true,
-        message: "Jawaban ujian berhasil dikirim.",
+        message: isExpired
+          ? "Waktu ujian berakhir. Jawaban yang diterima telah diproses."
+          : "Jawaban berhasil dikirim.",
         data: {
           sessionId: session.id,
-          status: "submitted",
+          status: finalStatus,
           submittedAt,
-          totalAnswered: answerRecords.length,
+          answerCount: answerRows.length,
           mcqScore,
-          essayWaitingForGrading: essayCount,
           maxScore,
-          resultSaved: !resultError,
+          essayCount,
+          needsEssayGrading: hasEssay,
+          resultStatus: hasEssay
+            ? "waiting_for_teacher"
+            : "completed",
         },
       },
       200,
@@ -552,7 +638,7 @@ Deno.serve(async (req: Request) => {
     return response(
       {
         success: false,
-        message: "Terjadi kesalahan saat mengirim jawaban ujian.",
+        message: "Terjadi kesalahan saat mengirim jawaban.",
       },
       500,
       origin,
