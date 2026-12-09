@@ -1,338 +1,336 @@
-
 /*
 ==================================================
- CBT ASTS
+ CBT ASTS - APLIKASI UTAMA
  SMK MUHAMMADIYAH 3 WATES
  Tahun Pelajaran 2026/2027
 ==================================================
- File: src/main.js
- Fungsi: Entry point aplikasi
-==================================================
 */
 
-// Import stylesheet
 import './styles/main.css';
 
-// Import konfigurasi aplikasi
 import { APP_CONFIG } from './config/app-config.js';
+import {
+    login,
+    logout,
+    getMyProfile
+} from './services/authService.js';
+import {
+    getAvailableExams,
+    getExamDetail,
+    startExam,
+    submitExam,
+    syncExamStatus
+} from './services/examService.js';
+import { reportViolation } from './services/violationService.js';
 
-// Elemen utama aplikasi
+import { renderLoginSiswa } from './pages/auth/LoginSiswa.js';
+import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
+import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
+import { renderPetunjukUjian } from './pages/student/PetunjukUjian.js';
+import { renderDashboardSiswa } from './pages/student/DashboardSiswa.js';
+import { renderHalamanUjian } from './pages/student/HalamanUjian.js';
+
 const app = document.getElementById('app');
 const loadingScreen = document.getElementById('app-loading');
 const pageContainer = document.getElementById('page-container');
 const notificationContainer = document.getElementById('notification-container');
 
-// Tombol login
-const studentLoginButton = document.getElementById('btn-login-student');
-const staffLoginButton = document.getElementById('btn-login-staff');
+let currentStudent = null;
+let currentProfile = null;
+let currentExams = [];
+let activeExam = null;
+let activeSession = null;
 
-/**
- * Menampilkan notifikasi aplikasi
- */
-function showNotification(message, type = 'info') {
-    if (!notificationContainer) return;
-
-    const notification = document.createElement('div');
-
-    notification.className = `notification notification-${type}`;
-    notification.textContent = message;
-
-    notificationContainer.appendChild(notification);
-
-    setTimeout(() => {
-        notification.remove();
-    }, 4000);
-}
-
-/**
- * Menampilkan halaman login
- */
-function renderLoginPage(userType) {
-    if (!pageContainer) return;
-
-    const isStudent = userType === 'student';
-
-    const title = isStudent
-        ? 'Login Peserta Asesmen'
-        : 'Login Petugas Asesmen';
-
-    const description = isStudent
-        ? 'Silakan masukkan username dan password peserta.'
-        : 'Silakan masuk menggunakan akun petugas.';
-
-    const usernameLabel = isStudent
-        ? 'Username / NIS'
-        : 'Email Petugas';
-
-    const usernamePlaceholder = isStudent
-        ? 'Masukkan username atau NIS'
-        : 'Masukkan email petugas';
-
-    pageContainer.innerHTML = `
-        <div class="login-page">
-            <div class="login-card">
-
-                <button
-                    type="button"
-                    id="btn-back-home"
-                    class="btn-back"
-                >
-                    ← Kembali ke Beranda
-                </button>
-
-                <div class="login-heading">
-                    <div class="login-logo">CBT</div>
-
-                    <span class="welcome-label">
-                        SISTEM ASESMEN DIGITAL
-                    </span>
-
-                    <h2>${title}</h2>
-                    <p>${description}</p>
-                </div>
-
-                <form id="login-form">
-
-                    <div class="form-group">
-                        <label for="login-username">
-                            ${usernameLabel}
-                        </label>
-
-                        <input
-                            type="${isStudent ? 'text' : 'email'}"
-                            id="login-username"
-                            name="username"
-                            placeholder="${usernamePlaceholder}"
-                            autocomplete="username"
-                            required
-                        >
-                    </div>
-
-                    <div class="form-group">
-                        <label for="login-password">
-                            Password
-                        </label>
-
-                        <input
-                            type="password"
-                            id="login-password"
-                            name="password"
-                            placeholder="Masukkan password"
-                            autocomplete="current-password"
-                            required
-                        >
-                    </div>
-
-                    <button
-                        type="submit"
-                        id="btn-submit-login"
-                        class="btn btn-primary btn-login-submit"
-                    >
-                        Masuk ke Sistem
-                    </button>
-
-                </form>
-
-                <div class="login-security">
-                    <span>🔒</span>
-                    <small>
-                        Akses terlindungi untuk pengguna terdaftar.
-                    </small>
-                </div>
-
-            </div>
-        </div>
-    `;
-
-    document
-        .getElementById('btn-back-home')
-        .addEventListener('click', renderHomePage);
-
-    document
-        .getElementById('login-form')
-        .addEventListener('submit', handleLogin);
-}
-
-/**
- * Proses login sementara
- *
- * Autentikasi Supabase akan diintegrasikan
- * setelah layanan auth selesai dibuat.
- */
-async function handleLogin(event) {
-    event.preventDefault();
-
-    const form = event.currentTarget;
-    const submitButton = document.getElementById('btn-submit-login');
-
-    const formData = new FormData(form);
-
-    const username = formData.get('username')?.toString().trim();
-    const password = formData.get('password')?.toString();
-
-    if (!username || !password) {
-        showNotification('Username dan password wajib diisi.', 'error');
+function notify(message, type = 'info') {
+    if (notificationContainer) {
+        const item = document.createElement('div');
+        item.className = `notification notification-${type}`;
+        item.textContent = message;
+        notificationContainer.appendChild(item);
+        window.setTimeout(() => item.remove(), 4500);
         return;
     }
 
-    submitButton.disabled = true;
-    submitButton.textContent = 'Memproses...';
-
-    try {
-        // Integrasi autentikasi Supabase akan ditambahkan
-        // pada tahap pembuatan authService.js.
-
-        showNotification(
-            'Modul autentikasi belum diaktifkan. Integrasi Supabase akan dilakukan pada tahap berikutnya.',
-            'info'
-        );
-
-    } catch (error) {
-        console.error('Login error:', error);
-
-        showNotification(
-            'Terjadi kesalahan saat memproses login.',
-            'error'
-        );
-
-    } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = 'Masuk ke Sistem';
-    }
+    console.info(message);
 }
 
-/**
- * Menampilkan halaman beranda
- */
-function renderHomePage() {
+function setPage(content) {
+    if (!pageContainer) throw new Error('Kontainer halaman tidak ditemukan.');
+    pageContainer.replaceChildren();
+    if (content instanceof Node) pageContainer.appendChild(content);
+}
+
+function showHome() {
+    currentStudent = null;
+    currentProfile = null;
+
     pageContainer.innerHTML = `
-        <div class="welcome-section">
-
+        <section class="welcome-section">
             <div class="welcome-card">
-
-                <div class="welcome-icon">
-                    <span>CBT</span>
-                </div>
-
+                <div class="welcome-icon"><span>CBT</span></div>
                 <div class="welcome-text">
-                    <span class="welcome-label">
-                        SISTEM ASESMEN DIGITAL
-                    </span>
-
-                    <h2>
-                        Selamat Datang di
-                        <strong>CBT ASTS</strong>
-                    </h2>
-
-                    <p>
-                        Sistem Asesmen Sumatif Tengah Semester
-                        SMK Muhammadiyah 3 Wates.
-                    </p>
+                    <span class="welcome-label">SISTEM ASESMEN DIGITAL</span>
+                    <h2>Selamat Datang di <strong>CBT ASTS</strong></h2>
+                    <p>Sistem Asesmen Sumatif Tengah Semester SMK Muhammadiyah 3 Wates.</p>
                 </div>
-
                 <div class="welcome-divider"></div>
-
                 <div class="login-options">
-
                     <div class="login-option">
-                        <div class="option-icon student-icon">
-                            <span>01</span>
-                        </div>
-
+                        <div class="option-icon student-icon"><span>01</span></div>
                         <div class="option-description">
                             <h3>Peserta Asesmen</h3>
                             <p>Login untuk mengikuti ujian online.</p>
                         </div>
-
-                        <button
-                            type="button"
-                            id="btn-login-student"
-                            class="btn btn-primary"
-                        >
-                            Login Peserta
-                        </button>
+                        <button type="button" id="btn-login-student" class="btn btn-primary">Login Peserta</button>
                     </div>
-
                     <div class="login-option">
-                        <div class="option-icon staff-icon">
-                            <span>02</span>
-                        </div>
-
+                        <div class="option-icon staff-icon"><span>02</span></div>
                         <div class="option-description">
                             <h3>Petugas Asesmen</h3>
                             <p>Admin, guru, dan proktor.</p>
                         </div>
-
-                        <button
-                            type="button"
-                            id="btn-login-staff"
-                            class="btn btn-secondary"
-                        >
-                            Login Petugas
-                        </button>
+                        <button type="button" id="btn-login-staff" class="btn btn-secondary">Login Petugas</button>
                     </div>
-
                 </div>
-
                 <div class="welcome-footer">
                     <span>Terintegrasi dengan sistem asesmen digital</span>
                     <span>© 2026 CBT ASTS</span>
                 </div>
-
             </div>
-
-        </div>
+        </section>
     `;
 
-    attachHomeEvents();
+    document.getElementById('btn-login-student')
+        ?.addEventListener('click', showStudentLogin);
+    document.getElementById('btn-login-staff')
+        ?.addEventListener('click', showStaffLogin);
 }
 
-/**
- * Mengaktifkan tombol pada halaman beranda
- */
-function attachHomeEvents() {
-    document
-        .getElementById('btn-login-student')
-        ?.addEventListener('click', () => {
-            renderLoginPage('student');
-        });
-
-    document
-        .getElementById('btn-login-staff')
-        ?.addEventListener('click', () => {
-            renderLoginPage('staff');
-        });
+function showStudentLogin() {
+    renderLoginSiswa(pageContainer, {
+        onBack: showHome,
+        onSuccess: handleStudentLogin
+    });
 }
 
-/**
- * Inisialisasi aplikasi
- */
+function showStaffLogin() {
+    renderLoginPetugas(pageContainer, {
+        onBack: showHome,
+        onSuccess: handleStaffLogin
+    });
+}
+
+async function handleStudentLogin(result) {
+    if (!result?.profile || !result?.student?.id) {
+        throw new Error('Data peserta belum lengkap. Pastikan akun peserta terhubung dengan data siswa.');
+    }
+
+    currentProfile = result.profile;
+    currentStudent = {
+        ...result.student,
+        id: result.student.id,
+        full_name: result.profile.full_name || result.student.full_name || '',
+        username: result.profile.username || '',
+        student_number: result.student.student_number || '',
+        nis: result.student.student_number || '',
+        class: result.student.classes || null
+    };
+
+    await loadStudentDashboard();
+}
+
+async function loadStudentDashboard() {
+    if (!currentStudent) throw new Error('Data peserta belum tersedia.');
+
+    pageContainer.innerHTML = '<div class="app-loading"><p>Memuat daftar ujian...</p></div>';
+
+    try {
+        currentExams = await getAvailableExams();
+    } catch (error) {
+        console.error('Gagal memuat daftar ujian:', error);
+        currentExams = [];
+        notify(error.message || 'Daftar ujian gagal dimuat. Tekan Perbarui untuk mencoba lagi.', 'error');
+    }
+
+    renderDashboardSiswa(pageContainer, {
+        student: currentStudent,
+        exams: currentExams,
+        results: [],
+        onOpenExam: openExamConfirmation,
+        onContinueExam: openExamConfirmation,
+        onViewResult: () => notify('Halaman hasil ujian akan diaktifkan pada tahap integrasi hasil.', 'info'),
+        onLogout: handleLogout,
+        onRefresh: loadStudentDashboard
+    });
+}
+
+async function openExamConfirmation(examSummary) {
+    if (!examSummary?.id) throw new Error('Ujian yang dipilih tidak valid.');
+
+    const exam = await getExamDetail(examSummary.id);
+    activeExam = exam;
+
+    renderKonfirmasiUjian(pageContainer, {
+        student: currentStudent,
+        exams: [exam],
+        onBack: loadStudentDashboard,
+        onContinue: async ({ exam: selectedExam }) => {
+            activeExam = selectedExam;
+            renderPetunjukUjian(pageContainer, {
+                student: currentStudent,
+                exam: selectedExam,
+                onBack: () => openExamConfirmation(selectedExam),
+                onStart: startSelectedExam
+            });
+        }
+    });
+}
+
+async function startSelectedExam({ exam }) {
+    let token = '';
+
+    if (exam.require_token || exam.token_required || exam.token_hash) {
+        token = window.prompt('Masukkan token ujian dari pengawas:') || '';
+        if (!token.trim()) throw new Error('Token ujian wajib diisi.');
+    }
+
+    const started = await startExam({
+        examId: exam.id,
+        token: token.trim(),
+        clientMetadata: {
+            platform: navigator.platform || 'unknown',
+            browser: navigator.userAgent,
+            online: navigator.onLine
+        }
+    });
+
+    activeSession = started.session;
+    activeExam = started.exam || exam;
+
+    if (!Array.isArray(started.questions) || started.questions.length === 0) {
+        throw new Error('Server belum mengirimkan soal untuk sesi ini.');
+    }
+
+    await renderHalamanUjian(pageContainer, {
+        student: currentStudent,
+        exam: activeExam,
+        session: activeSession,
+        questions: started.questions,
+        onSubmit: async ({ sessionId, answers }) => {
+            const result = await submitExam({ sessionId, answers });
+            notify('Jawaban berhasil dikumpulkan.', 'success');
+            activeSession = null;
+            activeExam = null;
+            await loadStudentDashboard();
+            return result;
+        },
+        onViolation: async (event) => {
+            const result = await reportViolation({
+                sessionId: event.sessionId,
+                reason: event.reason,
+                count: event.count,
+                limit: event.limit,
+                occurredAt: event.occurredAt
+            });
+
+            if (!result.success) {
+                notify(result.message || 'Peringatan gagal dikirim ke server.', 'warning');
+            }
+            return result;
+        },
+        onHeartbeat: async ({ sessionId }) => {
+            const status = await syncExamStatus({
+                sessionId,
+                clientMetadata: {
+                    platform: navigator.platform || 'unknown',
+                    browser: navigator.userAgent,
+                    online: navigator.onLine
+                }
+            });
+
+            if (status?.shouldSubmit) {
+                notify('Waktu ujian telah berakhir. Silakan kirim jawaban Anda.', 'warning');
+            }
+            return status;
+        }
+    });
+}
+
+async function handleStaffLogin(result) {
+    const profile = result?.profile;
+    if (!profile?.role) throw new Error('Profil petugas tidak valid.');
+
+    currentProfile = profile;
+
+    const roleNames = {
+        admin: 'Administrator',
+        teacher: 'Guru',
+        proctor: 'Proktor'
+    };
+
+    pageContainer.innerHTML = `
+        <section class="welcome-section">
+            <div class="welcome-card">
+                <div class="welcome-icon"><span>CBT</span></div>
+                <div class="welcome-text">
+                    <span class="welcome-label">AREA PETUGAS</span>
+                    <h2>Login berhasil</h2>
+                    <p>Selamat datang, <strong>${escapeHTML(profile.full_name || profile.username || 'Petugas')}</strong>.</p>
+                    <p>Peran akun: <strong>${escapeHTML(roleNames[profile.role] || profile.role)}</strong></p>
+                </div>
+                <div class="welcome-divider"></div>
+                <p>Login petugas sudah terhubung. Dashboard dan modul kerja berdasarkan peran akan diintegrasikan pada tahap berikutnya.</p>
+                <button type="button" id="btn-staff-logout" class="btn btn-secondary">Keluar</button>
+            </div>
+        </section>
+    `;
+
+    document.getElementById('btn-staff-logout')
+        ?.addEventListener('click', handleLogout);
+}
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    })[character]);
+}
+
+async function handleLogout() {
+    try {
+        await logout();
+    } catch (error) {
+        console.error('Logout error:', error);
+        notify(error.message || 'Gagal keluar dari sistem.', 'error');
+        return;
+    }
+
+    currentStudent = null;
+    currentProfile = null;
+    currentExams = [];
+    activeExam = null;
+    activeSession = null;
+    showHome();
+    notify('Anda berhasil keluar.', 'success');
+}
+
 function initializeApp() {
     try {
         if (!app || !pageContainer) {
             throw new Error('Elemen utama aplikasi tidak ditemukan.');
         }
 
-        console.log(
-            `${APP_CONFIG.name} v${APP_CONFIG.version} berhasil dimuat.`
-        );
-
-        renderHomePage();
-
+        console.info(`${APP_CONFIG.name} v${APP_CONFIG.version} dimuat.`);
+        showHome();
     } catch (error) {
         console.error('Application initialization error:', error);
-
-        showNotification(
-            'Aplikasi gagal dimuat. Silakan muat ulang halaman.',
-            'error'
-        );
-
+        notify(error.message || 'Aplikasi gagal dimuat.', 'error');
     } finally {
-        if (loadingScreen) {
-            loadingScreen.style.display = 'none';
-        }
+        if (loadingScreen) loadingScreen.style.display = 'none';
     }
 }
 
-// Jalankan aplikasi setelah DOM siap
 document.addEventListener('DOMContentLoaded', initializeApp);
