@@ -52,14 +52,16 @@ async function callFunction(functionName, payload = {}) {
     // membungkus hasil di properti data. Normalisasi agar service
     // selalu menerima isi respons dengan bentuk yang sama.
     if (data?.data && typeof data.data === 'object') {
+        // Pertahankan properti yang berada di level teratas jika tersedia;
+        // jika tidak, gunakan nilai dari payload data.
         return {
             ...data.data,
-            success: data.success,
-            message: data.message,
-            timestamp: data.timestamp,
-            submitted: data.submitted,
-            submittedAt: data.submittedAt,
-            result: data.result
+            success: data.success ?? data.data.success,
+            message: data.message ?? data.data.message,
+            timestamp: data.timestamp ?? data.data.timestamp,
+            submitted: data.submitted ?? data.data.submitted,
+            submittedAt: data.submittedAt ?? data.data.submittedAt,
+            result: data.result ?? data.data.result
         };
     }
 
@@ -235,7 +237,7 @@ export async function submitExam({
         answers: normalizedAnswers
     });
 
-    if (!data.submitted) {
+    if (data?.success === false || data?.submitted !== true) {
         throw new Error(
             data.message || 'Jawaban belum berhasil diserahkan.'
         );
