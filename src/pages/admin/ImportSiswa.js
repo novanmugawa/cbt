@@ -222,7 +222,7 @@ export function renderImportSiswa(target, options = {}) {
                 const details = Array.isArray(data?.results) ? data.results : [];
                 feedback.innerHTML = `<p><strong>Impor selesai.</strong> Berhasil: ${succeeded}; gagal: ${failed}.</p>` +
                     (details.length ? `<ul>${details.filter(item => !item.success).map(item => `<li>Baris ${item.row_number}: ${escapeHtml(item.nis)} — ${escapeHtml(item.message)}</li>`).join('')}</ul>` : '');
-                if (succeeded) {
+                if (details.length) {
                     const resultByRow = new Map(details.map(item => [Number(item.row_number), item]));
                     parsedRows = parsedRows
                         .filter(row => {
