@@ -445,7 +445,7 @@ Deno.serve(async (req: Request) => {
 
       const participantAnswer = answerMap.get(id);
 
-      if (item.question_type === "mcq") {
+      if (item.question_type === "multiple_choice") {
         mcqScore += Number(
           participantAnswer?.awarded_points ?? 0,
         );
