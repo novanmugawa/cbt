@@ -158,18 +158,21 @@ export async function getAdminStudents(filters = {}) {
             .select(`
                 id,
                 profile_id,
-                nis,
+                student_number,
                 class_id,
                 is_active,
                 created_at,
                 profiles (
+                    id,
+                    username,
                     full_name,
-                    email,
-                    phone
+                    role,
+                    is_active
                 ),
                 classes (
                     id,
                     name,
+                    grade_level,
                     major
                 )
             `);
@@ -183,7 +186,7 @@ export async function getAdminStudents(filters = {}) {
         }
 
         if (filters.search) {
-            query = query.ilike('nis', `%${filters.search}%`);
+            query = query.or(`student_number.ilike.%${filters.search}%,profiles.full_name.ilike.%${filters.search}%,profiles.username.ilike.%${filters.search}%`);
         }
 
         const { data, error } = await query
@@ -198,10 +201,12 @@ export async function getAdminStudents(filters = {}) {
         const students = (data || []).map(item => ({
             id: item.id,
             profile_id: item.profile_id,
-            nis: item.nis,
+            nis: item.student_number,
+            student_number: item.student_number,
+            username: item.profiles?.username || '',
             full_name: item.profiles?.full_name || '-',
-            email: item.profiles?.email || '',
-            phone: item.profiles?.phone || '',
+            email: '',
+            phone: '',
             class_id: item.class_id,
             class_name: item.classes?.name || '-',
             major: item.classes?.major || '',
@@ -266,10 +271,11 @@ export async function getAdminClasses(filters = {}) {
             data: (data || []).map(item => ({
                 id: item.id,
                 name: item.name,
-                grade: item.grade,
+                grade: item.grade_level,
+                grade_level: item.grade_level,
                 major: item.major,
-                academic_year: item.academic_year,
-                capacity: item.capacity,
+                academic_year: '',
+                capacity: null,
                 student_count: item.students?.length || 0,
                 is_active: item.is_active
             }))
@@ -296,22 +302,22 @@ export async function getAdminTeachers() {
         const { data, error } = await client
             .from('teacher_subjects')
             .select(`
-                teacher_id,
+                teacher_profile_id,
                 subject_id,
-                profiles!teacher_subjects_teacher_id_fkey (
+                profiles!teacher_subjects_teacher_profile_id_fkey (
                     id,
+                    username,
                     full_name,
-                    email,
-                    phone,
+                    role,
                     is_active
                 ),
                 subjects (
                     id,
-                    code,
+                    subject_code,
                     name
                 )
             `)
-            .order('teacher_id');
+            .order('teacher_profile_id');
 
         if (error) throw error;
 
@@ -320,14 +326,16 @@ export async function getAdminTeachers() {
         (data || []).forEach(item => {
             const teacher = item.profiles;
 
-            if (!teacher) return;
+            if (!teacher || teacher.role !== 'teacher') return;
 
             if (!teacherMap.has(teacher.id)) {
                 teacherMap.set(teacher.id, {
                     id: teacher.id,
+                    profile_id: teacher.id,
+                    username: teacher.username,
                     full_name: teacher.full_name,
-                    email: teacher.email,
-                    phone: teacher.phone,
+                    email: '',
+                    phone: '',
                     is_active: teacher.is_active,
                     subjects: []
                 });
@@ -336,7 +344,7 @@ export async function getAdminTeachers() {
             if (item.subjects) {
                 teacherMap.get(teacher.id).subjects.push({
                     id: item.subjects.id,
-                    code: item.subjects.code,
+                    code: item.subjects.subject_code,
                     name: item.subjects.name
                 });
             }
@@ -366,7 +374,7 @@ export async function getAdminSubjects(filters = {}) {
 
         let query = client
             .from('subjects')
-            .select('*');
+            .select('id,name,subject_code,description,is_active,created_at');
 
         if (filters.active !== undefined) {
             query = query.eq('is_active', filters.active);
