@@ -212,6 +212,9 @@ export function renderImportSiswa(target, options = {}) {
             feedback.textContent = 'Sedang membuat akun. Jangan menutup halaman.';
             try {
                 const result = await onImport(validRows);
+                if (result?.success === false) {
+                    throw new Error(result.message || 'Permintaan impor ditolak oleh server.');
+                }
                 const data = result?.data || result;
                 const total = Number(data?.total ?? validRows.length);
                 const succeeded = Number(data?.succeeded ?? 0);
