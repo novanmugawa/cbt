@@ -125,18 +125,18 @@ function buildQuery(filters = {}) {
     }
 
     if (filters.fromDate) {
-        query = query.gte('created_at', filters.fromDate);
+        query = query.gte('occurred_at', filters.fromDate);
     }
 
     if (filters.toDate) {
-        query = query.lte('created_at', filters.toDate);
+        query = query.lte('occurred_at', filters.toDate);
     }
 
     if (filters.limit) {
         query = query.limit(Math.min(Number(filters.limit) || 100, 1000));
     }
 
-    return query.order('created_at', { ascending: false });
+    return query.order('occurred_at', { ascending: false });
 }
 
 /**
