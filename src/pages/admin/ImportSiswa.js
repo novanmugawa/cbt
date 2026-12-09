@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/browser';
 
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
@@ -42,8 +42,8 @@ export function renderImportSiswa(target, options = {}) {
           <p>Gunakan kolom NIS, Nama Lengkap, Kelas, dan Password. Nama kelas harus sama dengan data kelas aktif di sistem.</p>
           <p><strong>Keamanan:</strong> Password dipakai hanya untuk membuat akun Supabase Auth. Password tidak disimpan ke tabel siswa maupun laporan impor. Simpan file Excel secara aman dan hapus setelah proses selesai.</p>
           <div style="margin:18px 0">
-            <label for="student-import-file">Pilih file .xlsx atau .xls</label>
-            <input id="student-import-file" type="file" accept=".xlsx,.xls" />
+            <label for="student-import-file">Pilih file .xlsx</label>
+            <input id="student-import-file" type="file" accept=".xlsx" />
           </div>
           <div id="student-import-feedback" aria-live="polite"></div>
         </div>
@@ -94,11 +94,17 @@ export function renderImportSiswa(target, options = {}) {
         parsedRows = [];
         validRows = [];
         try {
-            if (!file || !/\.xlsx?$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx atau .xls.');
-            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            if (!sheet) throw new Error('Sheet pertama tidak ditemukan.');
-            const sourceRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+            if (!file || !/\\.xlsx$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx.');
+            if (file.size === 0) throw new Error('File kosong.');
+            if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
+            const sheetRows = await readSheet(file);
+            if (!sheetRows.length) throw new Error('Sheet pertama tidak ditemukan.');
+            const headers = sheetRows[0].map(normalizeHeader);
+            const sourceRows = sheetRows.slice(1)
+                .filter(cells => cells.some(value => String(value ?? '').trim() !== ''))
+                .map(cells => Object.fromEntries(
+                    headers.map((header, index) => [header, cells[index] ?? '']).filter(([header]) => header)
+                ));
             if (!sourceRows.length) throw new Error('File tidak berisi baris data.');
 
             const seen = new Set();
@@ -135,13 +141,25 @@ export function renderImportSiswa(target, options = {}) {
 
     const downloadTemplate = () => {
         const rows = [
-            { NIS: '20260001', 'Nama Lengkap': 'Nama Peserta Contoh', Kelas: classes[0]?.name || 'X TKJ 1', Password: 'GantiPassword123' }
+            ['NIS', 'Nama Lengkap', 'Kelas', 'Password'],
+            ['20260001', 'Nama Peserta Contoh', classes[0]?.name || 'X TKJ 1', 'GantiPassword123']
         ];
-        const sheet = XLSX.utils.json_to_sheet(rows);
-        sheet['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 18 }, { wch: 24 }];
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, sheet, 'Data Siswa');
-        XLSX.writeFile(workbook, 'template-import-siswa-cbt-asts.xlsx');
+        const escapeCsv = value => {
+            const text = String(value ?? '');
+            return /[",\\r\\n]/.test(text)
+                ? '"' + text.replace(/"/g, '""') + '"'
+                : text;
+        };
+        const csv = rows.map(row => row.map(escapeCsv).join(',')).join('\\r\\n');
+        const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'template-import-siswa-cbt-asts.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     };
 
     const clickHandler = async event => {
