@@ -90,6 +90,7 @@ let activeExam = null;
 let activeSession = null;
 let importSiswaCleanup = null;
 let importSoalActive = false;
+let bankSoalCleanup = null;
 
 function notify(message, type = 'info') {
     if (notificationContainer) {
@@ -496,6 +497,10 @@ function staffActionNotice() {
 }
 
 async function handleStaffNavigation(page, params = {}) {
+    if (bankSoalCleanup) {
+        bankSoalCleanup.destroy?.();
+        bankSoalCleanup = null;
+    }
     if (importSiswaCleanup) {
         importSiswaCleanup();
         importSiswaCleanup = null;
@@ -692,7 +697,7 @@ async function handleStaffNavigation(page, params = {}) {
             if (!questions.success || !subjects.success) {
                 throw new Error(questions.message || subjects.message || 'Gagal mengambil bank soal.');
             }
-            renderBankSoal(pageContainer, {
+            bankSoalCleanup = renderBankSoal(pageContainer, {
                 questions: questions.data || [],
                 subjects: subjects.data || [],
                 onAdd: async (data) => {
