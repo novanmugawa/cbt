@@ -277,20 +277,6 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---------------------------------------------------------
-    // 5. CHECK DEADLINE
-    // ---------------------------------------------------------
-    const now = new Date();
-    const deadline = new Date(session.deadline_at);
-
-    const isExpired = now.getTime() >= deadline.getTime();
-
-    // Jika waktu sudah habis, jawaban yang diterima diproses
-    // sebagai pengumpulan otomatis.
-    const finalStatus = isExpired
-      ? "auto_submitted"
-      : "submitted";
-
-    // ---------------------------------------------------------
     // 6. GET QUESTIONS ASSIGNED TO THIS SESSION
     // ---------------------------------------------------------
     const { data: questionOrders, error: orderError } =
