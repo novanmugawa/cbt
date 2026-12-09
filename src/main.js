@@ -28,7 +28,7 @@ import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
 import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
 import { renderPetunjukUjian } from './pages/student/PetunjukUjian.js';
 import { renderDashboardSiswa } from './pages/student/DashboardSiswa.js';
-import { renderHalamanUjian } from './pages/student/HalamanUjian.js';
+import { renderHalamanUjian } from './pages/student/HalamanUjian.js';\nimport { renderHasilUjian } from './pages/student/HasilUjian.js';
 
 const app = document.getElementById('app');
 const loadingScreen = document.getElementById('app-loading');
@@ -171,10 +171,53 @@ async function loadStudentDashboard() {
         results: currentResults,
         onOpenExam: openExamConfirmation,
         onContinueExam: openExamConfirmation,
-        onViewResult: () => notify('Halaman hasil ujian akan diaktifkan pada tahap integrasi hasil.', 'info'),
+        onViewResult: openExamResult,
         onLogout: handleLogout,
         onRefresh: loadStudentDashboard
     });
+}
+
+async function openExamResult(resultSummary) {
+    if (!resultSummary?.session_id) {
+        notify('ID sesi hasil tidak tersedia. Perbarui dashboard terlebih dahulu.', 'error');
+        return;
+    }
+
+    pageContainer.innerHTML = '<div class="app-loading"><p>Memuat detail hasil ujian...</p></div>';
+
+    try {
+        const result = await getExamResultDetail(resultSummary.session_id);
+        renderHasilUjian(pageContainer, {
+            data: {
+                student: currentStudent,
+                exam: {
+                    title: result.exam_title,
+                    subject_name: result.subject_name
+                },
+                result: {
+                    status: result.essay_graded ? 'graded' : 'grading',
+                    mcq_score: result.mcq_score,
+                    objective_score: result.mcq_score,
+                    essay_score: result.essay_score,
+                    total_score: result.total_score,
+                    final_score: result.total_score,
+                    max_score: result.max_score,
+                    submitted_at: result.submitted_at,
+                    graded_at: result.finalized_at,
+                    essay_graded: result.essay_graded
+                }
+            },
+            onBack: loadStudentDashboard,
+            onRefresh: async () => {
+                const latest = await getExamResultDetail(resultSummary.session_id);
+                openExamResult({ ...resultSummary, ...latest, session_id: resultSummary.session_id });
+            }
+        });
+    } catch (error) {
+        console.error('Gagal memuat hasil ujian:', error);
+        notify(error.message || 'Detail hasil ujian gagal dimuat.', 'error');
+        await loadStudentDashboard();
+    }
 }
 
 async function openExamConfirmation(examSummary) {
