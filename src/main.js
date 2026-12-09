@@ -42,7 +42,7 @@ import {
     toggleAdminStudentStatus, importAdminStudents,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
-    toggleAdminQuestionStatus
+    toggleAdminQuestionStatus, importAdminQuestions
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -55,6 +55,7 @@ import { getViolations } from './services/violationService.js';
 
 import { renderDataSiswa } from './pages/admin/DataSiswa.js';
 import { renderImportSiswa } from './pages/admin/ImportSiswa.js';
+import { renderImportSoal } from './pages/admin/ImportSoal.js';
 import { renderDataGuru } from './pages/admin/DataGuru.js';
 import { renderDataKelas } from './pages/admin/DataKelas.js';
 import { renderDataMapel } from './pages/admin/DataMapel.js';
@@ -88,6 +89,7 @@ let currentResults = [];
 let activeExam = null;
 let activeSession = null;
 let importSiswaCleanup = null;
+let importSoalActive = false;
 
 function notify(message, type = 'info') {
     if (notificationContainer) {
@@ -475,7 +477,7 @@ const STAFF_PAGE_ROLES = {
     'data-kelas': ['admin'],
     'data-mapel': ['admin'],
     'bank-soal': ['admin', 'teacher'],
-    'import-soal': ['admin'],
+    'import-soal': ['admin', 'teacher'],
     'pengaturan-ujian': ['admin'],
     'manajemen-akun': ['admin'],
     'daftar-ujian': ['teacher'],
@@ -497,6 +499,10 @@ async function handleStaffNavigation(page, params = {}) {
     if (importSiswaCleanup) {
         importSiswaCleanup();
         importSiswaCleanup = null;
+    }
+    if (importSoalActive) {
+        pageContainer.replaceChildren();
+        importSoalActive = false;
     }
     const role = currentProfile?.role;
     const allowedRoles = STAFF_PAGE_ROLES[page];
@@ -566,6 +572,27 @@ async function handleStaffNavigation(page, params = {}) {
                     return response;
                 },
                 onBack: () => handleStaffNavigation('data-siswa')
+            });
+            return;
+        }
+
+        if (page === 'import-soal') {
+            const subjectResult = await getAdminSubjects({ limit: 500, active: true });
+            if (!subjectResult.success) throw new Error(subjectResult.message || 'Gagal mengambil daftar mata pelajaran.');
+            importSoalActive = true;
+            renderImportSoal(pageContainer, {
+                subjects: subjectResult.data || [],
+                onImport: async (questions) => {
+                    const response = await importAdminQuestions(questions);
+                    if (!response?.success) throw new Error(response?.message || 'Layanan impor soal gagal.');
+                    return response;
+                },
+                onRefresh: async () => {
+                    const refreshed = await getAdminQuestions({ limit: 200 });
+                    if (!refreshed.success) throw new Error(refreshed.message || 'Gagal memuat ulang Bank Soal.');
+                    return refreshed.data || [];
+                },
+                onBack: () => handleStaffNavigation('bank-soal')
             });
             return;
         }
@@ -684,6 +711,7 @@ async function handleStaffNavigation(page, params = {}) {
                     const response = await toggleAdminQuestionStatus(id, isActive);
                     if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status soal.');
                 },
+                onImport: () => handleStaffNavigation('import-soal'),
                 onRefresh: async () => {
                     const response = await getAdminQuestions({ limit: 200 });
                     if (!response.success) throw new Error(response.message || 'Gagal memuat ulang bank soal.');
