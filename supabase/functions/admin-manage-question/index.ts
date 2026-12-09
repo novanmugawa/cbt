@@ -3,7 +3,7 @@ import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
 import { authenticateRequest } from "../_shared/auth.ts";
 
-type Action = "create" | "update" | "deactivate" | "set_status";
+type Action = "create" | "update" | "deactivate" | "set_status" | "import";
 const uuid = (value: unknown): value is string => typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const text = (value: unknown, max: number): string | null => {
@@ -45,6 +45,95 @@ Deno.serve(async (req: Request) => {
     const questionId = body.question_id;
     if (action !== "create" && !uuid(questionId)) {
       return withCors(errorResponse("ID soal tidak valid.", 400), origin);
+    }
+
+    if (action === "import") {
+      const rows = body.questions;
+      if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) {
+        return withCors(errorResponse("Impor harus berisi 1 sampai 100 soal.", 400), origin);
+      }
+      const report: Array<{ row: number; success: boolean; question_id?: string; message: string }> = [];
+      const seen = new Set<string>();
+      for (let index = 0; index < rows.length; index++) {
+        const item = rows[index] || {};
+        const subjectId = item.subject_id;
+        const questionType = item.question_type === "mcq" ? "multiple_choice" : item.question_type;
+        const questionText = text(item.question_text, 10000);
+        const points = Number(item.points);
+        const questionMedia = mediaValue(item.question_media);
+        if (!uuid(subjectId) || !["multiple_choice", "essay"].includes(questionType) ||
+            !questionText || !Number.isFinite(points) || points <= 0 || points > 1000 ||
+            questionMedia === undefined) {
+          report.push({ row: index + 1, success: false, message: "Data soal, mata pelajaran, media, atau poin tidak valid." });
+          continue;
+        }
+        const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, subjectId);
+        if (!allowed) {
+          report.push({ row: index + 1, success: false, message: "Tidak memiliki akses ke mata pelajaran ini." });
+          continue;
+        }
+        const duplicateKey = subjectId + ":" + questionText.toLocaleLowerCase("id-ID").replace(/\\s+/g, " ");
+        if (seen.has(duplicateKey)) {
+          report.push({ row: index + 1, success: false, message: "Duplikat soal ditemukan dalam file impor." });
+          continue;
+        }
+        seen.add(duplicateKey);
+        const { data: existing, error: duplicateError } = await db.from("questions")
+          .select("id").eq("subject_id", subjectId).ilike("question_text", questionText).limit(1);
+        if (duplicateError) {
+          report.push({ row: index + 1, success: false, message: "Gagal memeriksa duplikat di database." });
+          continue;
+        }
+        if (existing?.length) {
+          report.push({ row: index + 1, success: false, message: "Soal dengan teks yang sama sudah ada pada mata pelajaran ini." });
+          continue;
+        }
+        const options = Array.isArray(item.options) ? item.options : [];
+        if (questionType === "multiple_choice") {
+          const labels = ["A", "B", "C", "D", "E"];
+          const validOptions = labels.every(label => options.some((option: any) =>
+            option?.option_label === label && text(option.option_text, 1000)));
+          if (!validOptions || options.filter((option: any) => option?.is_correct === true).length !== 1) {
+            report.push({ row: index + 1, success: false, message: "Pilihan ganda harus memiliki opsi A–E dan tepat satu kunci." });
+            continue;
+          }
+        }
+        const rubric = questionType === "essay" ? text(item.essay_rubric || "", 5000) : null;
+        if (questionType === "essay" && !rubric) {
+          report.push({ row: index + 1, success: false, message: "Rubrik penilaian esai wajib diisi." });
+          continue;
+        }
+        const { data: inserted, error: insertError } = await db.from("questions").insert({
+          subject_id: subjectId, question_type: questionType, question_text: questionText,
+          question_media: questionMedia, points, essay_rubric: rubric,
+          is_active: item.is_active !== false, created_by: auth.profile.id,
+        }).select("id").single();
+        if (insertError || !inserted) {
+          console.error("Import question insert failed:", insertError);
+          report.push({ row: index + 1, success: false, message: "Gagal menyimpan data soal." });
+          continue;
+        }
+        if (questionType === "multiple_choice") {
+          const { error: optionError } = await db.from("question_options").insert(options.map((option: any, optionIndex: number) => ({
+            question_id: inserted.id, option_label: option.option_label,
+            option_text: String(option.option_text).trim(), option_media: null,
+            is_correct: option.is_correct === true, sort_order: optionIndex + 1,
+          })));
+          if (optionError) {
+            await db.from("questions").delete().eq("id", inserted.id);
+            console.error("Import question options failed:", optionError);
+            report.push({ row: index + 1, success: false, message: "Gagal menyimpan pilihan; data soal dibatalkan." });
+            continue;
+          }
+        }
+        await writeAudit(db, auth.profile.id, "import_question", inserted.id, { subject_id: subjectId, question_type: questionType, row: index + 1 });
+        report.push({ row: index + 1, success: true, question_id: inserted.id, message: "Berhasil diimpor." });
+      }
+      const succeeded = report.filter(item => item.success).length;
+      const failed = report.length - succeeded;
+      return withCors(successResponse({
+        total: report.length, succeeded, failed, report
+      }, `Impor selesai: ${succeeded} berhasil, ${failed} gagal.`), origin);
     }
 
     if (action === "deactivate" || action === "set_status") {
