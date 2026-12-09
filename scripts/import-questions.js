@@ -49,8 +49,8 @@ function parseCsvRows(text) {
     } else if (char === "," && !quoted) {
       row.push(value);
       value = "";
-    } else if ((char === "\\n" || char === "\\r") && !quoted) {
-      if (char === "\\r" && text[index + 1] === "\\n") index++;
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\\r" && text[index + 1] === "\n") index++;
       row.push(value);
       if (row.some((cell) => String(cell).trim() !== "")) rows.push(row);
       row = [];
@@ -318,10 +318,10 @@ export async function downloadQuestionTemplate() {
   };
   const csv = [headers, ...rows]
     .map((row) => row.map(escapeCsv).join(","))
-    .join("\\r\\n");
+    .join("\r\n");
   await writeFile(
     "Template_Import_Soal_CBT_ASTS.csv",
-    "\\uFEFF" + csv,
+    "\uFEFF" + csv,
     "utf8",
   );
 }
