@@ -78,7 +78,7 @@ export function renderDataGuru(target, {
         if (!rows.length) {
             return `
                 <tr>
-                    <td colspan="7" class="cbt-teacher-empty">
+                    <td colspan="6" class="cbt-teacher-empty">
                         <span class="cbt-teacher-empty-icon">👨‍🏫</span>
                         <strong>Data guru tidak ditemukan</strong>
                         <small>Coba ubah kata kunci atau filter pencarian.</small>
@@ -101,7 +101,6 @@ export function renderDataGuru(target, {
                     </div>
                 </td>
                 <td>${escapeHTML(teacher.nip || '-')}</td>
-                <td>${escapeHTML(teacher.phone || '-')}</td>
                 <td>
                     <div class="cbt-teacher-subject-list">
                         ${teacher.subjects.length
@@ -174,11 +173,6 @@ export function renderDataGuru(target, {
                             <span>Nama lengkap <b>*</b></span>
                             <input name="full_name" required maxlength="150"
                                 value="${escapeHTML(current.full_name)}" placeholder="Nama lengkap guru">
-                        </label>
-                        <label class="cbt-teacher-field">
-                            <span>NIP / NBM</span>
-                            <input name="nip" maxlength="50" value="${escapeHTML(current.nip)}"
-                                placeholder="Nomor identitas guru">
                         </label>
                         <label class="cbt-teacher-field">
                             <span>NIP / NBM</span>
@@ -267,7 +261,7 @@ export function renderDataGuru(target, {
                     <div class="cbt-teacher-toolbar">
                         <div class="cbt-teacher-search">
                             <span>⌕</span>
-                            <input id="cbt-teacher-search" type="search" placeholder="Cari nama, NIP, email, atau telepon..."
+                            <input id="cbt-teacher-search" type="search" placeholder="Cari nama, NIP, atau email..."
                                 value="${escapeHTML(state.search)}">
                         </div>
                         <select id="cbt-teacher-subject-filter" aria-label="Filter mata pelajaran">
@@ -290,7 +284,7 @@ export function renderDataGuru(target, {
                             <thead>
                                 <tr>
                                     <th>No.</th><th>Nama Guru</th><th>NIP / NBM</th>
-                                    <th>Telepon</th><th>Mata Pelajaran</th><th>Status</th><th>Aksi</th>
+                                    <th>Mata Pelajaran</th><th>Status</th><th>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>${renderRows()}</tbody>
