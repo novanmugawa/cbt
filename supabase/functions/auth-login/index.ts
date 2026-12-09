@@ -1,494 +1,319 @@
 
-/**
- * CBT ASTS - Authentication Login
- * SMK Muhammadiyah 3 Wates
- *
- * Login peserta menggunakan NIS + password.
- * Login petugas menggunakan email + password.
- *
- * SUPABASE_SERVICE_ROLE_KEY hanya digunakan di server.
- */
-
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-    handleCors,
-    getCorsHeaders
-} from '../_shared/cors.ts';
-
+  handleCors,
+  withCors,
+} from "../_shared/cors.ts";
 import {
-    errorResponse,
-    successResponse,
-    handleApiError
-} from '../_shared/response.ts';
+  errorResponse,
+  successResponse,
+} from "../_shared/response.ts";
 
-import {
-    isNonEmptyString
-} from '../_shared/validation.ts';
+const ALLOWED_ROLES = ["admin", "teacher", "proctor", "student"];
 
-interface LoginRequest {
-    identifier: string;
-    password: string;
-    userType: 'student' | 'staff';
+function normalizeUsername(value: string): string {
+  return value.trim().toLowerCase();
 }
 
-const ALLOWED_ROLES = [
-    'admin',
-    'teacher',
-    'proctor',
-    'student'
-];
+Deno.serve(async (req: Request) => {
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
-/**
- * Membuat Supabase client server.
- * Client ini hanya boleh digunakan di Edge Function.
- */
-function createServerClients() {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const anonKey =
-        Deno.env.get('SUPABASE_ANON_KEY') ||
-        Deno.env.get('SUPABASE_PUBLISHABLE_KEY');
+  const origin = req.headers.get("origin");
 
-    if (!supabaseUrl || !serviceRoleKey || !anonKey) {
-        throw new Error('Konfigurasi Supabase server belum lengkap.');
+  try {
+    if (req.method !== "POST") {
+      return withCors(
+        errorResponse("Metode request tidak diizinkan.", 405),
+        origin,
+      );
     }
 
-    const adminClient = createClient(
-        supabaseUrl,
-        serviceRoleKey,
-        {
-            auth: {
-                persistSession: false,
-                autoRefreshToken: false
-            }
-        }
-    );
+    const body = await req.json();
 
+    const identifier =
+      typeof body.identifier === "string"
+        ? body.identifier.trim()
+        : "";
+
+    const password =
+      typeof body.password === "string"
+        ? body.password
+        : "";
+
+    if (!identifier || !password) {
+      return withCors(
+        errorResponse("Username/email dan password wajib diisi.", 400),
+        origin,
+      );
+    }
+
+    if (identifier.length > 254 || password.length > 72) {
+      return withCors(
+        errorResponse("Username/email atau password tidak valid.", 400),
+        origin,
+      );
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+      console.error("Supabase environment variables are incomplete.");
+
+      return withCors(
+        errorResponse("Konfigurasi autentikasi server belum lengkap.", 500),
+        origin,
+      );
+    }
+
+    // Client publik hanya digunakan untuk proses login.
     const authClient = createClient(
-        supabaseUrl,
-        anonKey,
-        {
-            auth: {
-                persistSession: false,
-                autoRefreshToken: false
-            }
-        }
+      supabaseUrl,
+      anonKey,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
     );
 
-    return {
-        adminClient,
-        authClient
-    };
-}
+    // Client service role hanya digunakan di sisi server
+    // untuk membaca alias dan memeriksa profil.
+    const adminClient = createClient(
+      supabaseUrl,
+      serviceRoleKey,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
+    );
 
-/**
- * Memeriksa format input login.
- */
-function validateLoginInput(
-    body: LoginRequest
-): string | null {
-    if (!body || typeof body !== 'object') {
-        return 'Data login tidak valid.';
-    }
+    let authEmail = identifier;
+    let expectedProfileId: string | null = null;
 
-    if (!isNonEmptyString(body.identifier, 1, 254)) {
-        return 'NIS atau email wajib diisi.';
-    }
+    const isEmailLogin = identifier.includes("@");
 
-    if (!isNonEmptyString(body.password, 1, 128)) {
-        return 'Password wajib diisi.';
-    }
+    if (!isEmailLogin) {
+      const username = normalizeUsername(identifier);
 
-    if (!['student', 'staff'].includes(body.userType)) {
-        return 'Jenis login tidak valid.';
-    }
+      if (!/^[a-z0-9._-]{4,30}$/.test(username)) {
+        return withCors(
+          errorResponse("Username atau password salah.", 401),
+          origin,
+        );
+      }
 
-    return null;
-}
-
-/**
- * Mengambil profil peserta berdasarkan NIS.
- *
- * Asumsi database:
- * students.nis
- * students.profile_id
- * students.is_active
- *
- * profiles.id
- * profiles.email
- * profiles.full_name
- * profiles.role
- * profiles.is_active
- */
-async function findStudentProfile(
-    adminClient: ReturnType<typeof createClient>,
-    nis: string
-) {
-    const { data: student, error: studentError } =
-        await adminClient
-            .from('students')
-            .select('id, profile_id, nis, is_active')
-            .eq('nis', nis)
-            .maybeSingle();
-
-    if (studentError) {
-        console.error('Student lookup failed:', studentError.message);
-        throw new Error('Gagal memeriksa data peserta.');
-    }
-
-    if (!student || !student.profile_id || student.is_active === false) {
-        return null;
-    }
-
-    const { data: profile, error: profileError } =
-        await adminClient
-            .from('profiles')
-            .select('id, email, full_name, role, is_active')
-            .eq('id', student.profile_id)
-            .maybeSingle();
-
-    if (profileError) {
-        console.error('Student profile lookup failed:', profileError.message);
-        throw new Error('Gagal memeriksa profil peserta.');
-    }
-
-    if (
-        !profile ||
-        profile.role !== 'student' ||
-        profile.is_active === false ||
-        !profile.email
-    ) {
-        return null;
-    }
-
-    return {
-        profile,
-        student
-    };
-}
-
-/**
- * Mengambil profil petugas berdasarkan email.
- */
-async function findStaffProfile(
-    adminClient: ReturnType<typeof createClient>,
-    email: string
-) {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const { data: profile, error } = await adminClient
-        .from('profiles')
-        .select('id, email, full_name, role, is_active')
-        .ilike('email', normalizedEmail)
+      // Cari email internal berdasarkan username siswa.
+      const { data: alias, error: aliasError } = await adminClient
+        .from("auth_login_aliases")
+        .select("profile_id, auth_email, username_normalized")
+        .eq("username_normalized", username)
         .maybeSingle();
 
-    if (error) {
-        console.error('Staff profile lookup failed:', error.message);
-        throw new Error('Gagal memeriksa akun petugas.');
+      if (aliasError) {
+        console.error("Username alias lookup error:", aliasError);
+
+        return withCors(
+          errorResponse("Layanan login sedang mengalami gangguan.", 500),
+          origin,
+        );
+      }
+
+      if (!alias) {
+        return withCors(
+          errorResponse("Username atau password salah.", 401),
+          origin,
+        );
+      }
+
+      authEmail = alias.auth_email;
+      expectedProfileId = alias.profile_id;
+    } else {
+      // Email digunakan untuk login petugas.
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (!emailPattern.test(identifier)) {
+        return withCors(
+          errorResponse("Username/email atau password tidak valid.", 400),
+          origin,
+        );
+      }
+
+      authEmail = identifier.toLowerCase();
     }
+
+    // Autentikasi ke Supabase Auth.
+    const { data: loginData, error: loginError } =
+      await authClient.auth.signInWithPassword({
+        email: authEmail,
+        password,
+      });
 
     if (
-        !profile ||
-        !['admin', 'teacher', 'proctor'].includes(profile.role) ||
-        profile.is_active === false
+      loginError ||
+      !loginData.user ||
+      !loginData.session
     ) {
-        return null;
+      return withCors(
+        errorResponse("Username atau password salah.", 401),
+        origin,
+      );
     }
 
-    return profile;
-}
+    const userId = loginData.user.id;
 
-/**
- * Handler utama login.
- */
-Deno.serve(async (req: Request) => {
-    const origin = req.headers.get('origin');
-    const corsHeaders = getCorsHeaders(origin);
+    // Pastikan username alias benar-benar mengarah ke akun yang login.
+    if (
+      expectedProfileId &&
+      expectedProfileId !== userId
+    ) {
+      await authClient.auth.signOut();
 
-    // Menangani preflight browser.
-    const preflight = handleCors(req);
-
-    if (preflight) {
-        return preflight;
+      return withCors(
+        errorResponse("Username atau password salah.", 401),
+        origin,
+      );
     }
 
-    // Hanya menerima POST.
-    if (req.method !== 'POST') {
-        return new Response(
-            JSON.stringify({
-                success: false,
-                message: 'Metode HTTP tidak diizinkan.'
-            }),
-            {
-                status: 405,
-                headers: {
-                    ...corsHeaders,
-                    'Content-Type': 'application/json',
-                    'Allow': 'POST, OPTIONS'
-                }
-            }
+    // Ambil profil pengguna berdasarkan ID Auth.
+    const { data: profile, error: profileError } =
+      await adminClient
+        .from("profiles")
+        .select("id, username, full_name, role, is_active")
+        .eq("id", userId)
+        .maybeSingle();
+
+    if (profileError) {
+      console.error("Profile lookup error:", profileError);
+
+      await authClient.auth.signOut();
+
+      return withCors(
+        errorResponse("Gagal memeriksa profil pengguna.", 500),
+        origin,
+      );
+    }
+
+    if (!profile || !ALLOWED_ROLES.includes(profile.role)) {
+      await authClient.auth.signOut();
+
+      return withCors(
+        errorResponse("Akun tidak memiliki profil yang valid.", 403),
+        origin,
+      );
+    }
+
+    // Pastikan jenis login sesuai dengan peran pengguna.
+    if (expectedProfileId && profile.role !== "student") {
+      await authClient.auth.signOut();
+
+      return withCors(
+        errorResponse("Akun siswa tidak valid.", 403),
+        origin,
+      );
+    }
+
+    if (!expectedProfileId && profile.role === "student") {
+      await authClient.auth.signOut();
+
+      return withCors(
+        errorResponse(
+          "Akun siswa harus login menggunakan username.",
+          403,
+        ),
+        origin,
+      );
+    }
+
+    if (!profile.is_active) {
+      await authClient.auth.signOut();
+
+      return withCors(
+        errorResponse(
+          "Akun Anda dinonaktifkan. Silakan hubungi administrator.",
+          403,
+        ),
+        origin,
+      );
+    }
+
+    // Data tambahan khusus siswa.
+    let studentData = null;
+
+    if (profile.role === "student") {
+      const { data: student, error: studentError } =
+        await adminClient
+          .from("students")
+          .select(`
+            id,
+            student_number,
+            class_id,
+            room_id,
+            is_active,
+            classes (
+              id,
+              name,
+              grade_level,
+              major
+            )
+          `)
+          .eq("profile_id", userId)
+          .maybeSingle();
+
+      if (studentError) {
+        console.error("Student lookup error:", studentError);
+
+        await authClient.auth.signOut();
+
+        return withCors(
+          errorResponse("Gagal memuat data siswa.", 500),
+          origin,
         );
+      }
+
+      if (!student || !student.is_active) {
+        await authClient.auth.signOut();
+
+        return withCors(
+          errorResponse(
+            "Data siswa tidak ditemukan atau dinonaktifkan.",
+            403,
+          ),
+          origin,
+        );
+      }
+
+      studentData = student;
     }
 
-    try {
-        // Membaca request.
-        let body: LoginRequest;
+    return withCors(
+      successResponse({
+        accessToken: loginData.session.access_token,
+        refreshToken: loginData.session.refresh_token,
+        expiresAt: loginData.session.expires_at,
+        tokenType: loginData.session.token_type,
+        user: {
+          id: profile.id,
+          username: profile.username,
+          fullName: profile.full_name,
+          role: profile.role,
+        },
+        student: studentData,
+        message: "Login berhasil.",
+      }),
+      origin,
+    );
+  } catch (error) {
+    console.error("Authentication error:", error);
 
-        try {
-            body = await req.json();
-        } catch {
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'Format JSON tidak valid.'
-                }),
-                {
-                    status: 400,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        // Validasi input.
-        const validationError = validateLoginInput(body);
-
-        if (validationError) {
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: validationError
-                }),
-                {
-                    status: 422,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        const { adminClient, authClient } = createServerClients();
-
-        let profile: {
-            id: string;
-            email: string;
-            full_name: string;
-            role: string;
-            is_active: boolean;
-        } | null = null;
-
-        let studentId: string | null = null;
-
-        // Identifikasi akun berdasarkan jenis login.
-        if (body.userType === 'student') {
-            const nis = body.identifier.trim();
-
-            const result = await findStudentProfile(
-                adminClient,
-                nis
-            );
-
-            if (!result) {
-                return new Response(
-                    JSON.stringify({
-                        success: false,
-                        message: 'NIS atau password tidak sesuai.'
-                    }),
-                    {
-                        status: 401,
-                        headers: {
-                            ...corsHeaders,
-                            'Content-Type': 'application/json'
-                        }
-                    }
-                );
-            }
-
-            profile = result.profile;
-            studentId = result.student.id;
-
-        } else {
-            profile = await findStaffProfile(
-                adminClient,
-                body.identifier
-            );
-
-            if (!profile) {
-                return new Response(
-                    JSON.stringify({
-                        success: false,
-                        message: 'Email atau password tidak sesuai.'
-                    }),
-                    {
-                        status: 401,
-                        headers: {
-                            ...corsHeaders,
-                            'Content-Type': 'application/json'
-                        }
-                    }
-                );
-            }
-        }
-
-        // Pastikan role yang ditemukan valid.
-        if (!profile || !ALLOWED_ROLES.includes(profile.role)) {
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'Akun tidak memiliki hak akses.'
-                }),
-                {
-                    status: 403,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        // Autentikasi password melalui Supabase Auth.
-        const { data: authData, error: authError } =
-            await authClient.auth.signInWithPassword({
-                email: profile.email,
-                password: body.password
-            });
-
-        if (authError || !authData.user || !authData.session) {
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'NIS/email atau password tidak sesuai.'
-                }),
-                {
-                    status: 401,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        // Pastikan identitas Supabase Auth sama dengan profil database.
-        if (authData.user.id !== profile.id) {
-            await authClient.auth.signOut();
-
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'Identitas akun tidak cocok.'
-                }),
-                {
-                    status: 403,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        // Pastikan jenis login sesuai dengan role.
-        if (
-            body.userType === 'student' &&
-            profile.role !== 'student'
-        ) {
-            await authClient.auth.signOut();
-
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'Akun bukan akun peserta.'
-                }),
-                {
-                    status: 403,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        if (
-            body.userType === 'staff' &&
-            !['admin', 'teacher', 'proctor'].includes(profile.role)
-        ) {
-            await authClient.auth.signOut();
-
-            return new Response(
-                JSON.stringify({
-                    success: false,
-                    message: 'Akun bukan akun petugas.'
-                }),
-                {
-                    status: 403,
-                    headers: {
-                        ...corsHeaders,
-                        'Content-Type': 'application/json'
-                    }
-                }
-            );
-        }
-
-        // Respons harus sesuai dengan authService.js frontend.
-        // Token hanya dikirim kepada pengguna yang berhasil login.
-        const responseBody = {
-            success: true,
-            message: 'Login berhasil.',
-
-            session: {
-                access_token: authData.session.access_token,
-                refresh_token: authData.session.refresh_token,
-                expires_at: authData.session.expires_at,
-                expires_in: authData.session.expires_in,
-                token_type: authData.session.token_type
-            },
-
-            profile: {
-                id: profile.id,
-                email: profile.email,
-                full_name: profile.full_name,
-                role: profile.role,
-                is_active: profile.is_active,
-                student_id: studentId
-            }
-        };
-
-        return new Response(
-            JSON.stringify(responseBody),
-            {
-                status: 200,
-                headers: {
-                    ...corsHeaders,
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-store'
-                }
-            }
-        );
-
-    } catch (error) {
-        console.error('[AUTH LOGIN ERROR]', error);
-
-        return new Response(
-            JSON.stringify({
-                success: false,
-                message: 'Terjadi kesalahan saat login. Silakan coba kembali.'
-            }),
-            {
-                status: 500,
-                headers: {
-                    ...corsHeaders,
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-store'
-                }
-            }
-        );
-    }
+    return withCors(
+      errorResponse("Terjadi kesalahan pada server saat login.", 500),
+      origin,
+    );
+  }
 });
