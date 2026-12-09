@@ -39,7 +39,9 @@ import {
     createAdminClass, updateAdminClass, deleteAdminClass,
     saveAdminSubject, deleteAdminSubject,
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
-    toggleAdminStudentStatus, importAdminStudents
+    toggleAdminStudentStatus, importAdminStudents,
+    createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
+    toggleAdminTeacherStatus
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -568,9 +570,34 @@ async function handleStaffNavigation(page, params = {}) {
         }
 
         if (page === 'data-guru') {
-            const [teachers, subjects] = await Promise.all([getAdminTeachers(), getAdminSubjects()]);
+            const [teachers, subjects] = await Promise.all([getAdminTeachers(), getAdminSubjects({ active: true, limit: 500 })]);
             if (!teachers.success || !subjects.success) throw new Error(teachers.message || subjects.message || 'Gagal mengambil data guru.');
-            renderDataGuru(pageContainer, { teachers: teachers.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            renderDataGuru(pageContainer, {
+                teachers: teachers.data || [],
+                subjects: subjects.data || [],
+                onAdd: async (data) => {
+                    const response = await createAdminTeacher(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal membuat akun guru.');
+                },
+                onUpdate: async (id, data) => {
+                    const response = await updateAdminTeacher(id, data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui data guru.');
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminTeacher(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menonaktifkan guru.');
+                },
+                onToggleStatus: async (id, isActive) => {
+                    const response = await toggleAdminTeacherStatus(id, isActive);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status guru.');
+                },
+                onRefresh: async () => {
+                    const refreshed = await getAdminTeachers();
+                    if (!refreshed.success) throw new Error(refreshed.message || 'Gagal memuat ulang data guru.');
+                    return refreshed.data || [];
+                },
+                onBack
+            });
             return;
         }
         if (page === 'data-kelas') {
