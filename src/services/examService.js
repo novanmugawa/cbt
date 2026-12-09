@@ -74,10 +74,19 @@ async function callFunction(functionName, payload = {}) {
  * Backend harus memverifikasi identitas peserta dan
  * hanya mengembalikan ujian yang ditugaskan kepadanya.
  */
-export async function getAvailableExams() {
+export async function getStudentDashboardData() {
     const data = await callFunction(FUNCTIONS.LIST);
 
-    return data.exams || [];
+    return {
+        exams: Array.isArray(data.exams) ? data.exams : [],
+        results: Array.isArray(data.results) ? data.results : [],
+        student: data.student || null
+    };
+}
+
+export async function getAvailableExams() {
+    const data = await getStudentDashboardData();
+    return data.exams;
 }
 
 /**
