@@ -138,6 +138,17 @@ BEGIN
     WHERE q.subject_id = v_exam.subject_id
       AND q.is_active = TRUE
       AND q.question_type::TEXT = 'multiple_choice'
+      AND (
+        SELECT COUNT(*)
+        FROM public.question_options qo
+        WHERE qo.question_id = q.id
+      ) >= 2
+      AND (
+        SELECT COUNT(*)
+        FROM public.question_options qo
+        WHERE qo.question_id = q.id
+          AND qo.is_correct = TRUE
+      ) = 1
   ) < v_mcq_count THEN
     RAISE EXCEPTION
       'Jumlah soal pilihan ganda tidak mencukupi.';
@@ -154,40 +165,9 @@ BEGIN
       'Jumlah soal esai tidak mencukupi.';
   END IF;
 
-  -- Pastikan setiap soal pilihan ganda mempunyai
-  -- minimal dua pilihan dan tepat satu jawaban benar.
-  IF EXISTS (
-    SELECT 1
-    FROM public.questions q
-    WHERE q.subject_id = v_exam.subject_id
-      AND q.is_active = TRUE
-      AND q.question_type::TEXT = 'multiple_choice'
-      AND (
-        SELECT COUNT(*)
-        FROM public.question_options qo
-        WHERE qo.question_id = q.id
-      ) < 2
-  ) THEN
-    RAISE EXCEPTION
-      'Terdapat soal pilihan ganda dengan pilihan kurang dari dua.';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1
-    FROM public.questions q
-    WHERE q.subject_id = v_exam.subject_id
-      AND q.is_active = TRUE
-      AND q.question_type::TEXT = 'multiple_choice'
-      AND (
-        SELECT COUNT(*)
-        FROM public.question_options qo
-        WHERE qo.question_id = q.id
-          AND qo.is_correct = TRUE
-      ) <> 1
-  ) THEN
-    RAISE EXCEPTION
-      'Setiap soal pilihan ganda harus memiliki tepat satu jawaban benar.';
-  END IF;
+  -- Kualitas pilihan ganda divalidasi pada kandidat yang layak
+  -- di atas, bukan dengan menolak seluruh bank soal karena
+  -- ada soal lain yang tidak dipilih dan belum lengkap.
 
   -- Pilih dan simpan soal pilihan ganda.
   INSERT INTO public.exam_question_orders (
@@ -214,6 +194,17 @@ BEGIN
     WHERE q.subject_id = v_exam.subject_id
       AND q.is_active = TRUE
       AND q.question_type::TEXT = 'multiple_choice'
+      AND (
+        SELECT COUNT(*)
+        FROM public.question_options qo
+        WHERE qo.question_id = q.id
+      ) >= 2
+      AND (
+        SELECT COUNT(*)
+        FROM public.question_options qo
+        WHERE qo.question_id = q.id
+          AND qo.is_correct = TRUE
+      ) = 1
     ORDER BY
       CASE
         WHEN v_exam.shuffle_questions THEN RANDOM()
