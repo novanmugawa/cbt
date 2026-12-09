@@ -199,25 +199,16 @@ Deno.serve(async (req: Request) => {
     const remainingMs = deadline.getTime() - now.getTime();
 
     if (remainingMs <= 0) {
-      const { error: expireError } = await supabaseAdmin
-        .from("exam_sessions")
-        .update({
-          status: "expired",
-          updated_at: now.toISOString(),
-        })
-        .eq("id", session.id)
-        .eq("status", "in_progress");
-
-      if (expireError) {
-        console.error("Expire session error:", expireError);
-      }
-
+      // Jangan mengubah status menjadi expired di endpoint heartbeat.
+      // Browser masih perlu mengirim jawaban final dari IndexedDB.
+      // exam-submit akan menerima payload final dan menetapkan
+      // status auto_submitted berdasarkan deadline server.
       return jsonResponse(
         {
           success: false,
           code: "TIME_EXPIRED",
-          message: "Waktu ujian telah berakhir.",
-          status: "expired",
+          message: "Waktu ujian telah berakhir. Mengirim jawaban tersimpan.",
+          status: session.status,
           remainingSeconds: 0,
           shouldSubmit: true,
         },
