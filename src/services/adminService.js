@@ -303,11 +303,11 @@ export async function getAdminTeachers() {
                 employee_number,
                 is_active,
                 profiles!teachers_profile_id_fkey (
-                    id, username, full_name, role, is_active
-                ),
-                teacher_subjects (
-                    subject_id,
-                    subjects (id, subject_code, name)
+                    id, username, full_name, role, is_active,
+                    teacher_subjects (
+                        subject_id,
+                        subjects (id, subject_code, name)
+                    )
                 )
             `)
             .order('created_at', { ascending: false });
@@ -322,7 +322,7 @@ export async function getAdminTeachers() {
                 email: profile?.username || '',
                 nip: item.employee_number || '',
                 is_active: item.is_active && profile?.is_active !== false,
-                subjects: (item.teacher_subjects || []).map(link => {
+                subjects: (profile?.teacher_subjects || []).map(link => {
                     const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
                     return subject ? { id: subject.id, code: subject.subject_code, name: subject.name } : null;
                 }).filter(Boolean)
