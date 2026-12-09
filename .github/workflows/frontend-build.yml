@@ -12,6 +12,7 @@ on:
       - "tests/**"
       - "index.html"
       - "package.json"
+      - "package-lock.json"
       - "playwright.config.js"
       - "vite.config.js"
       - ".github/workflows/frontend-build.yml"
@@ -29,8 +30,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm install --no-package-lock
+      - name: Generate lockfile and install dependencies
+        run: |
+          npm install --package-lock-only
+          npm ci
 
       - name: Audit dependency vulnerabilities
         continue-on-error: true
