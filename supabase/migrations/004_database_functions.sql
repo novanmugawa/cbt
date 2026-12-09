@@ -199,7 +199,7 @@ BEGIN
           AND item->'answer' <> 'null'::JSONB
         THEN item->'answer'
         ELSE NULL
-      END AS answer_data
+      END AS grading_data
     FROM jsonb_array_elements(p_answers) AS item
   )
   SELECT COUNT(*)
@@ -208,12 +208,12 @@ BEGIN
   JOIN public.questions q
     ON q.id = p.question_id
   WHERE q.question_type::TEXT = 'multiple_choice'
-    AND p.answer_data IS NOT NULL
-    AND p.answer_data ? 'optionId'
+    AND p.grading_data IS NOT NULL
+    AND p.grading_data ? 'optionId'
     AND NOT EXISTS (
       SELECT 1
       FROM public.question_options qo
-      WHERE qo.id = (p.answer_data->>'optionId')::UUID
+      WHERE qo.id = (p.grading_data->>'optionId')::UUID
         AND qo.question_id = p.question_id
     );
 
@@ -272,7 +272,8 @@ BEGIN
 
   LEFT JOIN LATERAL (
     SELECT
-      (item->'answer') AS answer_data,
+      (item->'answerData') AS answer_data,
+      (item->'answer') AS grading_data,
       COALESCE(
         (item->>'isDoubtful')::BOOLEAN,
         FALSE
@@ -285,8 +286,8 @@ BEGIN
   LEFT JOIN public.question_options correct_option
     ON correct_option.id =
        CASE
-         WHEN p.answer_data ? 'optionId'
-         THEN (p.answer_data->>'optionId')::UUID
+         WHEN p.grading_data ? 'optionId'
+         THEN (p.grading_data->>'optionId')::UUID
          ELSE NULL
        END
     AND correct_option.question_id = qo.question_id
