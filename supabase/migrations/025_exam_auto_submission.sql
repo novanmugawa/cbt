@@ -174,7 +174,7 @@ public.process_expired_exam_sessions(INTEGER)
 FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION
-public.auto_submit_exam_session(UUID)
+public.auto_submit_exam_session(UUID, JSONB)
 TO service_role;
 
 GRANT EXECUTE ON FUNCTION
