@@ -224,7 +224,7 @@ Deno.serve(async (req: Request) => {
             deadlineAt: session.deadline_at,
             remainingSeconds: 0,
             violationCount: session.violation_count,
-            maxViolations: 3,
+            maxViolations: Number(exam.max_violations ?? 3),
             shouldSubmit: true,
           },
         },
@@ -237,7 +237,7 @@ Deno.serve(async (req: Request) => {
     const { data: exam, error: examError } =
       await supabaseAdmin
         .from("exams")
-        .select("id, status, ends_at")
+        .select("id, status, ends_at, max_violations")
         .eq("id", session.exam_id)
         .maybeSingle();
 
