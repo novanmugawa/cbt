@@ -45,8 +45,8 @@ function normalizeViolation(row) {
         session_id: row.session_id || session.id || null,
         student_id: student.id || session.student_id || null,
         student_name: profile.full_name || student.full_name || '-',
-        student_nis: student.nis || '',
-        nis: student.nis || '',
+        student_number: student.student_number || '',
+        nis: student.student_number || '',
         class_id: classData.id || student.class_id || null,
         class_name: classData.name || '',
         exam_id: exam.id || session.exam_id || null,
@@ -54,11 +54,12 @@ function normalizeViolation(row) {
         subject_id: subject.id || exam.subject_id || null,
         subject_name: subject.name || '',
         violation_type: row.violation_type || 'other',
-        severity: row.severity || null,
-        incident_count: row.incident_count ?? null,
-        description: row.description || '',
-        metadata: row.metadata || {},
-        created_at: row.created_at || null
+        occurrence_number: row.occurrence_number ?? null,
+        action_taken: row.action_taken || null,
+        details: row.details || {},
+        description: row.details?.description || '',
+        metadata: row.details?.metadata || {},
+        created_at: row.occurred_at || null
     };
 }
 
@@ -71,18 +72,17 @@ function buildQuery(filters = {}) {
             id,
             session_id,
             violation_type,
-            severity,
-            incident_count,
-            description,
-            metadata,
-            created_at,
+            details,
+            occurrence_number,
+            action_taken,
+            occurred_at,
             exam_sessions!inner (
                 id,
                 student_id,
                 exam_id,
                 students!inner (
                     id,
-                    nis,
+                    student_number,
                     class_id,
                     profiles (
                         full_name
@@ -120,8 +120,8 @@ function buildQuery(filters = {}) {
         query = query.eq('violation_type', filters.violationType);
     }
 
-    if (filters.severity && filters.severity !== 'all') {
-        query = query.eq('severity', filters.severity);
+    if (filters.actionTaken && filters.actionTaken !== 'all') {
+        query = query.eq('action_taken', filters.actionTaken);
     }
 
     if (filters.fromDate) {
@@ -339,14 +339,11 @@ export function getViolationTypes() {
     return [
         { value: 'tab_switch', label: 'Berpindah Tab' },
         { value: 'window_blur', label: 'Keluar dari Jendela Ujian' },
-        { value: 'visibility_change', label: 'Halaman Tidak Aktif' },
         { value: 'fullscreen_exit', label: 'Keluar dari Fullscreen' },
+        { value: 'visibility_hidden', label: 'Halaman Tidak Aktif' },
         { value: 'copy_attempt', label: 'Percobaan Menyalin' },
-        { value: 'paste_attempt', label: 'Percobaan Menempel' },
-        { value: 'right_click', label: 'Klik Kanan' },
-        { value: 'multiple_attempt', label: 'Percobaan Berulang' },
-        { value: 'disconnected', label: 'Koneksi Terputus' },
-        { value: 'other', label: 'Pelanggaran Lainnya' }
+        { value: 'context_menu', label: 'Membuka Menu Konteks' },
+        { value: 'multiple_screen', label: 'Menggunakan Layar Terpisah' }
     ];
 }
 
@@ -360,7 +357,9 @@ export async function reportViolation(payload = {}) {
     try {
         const client = ensureSupabase();
 
-        if (!payload.sessionId || !payload.violationType) {
+        const violationType = payload.violationType || payload.reason;
+
+        if (!payload.sessionId || !violationType) {
             throw new Error('Sesi ujian dan jenis pelanggaran wajib diisi.');
         }
 
@@ -369,9 +368,14 @@ export async function reportViolation(payload = {}) {
             {
                 body: {
                     session_id: payload.sessionId,
-                    violation_type: payload.violationType,
-                    description: payload.description || '',
-                    metadata: payload.metadata || {}
+                    violation_type: violationType,
+                    description: payload.description || violationType,
+                    metadata: {
+                        ...(payload.metadata || {}),
+                        count: payload.count ?? null,
+                        limit: payload.limit ?? null,
+                        occurredAt: payload.occurredAt || null
+                    }
                 }
             }
         );
