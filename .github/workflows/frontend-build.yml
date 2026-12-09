@@ -1,0 +1,31 @@
+name: Frontend Build Audit
+
+on:
+  push:
+    branches:
+      - audit/fix-migrations-001-080
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "index.html"
+      - "package.json"
+      - "vite.config.js"
+      - ".github/workflows/frontend-build.yml"
+
+jobs:
+  frontend-build:
+    name: Install dependencies and build frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Build production frontend
+        run: npm run build
