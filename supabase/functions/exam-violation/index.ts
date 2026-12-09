@@ -156,6 +156,14 @@ Deno.serve(async (req: Request) => {
         ? body.metadata
         : {};
 
+    if (JSON.stringify(metadata).length > 3000) {
+      return jsonResponse(
+        { success: false, message: "Metadata pelanggaran terlalu besar." },
+        413,
+        origin,
+      );
+    }
+
     const details = {
       description: String(body.description ?? "").slice(0, 500),
       metadata,
