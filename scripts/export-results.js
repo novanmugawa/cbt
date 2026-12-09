@@ -1,11 +1,24 @@
 
-import writeExcelFile from "write-excel-file/node";
+import { writeFile } from "node:fs/promises";
 
 /**
  * CBT ASTS
  * Export hasil ujian ke Excel
  * SMK Muhammadiyah 3 Wates
  */
+
+function toCsv(rows) {
+  const escapeCell = (value) => {
+    let text = String(value ?? "");
+    if (typeof value === "string" && /^[=+@-]/.test(text)) text = "'" + text;
+    return /[",\\r\\n]/.test(text)
+      ? '"' + text.replace(/"/g, '""') + '"'
+      : text;
+  };
+  return "\\uFEFF" + rows
+    .map((row) => row.map(escapeCell).join(","))
+    .join("\\r\\n");
+}
 
 function safeText(value) {
   if (value === null || value === undefined) return "";
@@ -161,16 +174,8 @@ export async function exportResultsToExcel({
 
   const normalizedResults = results.map(normalizeResult);
 
-  const sheets = [
-    { sheet: "Rekap Nilai", data: createSummarySheet(normalizedResults) },
-  ];
-
-  if (details.length > 0) {
-    sheets.push({
-      sheet: "Detail Nilai",
-      data: createDetailSheet(details),
-    });
-  }
+  const summaryRows = createSummarySheet(normalizedResults);
+  const detailRows = details.length > 0 ? createDetailSheet(details) : null;
 
   const safeExamName = safeText(examName)
     .replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -180,17 +185,26 @@ export async function exportResultsToExcel({
     .replace(/[^a-zA-Z0-9_-]/g, "_")
     .slice(0, 30);
 
-  const fileName = [
+  const baseName = [
     "Rekap_Nilai_CBT_ASTS",
     safeSubject,
     safeExamName,
-  ].filter(Boolean).join("_") + ".xlsx";
+  ].filter(Boolean).join("_");
+  const fileName = baseName + "_Rekap.csv";
+  await writeFile(fileName, toCsv(summaryRows), "utf8");
 
-  await writeExcelFile(sheets).toFile(fileName);
+  const detailFileName = detailRows
+    ? baseName + "_Detail.csv"
+    : null;
+  if (detailRows) {
+    await writeFile(detailFileName, toCsv(detailRows), "utf8");
+  }
 
   return {
     success: true,
     fileName,
+    detailFileName,
+    format: "csv",
     totalParticipants: normalizedResults.length,
   };
 }
