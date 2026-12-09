@@ -82,7 +82,9 @@ const normalizeQuestion = (row, subjects = []) => {
         question_type: questionType,
         question_text: questionText,
         question_media: String(data.question_media || data.media_soal || '').trim() || null,
-        points: Number(data.points || data.poin || 1),
+        points: (data.points ?? data.poin) === '' || (data.points ?? data.poin) == null
+            ? 1
+            : Number(data.points ?? data.poin),
         is_active: data.is_active === undefined
             ? true
             : normalizeBoolean(data.is_active),
@@ -414,6 +416,14 @@ export const renderImportSoal = (target, {
         validateButton.disabled = true;
 
         try {
+            const MAX_FILE_SIZE = 10 * 1024 * 1024;
+            if (file.size > MAX_FILE_SIZE) {
+                throw new Error('Ukuran file maksimal 10 MB. Silakan pecah file menjadi beberapa bagian.');
+            }
+            if (file.size === 0) {
+                throw new Error('File kosong. Pilih file yang berisi data soal.');
+            }
+
             const extension = file.name.split('.').pop().toLowerCase();
 
             if (['xlsx', 'xls', 'csv'].includes(extension)) {
