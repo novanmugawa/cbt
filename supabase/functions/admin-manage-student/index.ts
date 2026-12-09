@@ -211,8 +211,9 @@ Deno.serve(async (req: Request) => {
             row_number: rowNumber,
             nis: studentNumber,
             success: false,
+            manual_intervention: rollbackFailures.length > 0,
             message: rollbackFailures.length
-              ? `${failure} Pembersihan akun belum tuntas; perlu pemeriksaan administrator.`
+              ? `${failure} Pembersihan akun belum tuntas; perlu pemeriksaan administrator. Jangan impor ulang baris ini.`
               : failure,
           });
           continue;
