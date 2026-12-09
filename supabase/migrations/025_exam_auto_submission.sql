@@ -41,8 +41,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_session public.exam_sessions%ROWTYPE;
-  v_snapshot public.exam_answer_sync%ROWTYPE;
-  v_answers JSONB;
+  v_answers JSONB := '[]'::JSONB;
   v_result JSONB;
   v_now TIMESTAMPTZ;
 BEGIN
@@ -91,17 +90,11 @@ BEGIN
     );
   END IF;
 
-  -- Ambil snapshot terakhir.
-  SELECT *
-  INTO v_snapshot
-  FROM public.exam_answer_sync
-  WHERE session_id = p_session_id;
-
-  IF FOUND THEN
-    v_answers := v_snapshot.answer_snapshot;
-  ELSE
-    v_answers := '[]'::JSONB;
-  END IF;
+  -- Jawaban sementara hanya tersedia di IndexedDB perangkat.
+  -- Scheduler server tidak dapat membaca IndexedDB peserta.
+  -- Jika peserta tidak mengirim payload final saat waktu habis,
+  -- sistem menyelesaikan sesi dengan jawaban kosong.
+  v_answers := '[]'::JSONB;
 
   -- Proses pengumpulan atomik.
   v_result := public.submit_exam_answers_atomic(
@@ -115,7 +108,6 @@ BEGIN
     'session_id', p_session_id,
     'auto_submitted', TRUE,
     'submitted_at', v_now,
-    'sync_version', COALESCE(v_snapshot.sync_version, 0),
     'submission_result', v_result
   );
 
