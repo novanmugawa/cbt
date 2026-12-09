@@ -88,13 +88,25 @@ Deno.serve(async (req: Request) => {
           report.push({ row: index + 1, success: false, message: "Soal dengan teks yang sama sudah ada pada mata pelajaran ini." });
           continue;
         }
+        if (item.is_active !== undefined && typeof item.is_active !== "boolean") {
+          report.push({ row: index + 1, success: false, message: "Status aktif soal harus berupa boolean." });
+          continue;
+        }
         const options = Array.isArray(item.options) ? item.options : [];
         if (questionType === "multiple_choice") {
           const labels = ["A", "B", "C", "D", "E"];
-          const validOptions = labels.every(label => options.some((option: any) =>
-            option?.option_label === label && text(option.option_text, 1000)));
-          if (!validOptions || options.filter((option: any) => option?.is_correct === true).length !== 1) {
-            report.push({ row: index + 1, success: false, message: "Pilihan ganda harus memiliki opsi A–E dan tepat satu kunci." });
+          const optionLabels = options.map((option: any) => option?.option_label);
+          const validOptions = options.length === 5 &&
+            new Set(optionLabels).size === 5 &&
+            labels.every(label => options.some((option: any) =>
+              option?.option_label === label && text(option.option_text, 1000)));
+          if (!validOptions || options.some((option: any) =>
+              !labels.includes(option?.option_label) ||
+              typeof option.option_text !== "string" ||
+              !text(option.option_text, 1000) ||
+              (option.is_correct !== true && option.is_correct !== false)) ||
+              options.filter((option: any) => option?.is_correct === true).length !== 1) {
+            report.push({ row: index + 1, success: false, message: "Pilihan ganda wajib memiliki tepat lima opsi A–E yang unik, teks valid, dan satu kunci jawaban." });
             continue;
           }
         }
