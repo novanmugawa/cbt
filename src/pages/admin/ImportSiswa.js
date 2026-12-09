@@ -94,7 +94,7 @@ export function renderImportSiswa(target, options = {}) {
         parsedRows = [];
         validRows = [];
         try {
-            if (!file || !/\\.xlsx$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx.');
+            if (!file || !/\.xlsx$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx.');
             if (file.size === 0) throw new Error('File kosong.');
             if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
             const sheetRows = await readSheet(file);
