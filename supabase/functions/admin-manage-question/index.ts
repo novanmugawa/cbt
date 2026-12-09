@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
     const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 
     const questionId = body.question_id;
-    if (action !== "create" && !uuid(questionId)) {
+    if (action !== "create" && action !== "import" && !uuid(questionId)) {
       return withCors(errorResponse("ID soal tidak valid.", 400), origin);
     }
 
@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
         }
         seen.add(duplicateKey);
         const { data: existing, error: duplicateError } = await db.from("questions")
-          .select("id").eq("subject_id", subjectId).ilike("question_text", questionText).limit(1);
+          .select("id").eq("subject_id", subjectId).eq("question_text", questionText).limit(1);
         if (duplicateError) {
           report.push({ row: index + 1, success: false, message: "Gagal memeriksa duplikat di database." });
           continue;
