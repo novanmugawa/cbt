@@ -1,5 +1,5 @@
 
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import * as mammothModule from 'mammoth/mammoth.browser';
 
 const mammoth = mammothModule.default || mammothModule;
@@ -93,17 +93,84 @@ const normalizeQuestion = (row, subjects = []) => {
     };
 };
 
+const cellToText = value => {
+    if (value == null) return '';
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === 'object') {
+        if (Array.isArray(value.richText)) return value.richText.map(part => part.text || '').join('');
+        if (value.text != null) return String(value.text);
+        if (value.result != null) return String(value.result);
+        if (value.hyperlink) return String(value.text || value.hyperlink);
+        return '';
+    }
+    return String(value);
+};
+
+const parseCsvRows = text => {
+    const rows = [];
+    let row = [];
+    let value = '';
+    let quoted = false;
+
+    for (let index = 0; index < text.length; index++) {
+        const char = text[index];
+        if (char === '"') {
+            if (quoted && text[index + 1] === '"') {
+                value += '"';
+                index++;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (char === ',' && !quoted) {
+            row.push(value);
+            value = '';
+        } else if ((char === '\\n' || char === '\\r') && !quoted) {
+            if (char === '\\r' && text[index + 1] === '\\n') index++;
+            row.push(value);
+            if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+            row = [];
+            value = '';
+        } else {
+            value += char;
+        }
+    }
+
+    row.push(value);
+    if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+    return rows;
+};
+
+const rowsToQuestions = (rows, subjects) => {
+    if (!rows.length) return [];
+    const headers = rows[0].map(normalizeHeader);
+    return rows.slice(1)
+        .filter(row => row.some(value => String(value ?? '').trim() !== ''))
+        .map(row => {
+            const data = {};
+            headers.forEach((header, index) => {
+                if (header) data[header] = row[index] ?? '';
+            });
+            return normalizeQuestion(data, subjects);
+        });
+};
+
 const parseExcel = async (file, subjects) => {
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array' });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (extension === 'csv') {
+        return rowsToQuestions(parseCsvRows(await file.text()), subjects);
+    }
 
-    const rows = XLSX.utils.sheet_to_json(sheet, {
-        defval: '',
-        raw: false
-    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet) throw new Error('Workbook tidak memiliki lembar kerja.');
 
-    return rows.map(row => normalizeQuestion(row, subjects));
+    const rows = [];
+    for (let rowNumber = 1; rowNumber <= worksheet.rowCount; rowNumber++) {
+        const row = worksheet.getRow(rowNumber);
+        rows.push(row.values.slice(1).map(cell => cellToText(cell)));
+    }
+    return rowsToQuestions(rows, subjects);
 };
 
 const parseTextQuestions = (text, subjects) => {
@@ -271,7 +338,7 @@ export const renderImportSoal = (target, {
                 <label class="cbt-import-file-button">
                     Pilih File
                     <input type="file" class="cbt-import-file"
-                        accept=".xlsx,.xls,.csv,.docx,.txt">
+                        accept=".xlsx,.csv,.docx,.txt">
                 </label>
                 <div class="cbt-import-file-name">Belum ada file dipilih</div>
             </div>
@@ -426,7 +493,7 @@ export const renderImportSoal = (target, {
 
             const extension = file.name.split('.').pop().toLowerCase();
 
-            if (['xlsx', 'xls', 'csv'].includes(extension)) {
+            if (['xlsx', 'csv'].includes(extension)) {
                 importedQuestions = await parseExcel(file, subjects);
             } else if (extension === 'docx') {
                 const arrayBuffer = await file.arrayBuffer();
@@ -519,7 +586,7 @@ export const renderImportSoal = (target, {
         }
     });
 
-    container.querySelector('.cbt-import-template').addEventListener('click', () => {
+    container.querySelector('.cbt-import-template').addEventListener('click', async () => {
         const headers = [
             'subject_code', 'subject_name', 'question_type', 'question_text',
             'option_A', 'option_B', 'option_C', 'option_D', 'option_E',
@@ -534,10 +601,21 @@ export const renderImportSoal = (target, {
                 '', '', '', '', '', '', 5, 'Ketepatan konsep, perbedaan fungsi, dan contoh penerapan.', '', true]
         ];
 
-        const worksheet = XLSX.utils.aoa_to_sheet([headers, ...examples]);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Template Soal');
-        XLSX.writeFile(workbook, 'template-import-soal-cbt-asts.xlsx');
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Template Soal');
+        worksheet.addRows([headers, ...examples]);
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'template-import-soal-cbt-asts.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     });
 
     container.querySelector('.cbt-import-back').addEventListener('click', () => {
