@@ -1,6 +1,6 @@
 
 import { readSheet } from "read-excel-file/node";
-import writeExcelFile from "write-excel-file/node";
+import { writeFile } from "node:fs/promises";
 
 /**
  * CBT ASTS - Import Soal Excel
@@ -30,6 +30,40 @@ const REQUIRED_COLUMNS = [
 ];
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let value = "";
+  let quoted = false;
+
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (char === '"') {
+      if (quoted && text[index + 1] === '"') {
+        value += '"';
+        index++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === "," && !quoted) {
+      row.push(value);
+      value = "";
+    } else if ((char === "\\n" || char === "\\r") && !quoted) {
+      if (char === "\\r" && text[index + 1] === "\\n") index++;
+      row.push(value);
+      if (row.some((cell) => String(cell).trim() !== "")) rows.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += char;
+    }
+  }
+
+  row.push(value);
+  if (row.some((cell) => String(cell).trim() !== "")) rows.push(row);
+  return rows;
+}
 
 function clean(value) {
   if (value === null || value === undefined) return "";
@@ -150,11 +184,13 @@ export async function readQuestionExcel(file) {
 
   const extension = file.name.split(".").pop().toLowerCase();
 
-  if (extension !== "xlsx") {
-    throw new Error("Format file harus XLSX. File XLS lama perlu disimpan ulang sebagai XLSX.");
+  if (!["xlsx", "csv"].includes(extension)) {
+    throw new Error("Format file harus XLSX atau CSV. File XLS lama perlu disimpan ulang sebagai XLSX.");
   }
 
-  const sheetRows = await readSheet(file);
+  const sheetRows = extension === "csv"
+    ? parseCsvRows(await file.text())
+    : await readSheet(file);
   if (sheetRows.length < 2) {
     throw new Error("File Excel tidak memiliki data soal.");
   }
@@ -273,6 +309,19 @@ export async function downloadQuestionTemplate() {
     ["pg", "Contoh pertanyaan pilihan ganda", "", 2, "Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D", "Pilihan E", "A", ""],
     ["esai", "Contoh pertanyaan esai", "", 10, "", "", "", "", "", "", "Penilaian berdasarkan ketepatan dan kelengkapan jawaban."],
   ];
-  await writeExcelFile([{ sheet: "Soal", data: [headers, ...rows] }])
-    .toFile("Template_Import_Soal_CBT_ASTS.xlsx");
+  const escapeCsv = (value) => {
+    let text = String(value ?? "");
+    if (/^[=+@-]/.test(text)) text = "'" + text;
+    return /[",\\r\\n]/.test(text)
+      ? '"' + text.replace(/"/g, '""') + '"'
+      : text;
+  };
+  const csv = [headers, ...rows]
+    .map((row) => row.map(escapeCsv).join(","))
+    .join("\\r\\n");
+  await writeFile(
+    "Template_Import_Soal_CBT_ASTS.csv",
+    "\\uFEFF" + csv,
+    "utf8",
+  );
 }
