@@ -558,29 +558,52 @@ async function invokeAdminFunction(functionName, payload = {}) {
  * Membuat akun siswa melalui backend tepercaya.
  */
 export async function createAdminStudent(payload) {
-    return invokeAdminFunction('admin-create-student', payload);
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'create',
+        data: {
+            nis: payload.nis ?? payload.student_number,
+            full_name: payload.full_name,
+            class_id: payload.class_id,
+            password: payload.password
+        }
+    });
 }
 
 /**
- * Memperbarui data siswa.
+ * Memperbarui nama dan kelas siswa. NIS dipertahankan sebagai username login.
  */
-export async function updateAdminStudent(payload) {
-    return invokeAdminFunction('admin-update-student', payload);
+export async function updateAdminStudent(studentId, payload) {
+    if (!studentId) return { success: false, message: 'ID siswa wajib diisi.' };
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'update',
+        student_id: studentId,
+        data: {
+            nis: payload.nis ?? payload.student_number,
+            full_name: payload.full_name,
+            class_id: payload.class_id
+        }
+    });
 }
 
 /**
- * Menghapus/nonaktifkan siswa melalui backend.
+ * Menonaktifkan siswa tanpa menghapus riwayat ujian atau hasil asesmen.
  */
 export async function deleteAdminStudent(studentId) {
-    if (!studentId) {
-        return {
-            success: false,
-            message: 'ID siswa wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-student', {
+    if (!studentId) return { success: false, message: 'ID siswa wajib diisi.' };
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'deactivate',
         student_id: studentId
+    });
+}
+
+export async function toggleAdminStudentStatus(studentId, isActive) {
+    if (!studentId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID siswa dan status aktif wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'set_status',
+        student_id: studentId,
+        is_active: isActive
     });
 }
 
