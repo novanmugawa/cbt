@@ -7,6 +7,40 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, char => ({
 const normalizeHeader = value => String(value || '')
     .trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
 
+const parseCsvRows = text => {
+    const rows = [];
+    let row = [];
+    let value = '';
+    let quoted = false;
+
+    for (let index = 0; index < text.length; index++) {
+        const char = text[index];
+        if (char === '"') {
+            if (quoted && text[index + 1] === '"') {
+                value += '"';
+                index++;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (char === ',' && !quoted) {
+            row.push(value);
+            value = '';
+        } else if ((char === '\n' || char === '\r') && !quoted) {
+            if (char === '\r' && text[index + 1] === '\n') index++;
+            row.push(value);
+            if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+            row = [];
+            value = '';
+        } else {
+            value += char;
+        }
+    }
+
+    row.push(value);
+    if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+    return rows;
+};
+
 const getValue = (row, keys) => {
     for (const key of keys) {
         if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
@@ -42,8 +76,8 @@ export function renderImportSiswa(target, options = {}) {
           <p>Gunakan kolom NIS, Nama Lengkap, Kelas, dan Password. Nama kelas harus sama dengan data kelas aktif di sistem.</p>
           <p><strong>Keamanan:</strong> Password dipakai hanya untuk membuat akun Supabase Auth. Password tidak disimpan ke tabel siswa maupun laporan impor. Simpan file Excel secara aman dan hapus setelah proses selesai.</p>
           <div style="margin:18px 0">
-            <label for="student-import-file">Pilih file .xlsx</label>
-            <input id="student-import-file" type="file" accept=".xlsx" />
+            <label for="student-import-file">Pilih file .xlsx atau .csv</label>
+            <input id="student-import-file" type="file" accept=".xlsx,.csv" />
           </div>
           <div id="student-import-feedback" aria-live="polite"></div>
         </div>
@@ -94,11 +128,14 @@ export function renderImportSiswa(target, options = {}) {
         parsedRows = [];
         validRows = [];
         try {
-            if (!file || !/\.xlsx$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx.');
+            const extension = file?.name?.split('.').pop().toLowerCase();
+            if (!file || !['xlsx', 'csv'].includes(extension)) throw new Error('Pilih file Excel .xlsx atau CSV.');
             if (file.size === 0) throw new Error('File kosong.');
             if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
-            const sheetRows = await readSheet(file);
-            if (!sheetRows.length) throw new Error('Sheet pertama tidak ditemukan.');
+            const sheetRows = extension === 'csv'
+                ? parseCsvRows(await file.text())
+                : await readSheet(file);
+            if (!sheetRows.length) throw new Error('Data lembar kerja tidak ditemukan.');
             const headers = sheetRows[0].map(normalizeHeader);
             const sourceRows = sheetRows.slice(1)
                 .filter(cells => cells.some(value => String(value ?? '').trim() !== ''))
