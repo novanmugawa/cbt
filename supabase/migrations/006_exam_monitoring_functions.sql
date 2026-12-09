@@ -142,6 +142,7 @@ DECLARE
   v_action TEXT;
 
   v_violation_type public.violation_type;
+  v_actor_profile_id UUID;
   v_now TIMESTAMPTZ := NOW();
 BEGIN
 
@@ -238,6 +239,11 @@ BEGIN
 
   WHERE id = p_session_id;
 
+  SELECT s.profile_id
+  INTO v_actor_profile_id
+  FROM public.students s
+  WHERE s.id = v_session.student_id;
+
   INSERT INTO public.audit_logs (
     actor_profile_id,
     action,
@@ -247,7 +253,7 @@ BEGIN
     created_at
   )
   VALUES (
-    v_session.student_id,
+    v_actor_profile_id,
     'exam_violation_recorded',
     'exam_sessions',
     p_session_id,
