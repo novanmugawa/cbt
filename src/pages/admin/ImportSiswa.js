@@ -106,7 +106,7 @@ export function renderImportSiswa(target, options = {}) {
             <td>${escapeHtml(row.full_name)}</td>
             <td>${escapeHtml(row.class_name)}</td>
             <td>${row.error ? '<span style="color:#b42318">Tidak valid</span>' : row.manual_intervention ? '<span style="color:#b42318">Perlu pemeriksaan admin</span>' : row.server_error ? '<span style="color:#b54708">Perlu dicoba lagi</span>' : '<span style="color:#067647">Valid</span>'}</td>
-            <td>${escapeHtml(row.error || row.server_error || (row.manual_intervention ? 'Jangan impor ulang. Hubungi administrator.' : 'Siap diimpor'))}</td>
+            <td>${escapeHtml(row.error || (row.manual_intervention ? `Jangan impor ulang. Hubungi administrator. ${row.server_error || ''}` : row.server_error || 'Siap diimpor'))}</td>
           </tr>
         `).join('');
         preview.innerHTML = parsedRows.length ? `
