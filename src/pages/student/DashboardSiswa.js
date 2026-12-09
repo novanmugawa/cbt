@@ -104,7 +104,7 @@ function getExamState(exam) {
     const start = parseDate(exam.startAt)?.getTime();
     const end = parseDate(exam.endAt)?.getTime();
 
-    if (['submitted', 'completed', 'graded', 'finished'].includes(exam.sessionStatus)) {
+    if (['submitted', 'auto_submitted', 'completed', 'graded', 'finished'].includes(exam.sessionStatus)) {
         return {
             key: 'completed',
             label: 'Selesai',
@@ -122,7 +122,7 @@ function getExamState(exam) {
         };
     }
 
-    if (['cancelled', 'canceled', 'archived'].includes(exam.status)) {
+    if (['cancelled', 'canceled', 'archived', 'completed'].includes(exam.status) || ['expired', 'locked'].includes(exam.sessionStatus)) {
         return {
             key: 'closed',
             label: 'Ditutup',
