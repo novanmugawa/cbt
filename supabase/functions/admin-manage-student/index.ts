@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const action = body.action as Action;
-    if (!["create", "update", "deactivate", "set_status"].includes(action)) {
+    if (!["create", "update", "deactivate", "set_status", "import"].includes(action)) {
       return withCors(errorResponse("Jenis operasi tidak valid.", 400), origin);
     }
 
