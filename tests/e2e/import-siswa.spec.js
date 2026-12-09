@@ -27,7 +27,7 @@ async function openImportPage(page) {
     }, { classData: klass });
 }
 async function uploadCsv(page, lines) {
-    const csv = ['NIS,Nama Lengkap,Kelas,Password', ...lines].join('\\n');
+    const csv = ['NIS,Nama Lengkap,Kelas,Password', ...lines].join(String.fromCharCode(10));
     await page.locator('#student-import-file').setInputFiles({
         name: 'siswa.csv',
         mimeType: 'text/csv',
