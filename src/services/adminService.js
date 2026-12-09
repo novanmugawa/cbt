@@ -186,7 +186,7 @@ export async function getAdminStudents(filters = {}) {
         }
 
         if (filters.search) {
-            query = query.or(`student_number.ilike.%${filters.search}%,profiles.full_name.ilike.%${filters.search}%,profiles.username.ilike.%${filters.search}%`);
+            query = query.ilike('student_number', `%${String(filters.search).replace(/[%_,]/g, '')}%`);
         }
 
         const { data, error } = await query
