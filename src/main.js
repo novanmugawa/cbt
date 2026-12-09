@@ -15,7 +15,7 @@ import {
     getMyProfile
 } from './services/authService.js';
 import {
-    getAvailableExams,
+    getStudentDashboardData,
     getExamDetail,
     startExam,
     submitExam,
@@ -38,6 +38,7 @@ const notificationContainer = document.getElementById('notification-container');
 let currentStudent = null;
 let currentProfile = null;
 let currentExams = [];
+let currentResults = [];
 let activeExam = null;
 let activeSession = null;
 
@@ -145,17 +146,29 @@ async function loadStudentDashboard() {
     pageContainer.innerHTML = '<div class="app-loading"><p>Memuat daftar ujian...</p></div>';
 
     try {
-        currentExams = await getAvailableExams();
+        const dashboardData = await getStudentDashboardData();
+        currentExams = dashboardData.exams;
+        currentResults = dashboardData.results;
+        if (dashboardData.student) {
+            currentStudent = {
+                ...currentStudent,
+                ...dashboardData.student,
+                class: { name: dashboardData.student.class_name },
+                class_name: dashboardData.student.class_name,
+                major: dashboardData.student.major
+            };
+        }
     } catch (error) {
         console.error('Gagal memuat daftar ujian:', error);
         currentExams = [];
+        currentResults = [];
         notify(error.message || 'Daftar ujian gagal dimuat. Tekan Perbarui untuk mencoba lagi.', 'error');
     }
 
     renderDashboardSiswa(pageContainer, {
         student: currentStudent,
         exams: currentExams,
-        results: [],
+        results: currentResults,
         onOpenExam: openExamConfirmation,
         onContinueExam: openExamConfirmation,
         onViewResult: () => notify('Halaman hasil ujian akan diaktifkan pada tahap integrasi hasil.', 'info'),
@@ -311,6 +324,7 @@ async function handleLogout() {
     currentStudent = null;
     currentProfile = null;
     currentExams = [];
+    currentResults = [];
     activeExam = null;
     activeSession = null;
     showHome();
