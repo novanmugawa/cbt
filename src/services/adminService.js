@@ -838,38 +838,3 @@ export async function getAdminDashboardData() {
         ].filter(Boolean)
     };
 }
-
-/**
- * Mengaktifkan atau menonaktifkan siswa.
- * Operasi dilakukan melalui Edge Function.
- */
-export async function toggleAdminStudentStatus(studentId, isActive) {
-    if (!studentId || typeof isActive !== 'boolean') {
-        return {
-            success: false,
-            message: 'ID siswa dan status aktif wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-toggle-student-status', {
-        student_id: studentId,
-        is_active: isActive
-    });
-}
-
-/**
- * Mengaktifkan atau menonaktifkan guru.
- */
-export async function toggleAdminTeacherStatus(profileId, isActive) {
-    if (!profileId || typeof isActive !== 'boolean') {
-        return {
-            success: false,
-            message: 'ID guru dan status aktif wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-toggle-teacher-status', {
-        profile_id: profileId,
-        is_active: isActive
-    });
-}
