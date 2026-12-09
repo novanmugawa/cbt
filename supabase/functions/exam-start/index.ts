@@ -172,13 +172,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (now.getTime() >= endsAt) {
-      return withCors(
-        errorResponse("Waktu pelaksanaan ujian telah berakhir.", 409),
-        origin,
-      );
-    }
-
     // Token disimpan sebagai SHA-256 hex pada exams.token_hash.
     if (exam.token_hash) {
       if (!token) {
@@ -225,6 +218,19 @@ Deno.serve(async (req: Request) => {
       console.error("Session lookup:", sessionError);
       return withCors(
         errorResponse("Gagal memeriksa sesi ujian.", 500),
+        origin,
+      );
+    }
+
+    // Peserta yang belum memulai tidak boleh masuk setelah jadwal ujian berakhir.
+    // Sesi in_progress tetap boleh dipulihkan agar jawaban IndexedDB dapat
+    // dikirim sebagai auto-submit; deadline sesi tetap ditegakkan oleh server.
+    if (
+      now.getTime() >= endsAt &&
+      (!session || session.status !== "in_progress")
+    ) {
+      return withCors(
+        errorResponse("Waktu pelaksanaan ujian telah berakhir.", 409),
         origin,
       );
     }
