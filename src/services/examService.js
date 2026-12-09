@@ -137,7 +137,11 @@ export async function syncExamStatus({
 
     return callFunction(FUNCTIONS.SYNC, {
         sessionId,
-        clientMetadata,
+        metadata: {
+            platform: clientMetadata.platform ?? 'unknown',
+            browser: clientMetadata.browser ?? 'unknown',
+            online: clientMetadata.online ?? navigator.onLine
+        },
         violations
     });
 }
@@ -169,17 +173,47 @@ export async function submitExam({
         throw new Error('Format jawaban tidak valid.');
     }
 
-    const normalizedAnswers = answers.map((answer) => {
-        if (!answer?.questionId) {
-            throw new Error('Ditemukan jawaban tanpa ID soal.');
-        }
+    const normalizedAnswers = answers
+        .map((answer) => {
+            const questionId = answer?.questionId ?? answer?.question_id;
+            if (!questionId) {
+                throw new Error('Ditemukan jawaban tanpa ID soal.');
+            }
 
-        return {
-            questionId: answer.questionId,
-            answerData: answer.answerData ?? null,
-            isDoubtful: Boolean(answer.isDoubtful)
-        };
-    });
+            let answerData = answer.answerData ?? answer.answer ?? null;
+
+            // HalamanUjian menyimpan pilihan PG sebagai UUID string
+            // dan jawaban esai sebagai teks biasa.
+            if (typeof answerData === 'string') {
+                const value = answerData.trim();
+
+                if (!value) {
+                    return null; // Soal belum dijawab.
+                }
+
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+                    .test(value);
+
+                answerData = isUuid
+                    ? { selected_option_id: value }
+                    : { text: value };
+            }
+
+            if (answerData === null || answerData === undefined) {
+                return null;
+            }
+
+            if (typeof answerData !== 'object' || Array.isArray(answerData)) {
+                throw new Error('Format isi jawaban tidak valid.');
+            }
+
+            return {
+                questionId,
+                answerData,
+                isDoubtful: Boolean(answer.isDoubtful)
+            };
+        })
+        .filter(Boolean);
 
     const data = await callFunction(FUNCTIONS.SUBMIT, {
         sessionId,
