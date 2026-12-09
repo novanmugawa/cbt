@@ -39,7 +39,7 @@ import {
     createAdminClass, updateAdminClass, deleteAdminClass,
     saveAdminSubject, deleteAdminSubject,
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
-    toggleAdminStudentStatus
+    toggleAdminStudentStatus, importAdminStudents
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -51,6 +51,7 @@ import {
 import { getViolations } from './services/violationService.js';
 
 import { renderDataSiswa } from './pages/admin/DataSiswa.js';
+import { renderImportSiswa } from './pages/admin/ImportSiswa.js';
 import { renderDataGuru } from './pages/admin/DataGuru.js';
 import { renderDataKelas } from './pages/admin/DataKelas.js';
 import { renderDataMapel } from './pages/admin/DataMapel.js';
@@ -465,6 +466,7 @@ async function loadStaffDashboard() {
 
 const STAFF_PAGE_ROLES = {
     'data-siswa': ['admin'],
+    'import-siswa': ['admin'],
     'data-guru': ['admin'],
     'data-kelas': ['admin'],
     'data-mapel': ['admin'],
@@ -539,12 +541,30 @@ async function handleStaffNavigation(page, params = {}) {
                     if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status akun siswa.');
                     await handleStaffNavigation(page);
                 },
-                onImport: () => staffActionNotice(),
+                onImport: () => handleStaffNavigation('import-siswa'),
                 onRefresh: () => handleStaffNavigation(page),
                 onBack
             });
             return;
         }
+        if (page === 'import-siswa') {
+            const classResult = await getAdminClasses({ limit: 200, active: true });
+            if (!classResult.success) throw new Error(classResult.message || 'Gagal mengambil daftar kelas.');
+            const cleanup = renderImportSiswa(pageContainer, {
+                classes: classResult.data || [],
+                onImport: async (rows) => {
+                    const response = await importAdminStudents(rows);
+                    if (!response?.success) throw new Error(response?.message || 'Layanan impor gagal.');
+                    return response;
+                },
+                onBack: () => handleStaffNavigation('data-siswa')
+            });
+            if (typeof cleanup === 'function') {
+                window.addEventListener('beforeunload', cleanup, { once: true });
+            }
+            return;
+        }
+
         if (page === 'data-guru') {
             const [teachers, subjects] = await Promise.all([getAdminTeachers(), getAdminSubjects()]);
             if (!teachers.success || !subjects.success) throw new Error(teachers.message || subjects.message || 'Gagal mengambil data guru.');
