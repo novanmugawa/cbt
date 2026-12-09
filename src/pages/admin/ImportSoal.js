@@ -178,7 +178,7 @@ const validateQuestions = questions => {
     }
 
     questions.forEach((question, index) => {
-        const duplicateKey = `${question.subject_id || ''}:${String(question.question_text || '').trim().toLocaleLowerCase('id-ID').replace(/\\s+/g, ' ')}`;
+        const duplicateKey = `${question.subject_id || ''}:${String(question.question_text || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ')}`;
         if (seen.has(duplicateKey)) {
             errors.push(`Soal ${index + 1}: duplikat soal ditemukan di dalam file.`);
         }
@@ -495,7 +495,9 @@ export const renderImportSoal = (target, {
         } catch (error) {
             errorsBox.innerHTML = `<div class="cbt-import-error">${escapeHTML(error.message || 'Gagal menyimpan soal.')}</div>`;
         } finally {
-            saveButton.disabled = true;
+            // Izinkan percobaan ulang setelah kegagalan jaringan/server.
+            // Jika ada baris gagal, pengguna perlu memvalidasi ulang sebelum retry.
+            saveButton.disabled = importedQuestions.length === 0 || importErrors.length > 0;
             saveButton.textContent = 'Import ke Bank Soal';
         }
     });
