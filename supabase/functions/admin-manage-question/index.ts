@@ -1,0 +1,164 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { handleCors, withCors } from "../_shared/cors.ts";
+import { errorResponse, successResponse } from "../_shared/response.ts";
+import { authenticateRequest } from "../_shared/auth.ts";
+
+type Action = "create" | "update" | "deactivate" | "set_status";
+const uuid = (value: unknown): value is string => typeof value === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const text = (value: unknown, max: number): string | null => {
+  if (typeof value !== "string") return null;
+  const result = value.trim();
+  return result.length > 0 && result.length <= max ? result : null;
+};
+const mediaValue = (value: unknown): { url: string } | null | undefined => {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || value.length > 2048) return undefined;
+  try {
+    const parsed = new URL(value);
+    if (!["http:", "https:"].includes(parsed.protocol)) return undefined;
+    return { url: parsed.toString() };
+  } catch { return undefined; }
+};
+
+Deno.serve(async (req: Request) => {
+  const cors = handleCors(req);
+  if (cors) return cors;
+  const origin = req.headers.get("origin");
+  try {
+    if (req.method !== "POST") return withCors(errorResponse("Metode tidak diizinkan.", 405), origin);
+    const auth = await authenticateRequest(req);
+    if (!auth?.profile || auth.profile.is_active === false ||
+        !["admin", "teacher"].includes(auth.profile.role)) {
+      return withCors(errorResponse("Hanya admin atau guru aktif yang dapat mengelola bank soal.", 403), origin);
+    }
+    const body = await req.json();
+    const action = body.action as Action;
+    if (!["create", "update", "deactivate", "set_status"].includes(action)) {
+      return withCors(errorResponse("Operasi bank soal tidak valid.", 400), origin);
+    }
+    const url = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !key) return withCors(errorResponse("Konfigurasi server belum lengkap.", 500), origin);
+    const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+
+    const questionId = body.question_id;
+    if (action !== "create" && !uuid(questionId)) {
+      return withCors(errorResponse("ID soal tidak valid.", 400), origin);
+    }
+
+    if (action === "deactivate" || action === "set_status") {
+      const isActive = action === "deactivate" ? false : body.is_active;
+      if (typeof isActive !== "boolean") return withCors(errorResponse("Status soal tidak valid.", 400), origin);
+      const { data: current, error: findError } = await db.from("questions")
+        .select("id,subject_id").eq("id", questionId).maybeSingle();
+      if (findError || !current) return withCors(errorResponse("Soal tidak ditemukan.", 404), origin);
+      const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, current.subject_id);
+      if (!allowed) return withCors(errorResponse("Anda tidak berwenang mengelola mata pelajaran ini.", 403), origin);
+      const { error } = await db.from("questions").update({ is_active: isActive }).eq("id", questionId);
+      if (error) return withCors(errorResponse("Gagal mengubah status soal.", 500), origin);
+      await writeAudit(db, auth.profile.id, action === "deactivate" ? "deactivate_question" : "change_question_status", questionId, { is_active: isActive });
+      return withCors(successResponse({ question_id: questionId, is_active: isActive }, "Status soal berhasil diperbarui."), origin);
+    }
+
+    const data = body.data || {};
+    const subjectId = data.subject_id;
+    const questionType = data.question_type === "mcq" ? "multiple_choice" : data.question_type;
+    const questionText = text(data.question_text, 10000);
+    const points = Number(data.points);
+    const questionMedia = mediaValue(data.question_media);
+    if (!uuid(subjectId) || !["multiple_choice", "essay"].includes(questionType) ||
+        !questionText || !Number.isFinite(points) || points <= 0 || points > 1000 ||
+        questionMedia === undefined) {
+      return withCors(errorResponse("Mata pelajaran, jenis soal, teks, media, atau bobot nilai tidak valid.", 400), origin);
+    }
+    const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, subjectId);
+    if (!allowed) return withCors(errorResponse("Anda tidak ditugaskan pada mata pelajaran ini.", 403), origin);
+
+    const options = Array.isArray(data.options) ? data.options : [];
+    if (questionType === "multiple_choice") {
+      const labels = ["A", "B", "C", "D", "E"];
+      if (options.length !== 5 || labels.some(label => !options.some((item: any) =>
+          item?.option_label === label && text(item.option_text, 1000))) ||
+          options.filter((item: any) => item?.is_correct === true).length !== 1) {
+        return withCors(errorResponse("Soal pilihan ganda harus memiliki pilihan A–E dan tepat satu kunci jawaban.", 400), origin);
+      }
+    }
+
+    const essayRubric = questionType === "essay" ? text(data.essay_rubric || "", 5000) : null;
+    if (action === "create") {
+      const { data: inserted, error } = await db.from("questions").insert({
+        subject_id: subjectId, question_type: questionType, question_text: questionText,
+        question_media: questionMedia, points, essay_rubric: essayRubric,
+        is_active: data.is_active !== false, created_by: auth.profile.id,
+      }).select("id").single();
+      if (error || !inserted) {
+        console.error("Question insert failed:", error);
+        return withCors(errorResponse("Gagal menyimpan soal.", 500), origin);
+      }
+      if (questionType === "multiple_choice") {
+        const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
+          question_id: inserted.id, option_label: item.option_label,
+          option_text: String(item.option_text).trim(), option_media: null,
+          is_correct: item.is_correct === true, sort_order: index + 1,
+        })));
+        if (optionError) {
+          await db.from("questions").delete().eq("id", inserted.id);
+          console.error("Question options insert failed:", optionError);
+          return withCors(errorResponse("Pilihan jawaban gagal disimpan. Soal yang baru dibuat telah dibatalkan.", 500), origin);
+        }
+      }
+      await writeAudit(db, auth.profile.id, "create_question", inserted.id, { subject_id: subjectId, question_type: questionType });
+      return withCors(successResponse({ question_id: inserted.id }, "Soal berhasil ditambahkan."), origin);
+    }
+
+    const { data: current, error: currentError } = await db.from("questions")
+      .select("id,subject_id").eq("id", questionId).maybeSingle();
+    if (currentError || !current) return withCors(errorResponse("Soal tidak ditemukan.", 404), origin);
+    const currentAllowed = await canManageSubject(db, auth.profile.id, auth.profile.role, current.subject_id);
+    if (!currentAllowed) return withCors(errorResponse("Anda tidak berwenang mengubah soal ini.", 403), origin);
+    const { data: used } = await db.from("exam_question_orders").select("session_id")
+      .eq("question_id", questionId).limit(1);
+    if (used?.length) {
+      return withCors(errorResponse("Soal sudah masuk sesi ujian. Untuk menjaga riwayat ujian, soal yang sudah digunakan tidak dapat diedit. Nonaktifkan dan buat salinan baru.", 409), origin);
+    }
+    const { error: updateError } = await db.from("questions").update({
+      subject_id: subjectId, question_type: questionType, question_text: questionText,
+      question_media: questionMedia, points, essay_rubric: essayRubric,
+      is_active: data.is_active !== false,
+    }).eq("id", questionId);
+    if (updateError) return withCors(errorResponse("Gagal memperbarui soal.", 500), origin);
+
+    const { error: clearError } = await db.from("question_options").delete().eq("question_id", questionId);
+    if (clearError) return withCors(errorResponse("Soal tersimpan, tetapi pilihan lama tidak dapat diperbarui. Periksa relasi ujian sebelum mencoba kembali.", 409), origin);
+    if (questionType === "multiple_choice") {
+      const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
+        question_id: questionId, option_label: item.option_label,
+        option_text: String(item.option_text).trim(), option_media: null,
+        is_correct: item.is_correct === true, sort_order: index + 1,
+      })));
+      if (optionError) return withCors(errorResponse("Soal tersimpan, tetapi pilihan jawaban gagal diperbarui.", 500), origin);
+    }
+    await writeAudit(db, auth.profile.id, "update_question", questionId, { subject_id: subjectId, question_type: questionType });
+    return withCors(successResponse({ question_id: questionId }, "Soal berhasil diperbarui."), origin);
+  } catch (error) {
+    console.error("admin-manage-question:", error);
+    return withCors(errorResponse("Terjadi kesalahan pada layanan bank soal.", 500), origin);
+  }
+});
+
+async function canManageSubject(db: any, profileId: string, role: string, subjectId: string): Promise<boolean> {
+  const { data: subject } = await db.from("subjects").select("id,is_active").eq("id", subjectId).maybeSingle();
+  if (!subject || subject.is_active === false) return false;
+  if (role === "admin") return true;
+  const { data } = await db.from("teacher_subjects").select("subject_id")
+    .eq("teacher_profile_id", profileId).eq("subject_id", subjectId).maybeSingle();
+  return Boolean(data);
+}
+
+async function writeAudit(db: any, actor: string, action: string, id: string, details: Record<string, unknown>) {
+  const { error } = await db.from("audit_logs").insert({
+    actor_profile_id: actor, action, entity_table: "questions", entity_id: id, details,
+  });
+  if (error) console.error("Question audit log failed:", error);
+}
