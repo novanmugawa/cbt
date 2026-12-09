@@ -47,6 +47,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const results: Array<Record<string, unknown>> = [];
+      const seenUsernames = new Set<string>();
       for (let index = 0; index < rows.length; index++) {
         const row = rows[index] || {};
         const studentNumber = textValue(row.nis ?? row.student_number, 50);
@@ -63,6 +64,12 @@ Deno.serve(async (req: Request) => {
             message: "NIS harus 4–30 karakter, nama dan kelas wajib valid, password 8–72 karakter." });
           continue;
         }
+        if (seenUsernames.has(username)) {
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false,
+            message: "NIS duplikat di dalam file impor." });
+          continue;
+        }
+        seenUsernames.add(username);
 
         const { data: klass } = await db.from("classes").select("id")
           .eq("id", classId).eq("is_active", true).maybeSingle();
