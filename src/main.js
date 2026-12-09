@@ -472,6 +472,8 @@ const STAFF_PAGE_ROLES = {
     'koreksi-esai': ['teacher'],
     'analisis-nilai': ['teacher'],
     'monitoring': ['admin', 'proctor'],
+    'monitoring-ujian': ['admin'],
+    'hasil-ujian': ['admin'],
     'monitoring-peserta': ['admin', 'proctor'],
     'detail-peserta': ['admin', 'proctor'],
     'riwayat-pelanggaran': ['admin', 'proctor']
@@ -558,7 +560,7 @@ async function handleStaffNavigation(page, params = {}) {
             renderAnalisisNilai(pageContainer, { results: resultData.results || [], exams, classes, onRefresh: () => handleStaffNavigation(page), onBack });
             return;
         }
-        if (page === 'monitoring' || page === 'monitoring-peserta') {
+        if (page === 'monitoring-ujian' || page === 'monitoring' || page === 'monitoring-peserta') {
             const result = await getMonitoringParticipants({ limit: 300 });
             if (!result.success) throw new Error(result.message || 'Gagal mengambil data monitoring.');
             renderMonitoringPeserta(pageContainer, {
@@ -573,7 +575,7 @@ async function handleStaffNavigation(page, params = {}) {
             const sessionId = typeof params === 'string' ? params : params.sessionId;
             const result = await getProctorParticipantDetail(sessionId);
             if (!result.success) throw new Error(result.message || 'Detail peserta tidak ditemukan.');
-            renderDetailPeserta(pageContainer, { participant: result.data?.participant || result.data, violations: result.data?.violations || [], answers: result.data?.answers || [], onBack: () => handleStaffNavigation('monitoring-peserta'), onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }) });
+            renderDetailPeserta(pageContainer, { participant: result.data, violations: result.data?.violations || [], answers: result.data?.answers || [], onBack: () => handleStaffNavigation('monitoring-peserta'), onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }) });
             return;
         }
         if (page === 'riwayat-pelanggaran') {
@@ -583,8 +585,25 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'import-soal') {
-            notify('Modul import soal tersedia, tetapi alur upload akan disambungkan pada tahap berikutnya.', 'info');
+            notify('Modul import soal akan diaktifkan setelah endpoint import yang aman divalidasi.', 'info');
             onBack();
+            return;
+        }
+        if (page === 'hasil-ujian') {
+            pageContainer.innerHTML = `
+                <section class="welcome-section">
+                    <div class="welcome-card">
+                        <div class="welcome-text">
+                            <span class="welcome-label">HASIL ASESMEN</span>
+                            <h2>Rekap hasil ujian</h2>
+                            <p>Modul rekap dan ekspor hasil khusus Admin sedang disiapkan. Guru dapat membuka analisis nilai melalui dashboard Guru.</p>
+                        </div>
+                        <div class="login-options">
+                            <button type="button" id="btn-result-back" class="btn btn-primary">Kembali ke Dashboard</button>
+                        </div>
+                    </div>
+                </section>`;
+            document.getElementById('btn-result-back')?.addEventListener('click', onBack);
             return;
         }
     } catch (error) {
