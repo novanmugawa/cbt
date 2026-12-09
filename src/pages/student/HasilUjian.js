@@ -412,7 +412,7 @@ export function renderHasilUjian(target, {
                                 <strong>Nilai Akhir</strong>
                                 <small>
                                     ${canShowFinalScore
-                                        ? 'Seluruh penilaian telah selesai'
+                                        ? (result.maxScore !== null ? `Nilai maksimum: ${formatScore(result.maxScore)}` : 'Seluruh penilaian telah selesai')
                                         : 'Nilai akhir belum dapat ditampilkan'}
                                 </small>
                             </div>
