@@ -1,258 +1,344 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { authenticateRequest } from '../_shared/auth.ts';
-import { handleCors, getCorsHeaders } from '../_shared/cors.ts';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authenticateRequest } from "../_shared/auth.ts";
+import {
+  getCorsHeaders,
+  handleCors,
+} from "../_shared/cors.ts";
 
-interface SyncRequest {
-    sessionId: string;
-}
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get(
+  "SUPABASE_SERVICE_ROLE_KEY",
+)!;
 
-function respond(
-    body: Record<string, unknown>,
-    status: number,
-    origin: string | null
-): Response {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: {
-            ...getCorsHeaders(origin),
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store'
-        }
-    });
-}
+const supabaseAdmin = createClient(
+  SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  },
+);
 
-function getAdminClient() {
-    const url = Deno.env.get('SUPABASE_URL');
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-
-    if (!url || !key) {
-        throw new Error('Konfigurasi database server belum lengkap.');
-    }
-
-    return createClient(url, key, {
-        auth: {
-            persistSession: false,
-            autoRefreshToken: false
-        }
-    });
+function jsonResponse(
+  data: Record<string, unknown>,
+  status: number,
+  origin: string | null,
+) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...getCorsHeaders(origin ?? ""),
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 Deno.serve(async (req: Request) => {
-    const origin = req.headers.get('origin');
+  const origin = req.headers.get("origin");
 
-    const corsResponse = handleCors(req);
-    if (corsResponse) return corsResponse;
+  if (req.method === "OPTIONS") {
+    return handleCors(req);
+  }
 
-    if (req.method !== 'POST') {
-        return respond({
-            success: false,
-            message: 'Metode HTTP tidak diizinkan.'
-        }, 405, origin);
+  if (req.method !== "POST") {
+    return jsonResponse(
+      { success: false, message: "Metode tidak diizinkan." },
+      405,
+      origin,
+    );
+  }
+
+  try {
+    // 1. Verifikasi token login peserta
+    const auth = await authenticateRequest(req);
+
+    if (!auth?.user || !auth?.profile) {
+      return jsonResponse(
+        { success: false, message: "Sesi login tidak valid." },
+        401,
+        origin,
+      );
     }
 
-    try {
-        // 1. Autentikasi peserta.
-        const auth = await authenticateRequest(req);
-
-        if (!auth.success || !auth.user) {
-            return respond({
-                success: false,
-                message: auth.error || 'Sesi login tidak valid.'
-            }, auth.status || 401, origin);
-        }
-
-        if (auth.user.role !== 'student') {
-            return respond({
-                success: false,
-                message: 'Akses hanya untuk peserta ujian.'
-            }, 403, origin);
-        }
-
-        // 2. Validasi input.
-        const input = await req.json() as SyncRequest;
-
-        if (
-            !input ||
-            typeof input.sessionId !== 'string' ||
-            !/^[0-9a-f-]{36}$/i.test(input.sessionId)
-        ) {
-            return respond({
-                success: false,
-                message: 'ID sesi tidak valid.'
-            }, 422, origin);
-        }
-
-        const db = getAdminClient();
-
-        // 3. Cari identitas siswa.
-        const { data: student, error: studentError } = await db
-            .from('students')
-            .select('id, is_active')
-            .eq('profile_id', auth.user.id)
-            .maybeSingle();
-
-        if (studentError) throw studentError;
-
-        if (!student || student.is_active === false) {
-            return respond({
-                success: false,
-                message: 'Akun peserta tidak aktif.'
-            }, 403, origin);
-        }
-
-        // 4. Ambil sesi yang dimiliki peserta.
-        const { data: session, error: sessionError } = await db
-            .from('exam_sessions')
-            .select(`
-                id,
-                exam_id,
-                student_id,
-                started_at,
-                ends_at,
-                status,
-                violation_count
-            `)
-            .eq('id', input.sessionId)
-            .eq('student_id', student.id)
-            .maybeSingle();
-
-        if (sessionError) throw sessionError;
-
-        if (!session) {
-            return respond({
-                success: false,
-                message: 'Sesi ujian tidak ditemukan.'
-            }, 404, origin);
-        }
-
-        // 5. Periksa status sesi.
-        if (session.status !== 'in_progress') {
-            return respond({
-                success: false,
-                message: 'Sesi ujian tidak lagi aktif.',
-                sessionStatus: session.status
-            }, 409, origin);
-        }
-
-        // 6. Periksa batas waktu menggunakan jam server.
-        const now = new Date();
-        const deadline = new Date(session.ends_at);
-
-        if (!Number.isFinite(deadline.getTime())) {
-            throw new Error('Batas waktu sesi tidak valid.');
-        }
-
-        if (now.getTime() >= deadline.getTime()) {
-            const { error: expireError } = await db
-                .from('exam_sessions')
-                .update({
-                    status: 'expired'
-                })
-                .eq('id', session.id)
-                .eq('status', 'in_progress');
-
-            if (expireError) throw expireError;
-
-            return respond({
-                success: false,
-                expired: true,
-                message: 'Waktu ujian telah habis.',
-                sessionStatus: 'expired',
-                serverTime: now.toISOString(),
-                deadline: session.ends_at
-            }, 409, origin);
-        }
-
-        // 7. Periksa apakah ujian masih aktif.
-        const { data: exam, error: examError } = await db
-            .from('exams')
-            .select('id, is_active, end_time')
-            .eq('id', session.exam_id)
-            .maybeSingle();
-
-        if (examError) throw examError;
-
-        if (!exam || exam.is_active === false) {
-            return respond({
-                success: false,
-                message: 'Ujian telah dinonaktifkan oleh administrator.',
-                sessionStatus: 'blocked'
-            }, 403, origin);
-        }
-
-        // Jika jadwal ujian berakhir lebih dahulu daripada
-        // batas waktu sesi, ujian harus dihentikan.
-        const examEnd = new Date(exam.end_time).getTime();
-
-        if (
-            Number.isFinite(examEnd) &&
-            now.getTime() >= examEnd
-        ) {
-            const { error: expireError } = await db
-                .from('exam_sessions')
-                .update({
-                    status: 'expired'
-                })
-                .eq('id', session.id)
-                .eq('status', 'in_progress');
-
-            if (expireError) throw expireError;
-
-            return respond({
-                success: false,
-                expired: true,
-                message: 'Jadwal ujian telah berakhir.',
-                sessionStatus: 'expired',
-                serverTime: now.toISOString()
-            }, 409, origin);
-        }
-
-        // 8. Perbarui heartbeat.
-        // Kolom last_heartbeat_at harus tersedia di migration.
-        const { error: heartbeatError } = await db
-            .from('exam_sessions')
-            .update({
-                last_heartbeat_at: now.toISOString(),
-                last_seen: now.toISOString()
-            })
-            .eq('id', session.id)
-            .eq('status', 'in_progress');
-
-        if (heartbeatError) throw heartbeatError;
-
-        // 9. Hitung sisa waktu berdasarkan jam server.
-        const remainingMilliseconds =
-            deadline.getTime() - now.getTime();
-
-        const remainingSeconds = Math.max(
-            0,
-            Math.floor(remainingMilliseconds / 1000)
-        );
-
-        // 10. Kirim status sesi.
-        return respond({
-            success: true,
-            message: 'Sinkronisasi berhasil.',
-            session: {
-                id: session.id,
-                exam_id: session.exam_id,
-                status: session.status,
-                started_at: session.started_at,
-                deadline: session.ends_at,
-                violation_count: session.violation_count || 0
-            },
-            serverTime: now.toISOString(),
-            remainingSeconds,
-            heartbeatInterval: 20
-        }, 200, origin);
-
-    } catch (error) {
-        console.error('[EXAM SYNC ERROR]', error);
-
-        return respond({
-            success: false,
-            message: 'Sinkronisasi gagal. Periksa koneksi internet Anda.'
-        }, 500, origin);
+    if (auth.profile.role !== "student") {
+      return jsonResponse(
+        { success: false, message: "Akses khusus peserta ujian." },
+        403,
+        origin,
+      );
     }
+
+    // 2. Ambil data permintaan
+    const body = await req.json().catch(() => null);
+
+    if (!body || typeof body.sessionId !== "string") {
+      return jsonResponse(
+        { success: false, message: "ID sesi ujian tidak valid." },
+        400,
+        origin,
+      );
+    }
+
+    const sessionId = body.sessionId.trim();
+
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        .test(sessionId)
+    ) {
+      return jsonResponse(
+        { success: false, message: "Format ID sesi tidak valid." },
+        400,
+        origin,
+      );
+    }
+
+    // Metadata dibatasi agar tidak menerima data berlebihan.
+    const metadata =
+      body.metadata && typeof body.metadata === "object"
+        ? body.metadata
+        : {};
+
+    const safeMetadata = {
+      platform: String(metadata.platform ?? "unknown").slice(0, 50),
+      browser: String(metadata.browser ?? "unknown").slice(0, 50),
+      online: metadata.online !== false,
+    };
+
+    // 3. Cari identitas siswa berdasarkan profile login
+    const { data: student, error: studentError } =
+      await supabaseAdmin
+        .from("students")
+        .select("id, profile_id, is_active")
+        .eq("profile_id", auth.user.id)
+        .maybeSingle();
+
+    if (studentError || !student || !student.is_active) {
+      return jsonResponse(
+        { success: false, message: "Data peserta tidak ditemukan atau tidak aktif." },
+        403,
+        origin,
+      );
+    }
+
+    // 4. Ambil sesi ujian dan pastikan sesi milik peserta
+    const { data: session, error: sessionError } =
+      await supabaseAdmin
+        .from("exam_sessions")
+        .select(`
+          id,
+          exam_id,
+          student_id,
+          status,
+          started_at,
+          deadline_at,
+          submitted_at,
+          last_heartbeat_at,
+          locked_at,
+          violation_count
+        `)
+        .eq("id", sessionId)
+        .eq("student_id", student.id)
+        .maybeSingle();
+
+    if (sessionError) {
+      console.error("Session lookup error:", sessionError);
+
+      return jsonResponse(
+        { success: false, message: "Gagal memeriksa sesi ujian." },
+        500,
+        origin,
+      );
+    }
+
+    if (!session) {
+      return jsonResponse(
+        { success: false, message: "Sesi ujian tidak ditemukan." },
+        404,
+        origin,
+      );
+    }
+
+    // 5. Pastikan sesi masih dapat digunakan
+    if (
+      session.status === "submitted" ||
+      session.status === "auto_submitted" ||
+      session.status === "cancelled"
+    ) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "SESSION_FINISHED",
+          message: "Ujian telah selesai atau dibatalkan.",
+          status: session.status,
+        },
+        409,
+        origin,
+      );
+    }
+
+    if (session.status === "locked") {
+      return jsonResponse(
+        {
+          success: false,
+          code: "SESSION_LOCKED",
+          message: "Sesi ujian terkunci. Hubungi proktor.",
+          status: session.status,
+        },
+        423,
+        origin,
+      );
+    }
+
+    // 6. Periksa deadline menggunakan waktu server
+    const now = new Date();
+    const deadline = new Date(session.deadline_at);
+    const remainingMs = deadline.getTime() - now.getTime();
+
+    if (remainingMs <= 0) {
+      const { error: expireError } = await supabaseAdmin
+        .from("exam_sessions")
+        .update({
+          status: "expired",
+          updated_at: now.toISOString(),
+        })
+        .eq("id", session.id)
+        .eq("status", "started");
+
+      if (expireError) {
+        console.error("Expire session error:", expireError);
+      }
+
+      return jsonResponse(
+        {
+          success: false,
+          code: "TIME_EXPIRED",
+          message: "Waktu ujian telah berakhir.",
+          status: "expired",
+          remainingSeconds: 0,
+          shouldSubmit: true,
+        },
+        409,
+        origin,
+      );
+    }
+
+    // 7. Periksa status ujian
+    const { data: exam, error: examError } =
+      await supabaseAdmin
+        .from("exams")
+        .select("id, status, ends_at")
+        .eq("id", session.exam_id)
+        .maybeSingle();
+
+    if (examError || !exam) {
+      console.error("Exam lookup error:", examError);
+
+      return jsonResponse(
+        { success: false, message: "Data ujian tidak ditemukan." },
+        404,
+        origin,
+      );
+    }
+
+    if (exam.status !== "published" && exam.status !== "active") {
+      return jsonResponse(
+        {
+          success: false,
+          code: "EXAM_NOT_ACTIVE",
+          message: "Ujian sedang tidak aktif.",
+        },
+        409,
+        origin,
+      );
+    }
+
+    // 8. Perbarui heartbeat sesi
+    const nowIso = now.toISOString();
+
+    const { error: sessionUpdateError } =
+      await supabaseAdmin
+        .from("exam_sessions")
+        .update({
+          last_heartbeat_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq("id", session.id)
+        .eq("student_id", student.id)
+        .eq("status", "started");
+
+    if (sessionUpdateError) {
+      console.error("Session heartbeat update error:", sessionUpdateError);
+
+      return jsonResponse(
+        { success: false, message: "Gagal memperbarui aktivitas ujian." },
+        500,
+        origin,
+      );
+    }
+
+    // 9. Simpan status koneksi peserta
+    const { error: heartbeatError } = await supabaseAdmin
+      .from("session_heartbeats")
+      .upsert(
+        {
+          session_id: session.id,
+          last_seen_at: nowIso,
+          connection_state: safeMetadata.online ? "online" : "offline",
+          client_metadata: safeMetadata,
+        },
+        {
+          onConflict: "session_id",
+        },
+      );
+
+    if (heartbeatError) {
+      console.error("Heartbeat table update error:", heartbeatError);
+
+      return jsonResponse(
+        { success: false, message: "Gagal menyimpan heartbeat peserta." },
+        500,
+        origin,
+      );
+    }
+
+    // 10. Hitung sisa waktu berdasarkan deadline database
+    const remainingSeconds = Math.max(
+      0,
+      Math.ceil(remainingMs / 1000),
+    );
+
+    return jsonResponse(
+      {
+        success: true,
+        message: "Sinkronisasi berhasil.",
+        data: {
+          sessionId: session.id,
+          status: session.status,
+          serverTime: nowIso,
+          deadlineAt: session.deadline_at,
+          remainingSeconds,
+          violationCount: session.violation_count,
+          maxViolations: 3,
+          shouldSubmit: false,
+        },
+      },
+      200,
+      origin,
+    );
+  } catch (error) {
+    console.error("Exam sync error:", error);
+
+    return jsonResponse(
+      {
+        success: false,
+        message: "Terjadi kesalahan saat sinkronisasi ujian.",
+      },
+      500,
+      origin,
+    );
+  }
 });
