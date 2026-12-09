@@ -66,7 +66,7 @@ BEGIN
   SELECT id INTO v_class_id
   FROM public.classes
   WHERE id = p_class_id AND is_active = TRUE
-  FOR KEY SHARE;
+  FOR SHARE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Kelas tidak ditemukan atau tidak aktif.'
