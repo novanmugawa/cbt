@@ -195,7 +195,7 @@ async function openExamResult(resultSummary) {
                     subject_name: result.subject_name
                 },
                 result: {
-                    status: result.essay_graded ? 'graded' : 'grading',
+                    status: result.essay_graded ? 'graded' : 'submitted',
                     mcq_score: result.mcq_score,
                     objective_score: result.mcq_score,
                     essay_score: result.essay_score,
