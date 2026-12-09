@@ -22,9 +22,25 @@ function getAdminClient() {
   });
 }
 
-async function countRows(client: ReturnType<typeof createClient>, table: string, filters: Array<[string, unknown]> = []) {
+async function countRows(client: any, table: string, filters: Array<[string, unknown]> = []) {
   let query = client.from(table).select("id", { count: "exact", head: true });
   for (const [column, value] of filters) query = query.eq(column, value);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countPendingEssays(client: any, examIds?: string[]) {
+  let query = client
+    .from("exam_answers")
+    .select("id,exam_sessions!inner(exam_id),exam_question_orders!inner(questions!inner(question_type))", {
+      count: "exact",
+      head: true,
+    })
+    .eq("exam_question_orders.questions.question_type", "essay")
+    .is("graded_at", null);
+
+  if (examIds?.length) query = query.in("exam_sessions.exam_id", examIds);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
@@ -88,7 +104,7 @@ Deno.serve(async (req: Request) => {
         countRows(client, "exam_sessions", [["status", "submitted"]]),
         countRows(client, "exam_violations"),
         countRows(client, "exam_results"),
-        countRows(client, "exam_answers", [["is_correct", null]]),
+        countPendingEssays(client),
         client.from("exams").select("id,title,status,starts_at,ends_at").order("created_at", { ascending: false }).limit(6),
       ]);
 
@@ -151,9 +167,9 @@ Deno.serve(async (req: Request) => {
 
         const { data: essays, error: essayError } = await client
           .from("exam_answers")
-          .select("id,session_id,exam_sessions!inner(exam_id,students!inner(profiles(full_name),classes(name))),questions!inner(question_type,question_text)")
+          .select("id,session_id,exam_sessions!inner(exam_id,students!inner(profiles(full_name),classes(name)),exams(title,subjects(name))),exam_question_orders!inner(questions!inner(question_type))")
           .in("exam_sessions.exam_id", examIds)
-          .eq("questions.question_type", "essay")
+          .eq("exam_question_orders.questions.question_type", "essay")
           .is("graded_at", null)
           .limit(10);
         if (essayError) throw essayError;
@@ -162,8 +178,8 @@ Deno.serve(async (req: Request) => {
           session_id: row.session_id,
           student_name: row.exam_sessions?.students?.profiles?.full_name || "Peserta",
           class_name: row.exam_sessions?.students?.classes?.name || "",
-          exam_title: "",
-          subject_name: "",
+          exam_title: row.exam_sessions?.exams?.title || "",
+          subject_name: row.exam_sessions?.exams?.subjects?.name || "",
         }));
       }
 
