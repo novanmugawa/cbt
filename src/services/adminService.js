@@ -243,12 +243,9 @@ export async function getAdminClasses(filters = {}) {
             .select(`
                 id,
                 name,
-                grade,
+                grade_level,
                 major,
-                academic_year,
-                capacity,
                 is_active,
-                created_at,
                 students(id)
             `);
 
@@ -591,29 +588,37 @@ export async function deleteAdminStudent(studentId) {
  * Membuat kelas.
  */
 export async function createAdminClass(payload) {
-    return invokeAdminFunction('admin-create-class', payload);
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'create', data: {
+            name: payload.name,
+            grade_level: payload.grade_level ?? payload.grade,
+            major: payload.major,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Memperbarui kelas.
  */
-export async function updateAdminClass(payload) {
-    return invokeAdminFunction('admin-update-class', payload);
+export async function updateAdminClass(classId, payload) {
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'update', class_id: classId, data: {
+            name: payload.name,
+            grade_level: payload.grade_level ?? payload.grade,
+            major: payload.major,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Menghapus kelas.
  */
 export async function deleteAdminClass(classId) {
-    if (!classId) {
-        return {
-            success: false,
-            message: 'ID kelas wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-class', {
-        class_id: classId
+    if (!classId) return { success: false, message: 'ID kelas wajib diisi.' };
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'delete', class_id: classId
     });
 }
 
@@ -621,22 +626,26 @@ export async function deleteAdminClass(classId) {
  * Membuat atau memperbarui mata pelajaran.
  */
 export async function saveAdminSubject(payload) {
-    return invokeAdminFunction('admin-save-subject', payload);
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'subject',
+        action: payload.id ? 'update' : 'create',
+        subject_id: payload.id,
+        data: {
+            name: payload.name,
+            subject_code: payload.subject_code ?? payload.code,
+            description: payload.description,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Menghapus mata pelajaran.
  */
 export async function deleteAdminSubject(subjectId) {
-    if (!subjectId) {
-        return {
-            success: false,
-            message: 'ID mata pelajaran wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-subject', {
-        subject_id: subjectId
+    if (!subjectId) return { success: false, message: 'ID mata pelajaran wajib diisi.' };
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'subject', action: 'delete', subject_id: subjectId
     });
 }
 
