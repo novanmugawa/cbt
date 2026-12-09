@@ -295,70 +295,43 @@ export async function getAdminClasses(filters = {}) {
 export async function getAdminTeachers() {
     try {
         const client = getClient();
-
         const { data, error } = await client
-            .from('teacher_subjects')
+            .from('teachers')
             .select(`
-                teacher_profile_id,
-                subject_id,
-                profiles!teacher_subjects_teacher_profile_id_fkey (
-                    id,
-                    username,
-                    full_name,
-                    role,
-                    is_active
+                id,
+                profile_id,
+                employee_number,
+                is_active,
+                profiles!teachers_profile_id_fkey (
+                    id, username, full_name, role, is_active
                 ),
-                subjects (
-                    id,
-                    subject_code,
-                    name
+                teacher_subjects (
+                    subject_id,
+                    subjects (id, subject_code, name)
                 )
             `)
-            .order('teacher_profile_id');
-
+            .order('created_at', { ascending: false });
         if (error) throw error;
-
-        const teacherMap = new Map();
-
-        (data || []).forEach(item => {
-            const teacher = item.profiles;
-
-            if (!teacher || teacher.role !== 'teacher') return;
-
-            if (!teacherMap.has(teacher.id)) {
-                teacherMap.set(teacher.id, {
-                    id: teacher.id,
-                    profile_id: teacher.id,
-                    username: teacher.username,
-                    full_name: teacher.full_name,
-                    email: '',
-                    phone: '',
-                    is_active: teacher.is_active,
-                    subjects: []
-                });
-            }
-
-            if (item.subjects) {
-                teacherMap.get(teacher.id).subjects.push({
-                    id: item.subjects.id,
-                    code: item.subjects.subject_code,
-                    name: item.subjects.name
-                });
-            }
+        const teachers = (data || []).map(item => {
+            const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
+            return {
+                id: item.id,
+                profile_id: item.profile_id,
+                full_name: profile?.full_name || '',
+                username: profile?.username || '',
+                email: profile?.username || '',
+                nip: item.employee_number || '',
+                is_active: item.is_active && profile?.is_active !== false,
+                subjects: (item.teacher_subjects || []).map(link => {
+                    const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
+                    return subject ? { id: subject.id, code: subject.subject_code, name: subject.name } : null;
+                }).filter(Boolean)
+            };
         });
-
-        return {
-            success: true,
-            data: [...teacherMap.values()]
-        };
+        return { success: true, data: teachers };
     } catch (error) {
         console.error('getAdminTeachers:', error);
-
-        return {
-            success: false,
-            message: errorMessage(error),
-            data: []
-        };
+        return { success: false, message: errorMessage(error), data: [] };
     }
 }
 
@@ -552,6 +525,56 @@ async function invokeAdminFunction(functionName, payload = {}) {
             data: null
         };
     }
+}
+
+/**
+ * Membuat dan mengelola akun guru melalui Edge Function tepercaya.
+ */
+export async function createAdminTeacher(payload) {
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'create',
+        data: {
+            full_name: payload.full_name,
+            nip: payload.nip,
+            email: payload.email,
+            password: payload.password,
+            subject_ids: payload.subject_ids || [],
+            is_active: payload.is_active !== false
+        }
+    });
+}
+
+export async function updateAdminTeacher(teacherId, payload) {
+    if (!teacherId) return { success: false, message: 'ID guru wajib diisi.' };
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'update',
+        teacher_id: teacherId,
+        data: {
+            full_name: payload.full_name,
+            nip: payload.nip,
+            email: payload.email,
+            subject_ids: payload.subject_ids || []
+        }
+    });
+}
+
+export async function deleteAdminTeacher(teacherId) {
+    if (!teacherId) return { success: false, message: 'ID guru wajib diisi.' };
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'deactivate',
+        teacher_id: teacherId
+    });
+}
+
+export async function toggleAdminTeacherStatus(teacherId, isActive) {
+    if (!teacherId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID guru dan status aktif wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'set_status',
+        teacher_id: teacherId,
+        is_active: isActive
+    });
 }
 
 /**
