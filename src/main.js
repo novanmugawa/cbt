@@ -84,6 +84,7 @@ let currentExams = [];
 let currentResults = [];
 let activeExam = null;
 let activeSession = null;
+let importSiswaCleanup = null;
 
 function notify(message, type = 'info') {
     if (notificationContainer) {
@@ -490,6 +491,10 @@ function staffActionNotice() {
 }
 
 async function handleStaffNavigation(page, params = {}) {
+    if (importSiswaCleanup) {
+        importSiswaCleanup();
+        importSiswaCleanup = null;
+    }
     const role = currentProfile?.role;
     const allowedRoles = STAFF_PAGE_ROLES[page];
 
@@ -550,7 +555,7 @@ async function handleStaffNavigation(page, params = {}) {
         if (page === 'import-siswa') {
             const classResult = await getAdminClasses({ limit: 200, active: true });
             if (!classResult.success) throw new Error(classResult.message || 'Gagal mengambil daftar kelas.');
-            const cleanup = renderImportSiswa(pageContainer, {
+            importSiswaCleanup = renderImportSiswa(pageContainer, {
                 classes: classResult.data || [],
                 onImport: async (rows) => {
                     const response = await importAdminStudents(rows);
@@ -559,9 +564,6 @@ async function handleStaffNavigation(page, params = {}) {
                 },
                 onBack: () => handleStaffNavigation('data-siswa')
             });
-            if (typeof cleanup === 'function') {
-                window.addEventListener('beforeunload', cleanup, { once: true });
-            }
             return;
         }
 
