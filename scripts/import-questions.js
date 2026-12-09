@@ -1,5 +1,6 @@
 
-import * as XLSX from "xlsx";
+import { readSheet } from "read-excel-file/node";
+import writeExcelFile from "write-excel-file/node";
 
 /**
  * CBT ASTS - Import Soal Excel
@@ -149,39 +150,25 @@ export async function readQuestionExcel(file) {
 
   const extension = file.name.split(".").pop().toLowerCase();
 
-  if (!["xlsx", "xls"].includes(extension)) {
-    throw new Error("Format file harus XLSX atau XLS.");
+  if (extension !== "xlsx") {
+    throw new Error("Format file harus XLSX. File XLS lama perlu disimpan ulang sebagai XLSX.");
   }
 
-  const buffer = await file.arrayBuffer();
-
-  const workbook = XLSX.read(buffer, {
-    type: "array",
-    cellDates: false,
-  });
-
-  const sheetName = workbook.SheetNames.includes("Soal")
-    ? "Soal"
-    : workbook.SheetNames[0];
-
-  if (!sheetName) {
-    throw new Error("Sheet Excel tidak ditemukan.");
+  const sheetRows = await readSheet(file);
+  if (sheetRows.length < 2) {
+    throw new Error("File Excel tidak memiliki data soal.");
   }
 
-  const worksheet = workbook.Sheets[sheetName];
-
-  const rows = XLSX.utils.sheet_to_json(worksheet, {
-    defval: "",
-    raw: false,
-  });
+  const columns = sheetRows[0].map((key) => clean(key).toLowerCase());
+  const rows = sheetRows.slice(1)
+    .filter((cells) => cells.some((value) => clean(value) !== ""))
+    .map((cells) => Object.fromEntries(
+      columns.map((column, index) => [column, cells[index] ?? ""]).filter(([column]) => column)
+    ));
 
   if (rows.length === 0) {
     throw new Error("File Excel tidak memiliki data soal.");
   }
-
-  const columns = Object.keys(rows[0]).map((key) =>
-    key.trim().toLowerCase()
-  );
 
   const missingColumns = REQUIRED_COLUMNS.filter(
     (column) => !columns.includes(column),
@@ -276,40 +263,16 @@ export async function uploadQuestions(
 /**
  * Membuat template Excel kosong.
  */
-export function downloadQuestionTemplate() {
+export async function downloadQuestionTemplate() {
   const headers = [
-    {
-      tipe: "pg",
-      pertanyaan: "Contoh pertanyaan pilihan ganda",
-      media_soal: "",
-      poin: 2,
-      pilihan_a: "Pilihan A",
-      pilihan_b: "Pilihan B",
-      pilihan_c: "Pilihan C",
-      pilihan_d: "Pilihan D",
-      pilihan_e: "Pilihan E",
-      kunci: "A",
-      rubrik: "",
-    },
-    {
-      tipe: "esai",
-      pertanyaan: "Contoh pertanyaan esai",
-      media_soal: "",
-      poin: 10,
-      pilihan_a: "",
-      pilihan_b: "",
-      pilihan_c: "",
-      pilihan_d: "",
-      pilihan_e: "",
-      kunci: "",
-      rubrik: "Penilaian berdasarkan ketepatan dan kelengkapan jawaban.",
-    },
+    "tipe", "pertanyaan", "media_soal", "poin",
+    "pilihan_a", "pilihan_b", "pilihan_c", "pilihan_d", "pilihan_e",
+    "kunci", "rubrik",
   ];
-
-  const worksheet = XLSX.utils.json_to_sheet(headers);
-  const workbook = XLSX.utils.book_new();
-
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Soal");
-
-  XLSX.writeFile(workbook, "Template_Import_Soal_CBT_ASTS.xlsx");
+  const rows = [
+    ["pg", "Contoh pertanyaan pilihan ganda", "", 2, "Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D", "Pilihan E", "A", ""],
+    ["esai", "Contoh pertanyaan esai", "", 10, "", "", "", "", "", "", "Penilaian berdasarkan ketepatan dan kelengkapan jawaban."],
+  ];
+  await writeExcelFile([{ sheet: "Soal", data: [headers, ...rows] }])
+    .toFile("Template_Import_Soal_CBT_ASTS.xlsx");
 }
