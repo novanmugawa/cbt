@@ -104,7 +104,7 @@ export function renderDataGuru(target, {
                 <td>
                     <div class="cbt-teacher-subject-list">
                         ${teacher.subjects.length
-                            ? teacher.subjects.map(name => `<span>${escapeHTML(name)}</span>`).join('')
+                            ? teacher.subjects.map(item => `<span>${escapeHTML(typeof item === 'string' ? item : item.name)}</span>`).join('')
                             : '<small class="cbt-teacher-muted">Belum ditentukan</small>'}
                     </div>
                 </td>
