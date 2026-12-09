@@ -368,18 +368,59 @@ Deno.serve(async (req: Request) => {
       }
       if (!klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
 
-      const { error: profileError } = await db.from("profiles").update({ full_name: fullName }).eq("id", current.profile_id);
-      if (profileError) return withCors(errorResponse("Gagal memperbarui nama siswa.", 500), origin);
-      const { data: student, error } = await db.from("students").update({ class_id: classId }).eq("id", current.id)
+      const { data: student, error: studentUpdateError } = await db.from("students")
+        .update({ class_id: classId }).eq("id", current.id)
         .select("id,profile_id,student_number,class_id,is_active").single();
-      if (error) return withCors(errorResponse("Gagal memperbarui kelas siswa.", 500), origin);
+      if (studentUpdateError || !student) {
+        console.error("Student class update error:", studentUpdateError);
+        return withCors(errorResponse("Gagal memperbarui kelas siswa.", 500), origin);
+      }
+
+      const { data: profile, error: profileError } = await db.from("profiles")
+        .update({ full_name: fullName }).eq("id", current.profile_id).select("id").maybeSingle();
+      if (profileError || !profile) {
+        const { error: rollbackError } = await db.from("students")
+          .update({ class_id: current.class_id }).eq("id", current.id);
+        if (rollbackError) {
+          console.error("Student update compensation failed:", {
+            studentId: current.id, failedResource: "students.class_id", code: rollbackError.code,
+          });
+          return withCors(errorResponse(
+            "Perubahan nama gagal dan pemulihan kelas tidak berhasil. Jangan ulangi perubahan; hubungi administrator.",
+            500,
+          ), origin);
+        }
+        console.error("Student profile name update error:", profileError);
+        return withCors(errorResponse("Gagal memperbarui nama siswa. Perubahan kelas telah dibatalkan.", 500), origin);
+      }
       updated = student;
     } else {
       const isActive = action === "set_status" ? body.is_active : false;
       if (typeof isActive !== "boolean") return withCors(errorResponse("Status aktif tidak valid.", 400), origin);
-      const { error: studentError } = await db.from("students").update({ is_active: isActive }).eq("id", current.id);
-      const { error: profileError } = await db.from("profiles").update({ is_active: isActive }).eq("id", current.profile_id);
-      if (studentError || profileError) return withCors(errorResponse("Gagal mengubah status akun siswa.", 500), origin);
+      const { data: studentStatus, error: studentError } = await db.from("students")
+        .update({ is_active: isActive }).eq("id", current.id).select("id").maybeSingle();
+      if (studentError || !studentStatus) {
+        console.error("Student status update error:", studentError);
+        return withCors(errorResponse("Gagal mengubah status data siswa.", 500), origin);
+      }
+
+      const { data: profileStatus, error: profileError } = await db.from("profiles")
+        .update({ is_active: isActive }).eq("id", current.profile_id).select("id").maybeSingle();
+      if (profileError || !profileStatus) {
+        const { error: rollbackError } = await db.from("students")
+          .update({ is_active: current.is_active }).eq("id", current.id);
+        if (rollbackError) {
+          console.error("Student status compensation failed:", {
+            studentId: current.id, failedResource: "students.is_active", code: rollbackError.code,
+          });
+          return withCors(errorResponse(
+            "Perubahan status tidak tuntas dan pemulihan gagal. Jangan ulangi perubahan; hubungi administrator.",
+            500,
+          ), origin);
+        }
+        console.error("Student profile status update error:", profileError);
+        return withCors(errorResponse("Gagal mengubah status profil. Perubahan status siswa telah dibatalkan.", 500), origin);
+      }
       updated = { ...current, is_active: isActive };
     }
 
