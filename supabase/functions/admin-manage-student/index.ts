@@ -24,8 +24,8 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method !== "POST") return withCors(errorResponse("Metode tidak diizinkan.", 405), origin);
     const auth = await authenticateRequest(req);
-    if (!auth?.profile) return withCors(errorResponse("Silakan login kembali.", 401), origin);
-    if (auth.profile.role !== "admin" || auth.profile.is_active === false) {
+    if (!auth?.success || !auth.user) return withCors(errorResponse(auth?.error || "Silakan login kembali.", auth?.status || 401), origin);
+    if (auth.user.role !== "admin" || !auth.user.isActive) {
       return withCors(errorResponse("Hanya admin aktif yang dapat mengelola siswa.", 403), origin);
     }
 
@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
         }
 
         await db.from("audit_logs").insert({
-          actor_profile_id: auth.profile.id, action: "import_student",
+          actor_profile_id: auth.user.id, action: "import_student",
           entity_table: "students", entity_id: studentId,
           details: { student_number: studentNumber, username, row_number: rowNumber },
         });
@@ -218,7 +218,7 @@ Deno.serve(async (req: Request) => {
       }
 
       await db.from("audit_logs").insert({
-        actor_profile_id: auth.profile.id, action: "create_student",
+        actor_profile_id: auth.user.id, action: "create_student",
         entity_table: "students", entity_id: student.id,
         details: { student_number: studentNumber, username },
       });
@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
     }
 
     await db.from("audit_logs").insert({
-      actor_profile_id: auth.profile.id,
+      actor_profile_id: auth.user.id,
       action: action === "update" ? "update_student" : "change_student_status",
       entity_table: "students", entity_id: current.id,
       details: { action, is_active: updated.is_active ?? current.is_active },
