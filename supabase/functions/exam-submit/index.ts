@@ -428,7 +428,16 @@ Deno.serve(async (req: Request) => {
     const deadline = session.deadline_at
       ? new Date(session.deadline_at)
       : null;
-    const isExpired = !deadline || now.getTime() >= deadline.getTime();
+
+    if (!deadline || Number.isNaN(deadline.getTime())) {
+      return response(
+        { success: false, message: "Batas waktu sesi tidak valid. Hubungi proktor." },
+        500,
+        origin,
+      );
+    }
+
+    const isExpired = now.getTime() >= deadline.getTime();
     const submitType = isExpired ? "auto" : "manual";
 
     const { data: submitResult, error: submitError } =
