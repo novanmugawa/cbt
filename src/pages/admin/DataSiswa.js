@@ -553,7 +553,7 @@ export function renderDataSiswa(target, options = {}) {
             if (!student) return;
 
             const confirmed = window.confirm(
-                `Apakah Anda yakin ingin menghapus data siswa "${student.full_name}"?`
+                `Akun ${student.full_name} akan dinonaktifkan agar riwayat ujian tetap tersimpan. Lanjutkan?`
             );
 
             if (!confirmed) return;
