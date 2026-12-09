@@ -38,6 +38,11 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
 
+      - name: Syntax-check Node utility scripts
+        run: |
+          node --check scripts/import-questions.js
+          node --check scripts/export-results.js
+
       - name: Build production frontend
         run: npm run build
 
