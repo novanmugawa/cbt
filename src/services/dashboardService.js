@@ -15,9 +15,9 @@ import { supabase, isSupabaseConfigured } from './supabase.js';
  */
 
 const DASHBOARD_FUNCTIONS = {
-    ADMIN: 'admin-dashboard-data',
-    TEACHER: 'teacher-dashboard-data',
-    PROCTOR: 'proctor-dashboard-data'
+    ADMIN: 'staff-dashboard-data',
+    TEACHER: 'staff-dashboard-data',
+    PROCTOR: 'staff-dashboard-data'
 };
 
 /**

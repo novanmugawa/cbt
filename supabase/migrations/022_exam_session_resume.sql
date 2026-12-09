@@ -46,6 +46,7 @@ DECLARE
   v_remaining_seconds BIGINT;
   v_question_count INTEGER;
   v_option_count INTEGER;
+  v_time_expired BOOLEAN := FALSE;
 BEGIN
 
   v_now := NOW();
@@ -106,16 +107,10 @@ BEGIN
     RAISE EXCEPTION 'Batas waktu sesi tidak tersedia.';
   END IF;
 
-  -- Jika waktu sudah habis, sesi harus segera diproses
-  -- melalui mekanisme auto-submit backend.
-  IF v_session.deadline_at <= v_now THEN
-    RETURN jsonb_build_object(
-      'success', FALSE,
-      'session_status', 'expired',
-      'message', 'Waktu asesmen telah berakhir.',
-      'deadline_at', v_session.deadline_at
-    );
-  END IF;
+  -- Sesi yang melewati deadline tetap dipulihkan dalam mode
+  -- pengiriman otomatis agar jawaban IndexedDB tidak terabaikan.
+  -- Deadline tidak diperpanjang; remaining_seconds akan bernilai 0.
+  v_time_expired := v_session.deadline_at <= v_now;
 
   -- Periksa urutan soal.
   SELECT COUNT(*)
@@ -176,6 +171,7 @@ BEGIN
     'deadline_at', v_session.deadline_at,
     'server_time', v_now,
     'remaining_seconds', v_remaining_seconds,
+    'time_expired', v_time_expired,
     'question_count', v_question_count,
     'option_count', v_option_count,
     'message', 'Sesi asesmen berhasil dipulihkan.'

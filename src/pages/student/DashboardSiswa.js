@@ -54,7 +54,7 @@ function normalizeStudent(student = {}) {
     return {
         id: student.id || student.student_id || '',
         name: student.full_name || student.name || student.nama || 'Peserta',
-        nis: student.nis || student.nisn || student.username || '-',
+        nis: student.student_number || student.nis || student.nisn || student.username || '-',
         className:
             student.class_name ||
             student.class?.name ||
@@ -83,10 +83,10 @@ function normalizeExam(exam = {}) {
             exam.subject?.subject_name ||
             exam.mapel ||
             '-',
-        description: exam.description || '',
+        description: exam.instructions || exam.description || '',
         duration: Number(exam.duration_minutes || exam.duration || 0),
-        startAt: exam.start_at || exam.start_time || exam.exam_start || null,
-        endAt: exam.end_at || exam.end_time || exam.exam_end || null,
+        startAt: exam.starts_at || exam.start_at || exam.start_time || exam.exam_start || null,
+        endAt: exam.ends_at || exam.end_at || exam.end_time || exam.exam_end || null,
         status: String(exam.status || '').toLowerCase(),
         sessionStatus: String(
             exam.session_status ||
@@ -104,7 +104,7 @@ function getExamState(exam) {
     const start = parseDate(exam.startAt)?.getTime();
     const end = parseDate(exam.endAt)?.getTime();
 
-    if (['submitted', 'completed', 'graded', 'finished'].includes(exam.sessionStatus)) {
+    if (['submitted', 'auto_submitted', 'completed', 'graded', 'finished'].includes(exam.sessionStatus)) {
         return {
             key: 'completed',
             label: 'Selesai',
@@ -122,7 +122,7 @@ function getExamState(exam) {
         };
     }
 
-    if (['cancelled', 'canceled', 'archived'].includes(exam.status)) {
+    if (['cancelled', 'canceled', 'archived', 'completed'].includes(exam.status) || ['expired', 'locked'].includes(exam.sessionStatus)) {
         return {
             key: 'closed',
             label: 'Ditutup',
@@ -149,7 +149,7 @@ function getExamState(exam) {
         };
     }
 
-    if (exam.status === 'published' || exam.status === 'active' || !exam.status) {
+    if (exam.status === 'published' || exam.status === 'ongoing' || exam.status === 'active' || !exam.status) {
         return {
             key: 'available',
             label: 'Tersedia',

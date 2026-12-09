@@ -1,5 +1,5 @@
 
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/browser';
 import * as mammothModule from 'mammoth/mammoth.browser';
 
 const mammoth = mammothModule.default || mammothModule;
@@ -24,13 +24,16 @@ const normalizeType = value => {
     const type = String(value || '').trim().toLowerCase();
 
     if (['esai', 'essay', 'uraian'].includes(type)) return 'essay';
-    return 'mcq';
+    if (['', 'mcq', 'pg', 'pilihan_ganda', 'pilihan ganda', 'multiple_choice'].includes(type)) return 'mcq';
+    return 'unsupported';
 };
 
 const normalizeBoolean = value => {
     if (typeof value === 'boolean') return value;
+    // Sel kosong pada spreadsheet berarti gunakan status aktif secara default.
+    if (value == null || String(value).trim() === '') return true;
     return ['1', 'true', 'ya', 'aktif', 'yes'].includes(
-        String(value || '').trim().toLowerCase()
+        String(value).trim().toLowerCase()
     );
 };
 
@@ -48,7 +51,7 @@ const normalizeQuestion = (row, subjects = []) => {
     const subjectCode = String(data.subject_code || data.kode_mapel || '').trim();
 
     const subject = subjects.find(item =>
-        (subjectCode && String(item.code || '').toLowerCase() === subjectCode.toLowerCase()) ||
+        (subjectCode && String(item.subject_code || item.code || '').toLowerCase() === subjectCode.toLowerCase()) ||
         (subjectName && String(item.name || '').toLowerCase() === subjectName.toLowerCase())
     );
 
@@ -79,7 +82,9 @@ const normalizeQuestion = (row, subjects = []) => {
         question_type: questionType,
         question_text: questionText,
         question_media: String(data.question_media || data.media_soal || '').trim() || null,
-        points: Number(data.points || data.poin || 1),
+        points: (data.points ?? data.poin) === '' || (data.points ?? data.poin) == null
+            ? 1
+            : Number(data.points ?? data.poin),
         is_active: data.is_active === undefined
             ? true
             : normalizeBoolean(data.is_active),
@@ -88,17 +93,78 @@ const normalizeQuestion = (row, subjects = []) => {
     };
 };
 
+const cellToText = value => {
+    if (value == null) return '';
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === 'object') {
+        if (Array.isArray(value.richText)) return value.richText.map(part => part.text || '').join('');
+        if (value.text != null) return String(value.text);
+        if (value.result != null) return String(value.result);
+        if (value.hyperlink) return String(value.text || value.hyperlink);
+        return '';
+    }
+    return String(value);
+};
+
+const parseCsvRows = text => {
+    const rows = [];
+    let row = [];
+    let value = '';
+    let quoted = false;
+
+    for (let index = 0; index < text.length; index++) {
+        const char = text[index];
+        if (char === '"') {
+            if (quoted && text[index + 1] === '"') {
+                value += '"';
+                index++;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (char === ',' && !quoted) {
+            row.push(value);
+            value = '';
+        } else if ((char === '\n' || char === '\r') && !quoted) {
+            if (char === '\r' && text[index + 1] === '\n') index++;
+            row.push(value);
+            if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+            row = [];
+            value = '';
+        } else {
+            value += char;
+        }
+    }
+
+    row.push(value);
+    if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+    return rows;
+};
+
+const rowsToQuestions = (rows, subjects) => {
+    if (!rows.length) return [];
+    const headers = rows[0].map(normalizeHeader);
+    return rows.slice(1)
+        .filter(row => row.some(value => String(value ?? '').trim() !== ''))
+        .map(row => {
+            const data = {};
+            headers.forEach((header, index) => {
+                if (header) data[header] = row[index] ?? '';
+            });
+            return normalizeQuestion(data, subjects);
+        });
+};
+
 const parseExcel = async (file, subjects) => {
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array' });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (extension === 'csv') {
+        return rowsToQuestions(parseCsvRows(await file.text()), subjects);
+    }
 
-    const rows = XLSX.utils.sheet_to_json(sheet, {
-        defval: '',
-        raw: false
-    });
-
-    return rows.map(row => normalizeQuestion(row, subjects));
+    const rows = await readSheet(file);
+    return rowsToQuestions(
+        rows.map(row => row.map(cell => cellToText(cell))),
+        subjects
+    );
 };
 
 const parseTextQuestions = (text, subjects) => {
@@ -171,8 +237,18 @@ const parseTextQuestions = (text, subjects) => {
 
 const validateQuestions = questions => {
     const errors = [];
+    const seen = new Set();
+
+    if (questions.length > 100) {
+        errors.push('Maksimal 100 soal dalam satu proses impor. Pecah file menjadi beberapa bagian.');
+    }
 
     questions.forEach((question, index) => {
+        const duplicateKey = `${question.subject_id || ''}:${String(question.question_text || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ')}`;
+        if (seen.has(duplicateKey)) {
+            errors.push(`Soal ${index + 1}: duplikat soal ditemukan di dalam file.`);
+        }
+        seen.add(duplicateKey);
         const number = index + 1;
 
         if (!question.question_text) {
@@ -185,6 +261,10 @@ const validateQuestions = questions => {
 
         if (!Number.isFinite(question.points) || question.points <= 0) {
             errors.push(`Soal ${number}: poin harus berupa angka lebih dari 0.`);
+        }
+
+        if (!['mcq', 'essay'].includes(question.question_type)) {
+            errors.push(`Soal ${number}: jenis soal tidak dikenali. Gunakan mcq atau essay.`);
         }
 
         if (question.question_type === 'mcq') {
@@ -252,7 +332,7 @@ export const renderImportSoal = (target, {
                 <label class="cbt-import-file-button">
                     Pilih File
                     <input type="file" class="cbt-import-file"
-                        accept=".xlsx,.xls,.csv,.docx,.txt">
+                        accept=".xlsx,.csv,.docx,.txt">
                 </label>
                 <div class="cbt-import-file-name">Belum ada file dipilih</div>
             </div>
@@ -261,7 +341,7 @@ export const renderImportSoal = (target, {
                 <div class="cbt-import-format-heading">
                     <h3>Format file yang digunakan</h3>
                     <button type="button" class="cbt-import-template">
-                        Unduh Template Excel
+                        Unduh Template CSV (Excel)
                     </button>
                 </div>
                 <p>Untuk Excel, gunakan baris pertama sebagai judul kolom.</p>
@@ -397,9 +477,17 @@ export const renderImportSoal = (target, {
         validateButton.disabled = true;
 
         try {
+            const MAX_FILE_SIZE = 10 * 1024 * 1024;
+            if (file.size > MAX_FILE_SIZE) {
+                throw new Error('Ukuran file maksimal 10 MB. Silakan pecah file menjadi beberapa bagian.');
+            }
+            if (file.size === 0) {
+                throw new Error('File kosong. Pilih file yang berisi data soal.');
+            }
+
             const extension = file.name.split('.').pop().toLowerCase();
 
-            if (['xlsx', 'xls', 'csv'].includes(extension)) {
+            if (['xlsx', 'csv'].includes(extension)) {
                 importedQuestions = await parseExcel(file, subjects);
             } else if (extension === 'docx') {
                 const arrayBuffer = await file.arrayBuffer();
@@ -453,26 +541,46 @@ export const renderImportSoal = (target, {
                 throw new Error(result?.message || 'Import belum berhasil.');
             }
 
-            errorsBox.innerHTML = `
-                <div class="cbt-import-success">
-                    Berhasil mengirim ${importedQuestions.length} soal untuk disimpan.
-                    ${escapeHTML(selectedFileName)}
-                </div>
-            `;
-
-            importedQuestions = [];
-            renderPreview();
-            countText.textContent = 'Import selesai.';
+            const report = result?.data?.report || result?.report || [];
+            if (report.length) {
+                const succeeded = report.filter(item => item.success).length;
+                const failed = report.filter(item => !item.success);
+                errorsBox.innerHTML = `
+                    <div class="${failed.length ? 'cbt-import-info' : 'cbt-import-success'}">
+                        <strong>Hasil impor: ${succeeded} berhasil, ${failed.length} gagal.</strong>
+                        <div>File: ${escapeHTML(selectedFileName)}</div>
+                        ${failed.length ? `<ul>${failed.map(item => `<li>Baris ${item.row}: ${escapeHTML(item.message)}</li>`).join('')}</ul>` : ''}
+                    </div>
+                `;
+                if (failed.length) {
+                    const failedRows = new Set(failed.map(item => Number(item.row)));
+                    importedQuestions = importedQuestions.filter((question, index) => failedRows.has(index + 1));
+                    renderPreview();
+                    countText.textContent = `${importedQuestions.length} soal gagal dan masih tersedia untuk diperbaiki.`;
+                    importErrors = ['Periksa laporan kegagalan sebelum mencoba kembali.'];
+                } else {
+                    importedQuestions = [];
+                    renderPreview();
+                    countText.textContent = 'Import selesai.';
+                }
+            } else {
+                errorsBox.innerHTML = `<div class="cbt-import-success">Berhasil mengimpor ${importedQuestions.length} soal. ${escapeHTML(selectedFileName)}</div>`;
+                importedQuestions = [];
+                renderPreview();
+                countText.textContent = 'Import selesai.';
+            }
             if (typeof onRefresh === 'function') await onRefresh();
         } catch (error) {
             errorsBox.innerHTML = `<div class="cbt-import-error">${escapeHTML(error.message || 'Gagal menyimpan soal.')}</div>`;
         } finally {
-            saveButton.disabled = true;
+            // Izinkan percobaan ulang setelah kegagalan jaringan/server.
+            // Jika ada baris gagal, pengguna perlu memvalidasi ulang sebelum retry.
+            saveButton.disabled = importedQuestions.length === 0 || importErrors.length > 0;
             saveButton.textContent = 'Import ke Bank Soal';
         }
     });
 
-    container.querySelector('.cbt-import-template').addEventListener('click', () => {
+    container.querySelector('.cbt-import-template').addEventListener('click', async () => {
         const headers = [
             'subject_code', 'subject_name', 'question_type', 'question_text',
             'option_A', 'option_B', 'option_C', 'option_D', 'option_E',
@@ -487,10 +595,24 @@ export const renderImportSoal = (target, {
                 '', '', '', '', '', '', 5, 'Ketepatan konsep, perbedaan fungsi, dan contoh penerapan.', '', true]
         ];
 
-        const worksheet = XLSX.utils.aoa_to_sheet([headers, ...examples]);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Template Soal');
-        XLSX.writeFile(workbook, 'template-import-soal-cbt-asts.xlsx');
+        const csvEscape = value => {
+            const text = String(value ?? '');
+            return /[",\r\n]/.test(text)
+                ? '"' + text.replace(/"/g, '""') + '"'
+                : text;
+        };
+        const csv = [headers, ...examples]
+            .map(row => row.map(csvEscape).join(','))
+            .join('\r\n');
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'template-import-soal-cbt-asts.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     });
 
     container.querySelector('.cbt-import-back').addEventListener('click', () => {

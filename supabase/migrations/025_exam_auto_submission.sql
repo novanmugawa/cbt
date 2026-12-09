@@ -5,10 +5,10 @@
 --
 -- Fitur:
 -- 1. Mendeteksi sesi yang melewati deadline.
--- 2. Mengumpulkan jawaban secara otomatis.
--- 3. Menggunakan snapshot sinkronisasi terakhir.
--- 4. Memproses pengumpulan melalui fungsi atomik.
--- 5. Mencegah pengumpulan berulang.
+-- 2. Menerima payload jawaban final dari browser saat deadline.
+-- 3. Memproses pengumpulan melalui fungsi atomik.
+-- 4. Scheduler hanya mendeteksi sesi yang menunggu payload browser.
+-- 5. Tidak mengarang jawaban kosong dari server.
 --
 -- Catatan:
 -- Fungsi ini dipanggil oleh backend terjadwal.
@@ -32,7 +32,8 @@ WHERE status = 'in_progress';
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION public.auto_submit_exam_session(
-  p_session_id UUID
+  p_session_id UUID,
+  p_answers JSONB
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -41,8 +42,6 @@ SET search_path = ''
 AS $$
 DECLARE
   v_session public.exam_sessions%ROWTYPE;
-  v_snapshot public.exam_answer_sync%ROWTYPE;
-  v_answers JSONB;
   v_result JSONB;
   v_now TIMESTAMPTZ;
 BEGIN
@@ -91,22 +90,18 @@ BEGIN
     );
   END IF;
 
-  -- Ambil snapshot terakhir.
-  SELECT *
-  INTO v_snapshot
-  FROM public.exam_answer_sync
-  WHERE session_id = p_session_id;
-
-  IF FOUND THEN
-    v_answers := v_snapshot.answer_snapshot;
-  ELSE
-    v_answers := '[]'::JSONB;
+  -- Payload final harus dikirim oleh browser dari IndexedDB.
+  -- Scheduler tidak boleh mengirim array kosong sebagai pengganti
+  -- jawaban peserta yang masih tersimpan di perangkat.
+  IF p_answers IS NULL
+     OR jsonb_typeof(p_answers) <> 'array' THEN
+    RAISE EXCEPTION 'Payload jawaban final wajib berupa array JSON.';
   END IF;
 
   -- Proses pengumpulan atomik.
   v_result := public.submit_exam_answers_atomic(
     p_session_id,
-    v_answers,
+    p_answers,
     'auto'
   );
 
@@ -115,7 +110,6 @@ BEGIN
     'session_id', p_session_id,
     'auto_submitted', TRUE,
     'submitted_at', v_now,
-    'sync_version', COALESCE(v_snapshot.sync_version, 0),
     'submission_result', v_result
   );
 
@@ -136,52 +130,33 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_session_id UUID;
-  v_processed INTEGER := 0;
-  v_failed INTEGER := 0;
-  v_result JSONB;
+  v_waiting INTEGER := 0;
 BEGIN
-
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 500 THEN
-    RAISE EXCEPTION 'Batas pemrosesan harus antara 1 dan 500.';
+    RAISE EXCEPTION 'Batas pemeriksaan harus antara 1 dan 500.';
   END IF;
 
-  FOR v_session_id IN
+  -- Scheduler hanya mengidentifikasi sesi kedaluwarsa.
+  -- Isi IndexedDB tidak dapat dibaca dari database/server.
+  -- Browser peserta harus mengirim payload final melalui Edge Function.
+  SELECT COUNT(*)
+  INTO v_waiting
+  FROM (
     SELECT es.id
     FROM public.exam_sessions es
     WHERE es.status::TEXT = 'in_progress'
       AND es.deadline_at <= NOW()
     ORDER BY es.deadline_at ASC
     LIMIT p_limit
-  LOOP
-
-    BEGIN
-      v_result := public.auto_submit_exam_session(
-        v_session_id
-      );
-
-      IF COALESCE(
-        (v_result->>'success')::BOOLEAN,
-        FALSE
-      ) THEN
-        v_processed := v_processed + 1;
-      ELSE
-        v_failed := v_failed + 1;
-      END IF;
-
-    EXCEPTION WHEN OTHERS THEN
-      v_failed := v_failed + 1;
-    END;
-
-  END LOOP;
+  ) due_sessions;
 
   RETURN jsonb_build_object(
     'success', TRUE,
-    'processed', v_processed,
-    'failed', v_failed,
+    'processed', 0,
+    'awaiting_client_submission', v_waiting,
+    'note', 'Jawaban final harus dikirim oleh browser dari IndexedDB.',
     'checked_at', NOW()
   );
-
 END;
 $$;
 
@@ -191,7 +166,7 @@ $$;
 -- ============================================================
 
 REVOKE ALL ON FUNCTION
-public.auto_submit_exam_session(UUID)
+public.auto_submit_exam_session(UUID, JSONB)
 FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON FUNCTION
@@ -199,7 +174,7 @@ public.process_expired_exam_sessions(INTEGER)
 FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION
-public.auto_submit_exam_session(UUID)
+public.auto_submit_exam_session(UUID, JSONB)
 TO service_role;
 
 GRANT EXECUTE ON FUNCTION

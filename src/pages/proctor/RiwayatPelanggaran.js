@@ -1,5 +1,5 @@
 
-import * as XLSX from 'xlsx';
+
 
 let currentTarget = null;
 let currentOptions = {};
@@ -412,7 +412,7 @@ function renderPage() {
 
                     <button type="button" class="cbt-violation-primary-btn"
                         data-action="export">
-                        ↓ Ekspor Excel
+                        ↓ Ekspor CSV (Excel)
                     </button>
                 </div>
             </div>
@@ -544,28 +544,27 @@ function exportViolations() {
         'Waktu': formatTime(item.created_at)
     }));
 
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Riwayat Pelanggaran');
-
-    worksheet['!cols'] = [
-        { wch: 6 },
-        { wch: 25 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 25 },
-        { wch: 25 },
-        { wch: 28 },
-        { wch: 12 },
-        { wch: 45 },
-        { wch: 20 },
-        { wch: 15 }
-    ];
-
+    const headers = Object.keys(rows[0]);
+    const csvCell = value => {
+        let text = String(value ?? '');
+        if (/^[=+@-]/.test(text)) text = "'" + text;
+        return /[",\r\n]/.test(text)
+            ? '"' + text.replace(/"/g, '""') + '"'
+            : text;
+    };
+    const csv = [headers, ...rows.map(row => headers.map(header => row[header]))]
+        .map(row => row.map(csvCell).join(','))
+        .join('\r\n');
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
     const date = new Date().toISOString().slice(0, 10);
-
-    XLSX.writeFile(workbook, `Riwayat-Pelanggaran-ASTS-${date}.xlsx`);
+    link.href = url;
+    link.download = `Riwayat-Pelanggaran-ASTS-${date}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
 }
 
 export function renderRiwayatPelanggaran(target, options = {}) {

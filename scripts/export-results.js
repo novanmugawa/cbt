@@ -1,11 +1,24 @@
 
-import * as XLSX from "xlsx";
+import { writeFile } from "node:fs/promises";
 
 /**
  * CBT ASTS
  * Export hasil ujian ke Excel
  * SMK Muhammadiyah 3 Wates
  */
+
+function toCsv(rows) {
+  const escapeCell = (value) => {
+    let text = String(value ?? "");
+    if (typeof value === "string" && /^[=+@-]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text)
+      ? '"' + text.replace(/"/g, '""') + '"'
+      : text;
+  };
+  return "\uFEFF" + rows
+    .map((row) => row.map(escapeCell).join(","))
+    .join("\r\n");
+}
 
 function safeText(value) {
   if (value === null || value === undefined) return "";
@@ -82,64 +95,24 @@ function normalizeResult(result, index) {
  */
 function createSummarySheet(results) {
   const headers = [
-    "No",
-    "NIS",
-    "Nama Peserta",
-    "Kelas",
-    "Mata Pelajaran",
-    "Nama Ujian",
-    "Nilai Pilihan Ganda",
-    "Nilai Esai",
-    "Nilai Akhir",
-    "Status",
-    "Waktu Mulai",
-    "Waktu Selesai",
+    "No", "NIS", "Nama Peserta", "Kelas", "Mata Pelajaran", "Nama Ujian",
+    "Nilai Pilihan Ganda", "Nilai Esai", "Nilai Akhir", "Status",
+    "Waktu Mulai", "Waktu Selesai",
   ];
 
   const rows = results.map((item) => [
-    item.nomor,
-    item.nis,
-    item.nama,
-    item.kelas,
-    item.mata_pelajaran,
-    item.ujian,
-    item.pilihan_ganda,
-    item.esai,
-    item.nilai_akhir,
-    item.status,
-    item.tanggal_mulai,
-    item.tanggal_selesai,
+    item.nomor, item.nis, item.nama, item.kelas, item.mata_pelajaran,
+    item.ujian, item.pilihan_ganda, item.esai, item.nilai_akhir,
+    item.status, item.tanggal_mulai, item.tanggal_selesai,
   ]);
 
-  const worksheet = XLSX.utils.aoa_to_sheet([
+  return [
     ["REKAPITULASI HASIL ASESMEN"],
     ["SMK MUHAMMADIYAH 3 WATES"],
     [],
     headers,
     ...rows,
-  ]);
-
-  worksheet["!cols"] = [
-    { wch: 6 },
-    { wch: 16 },
-    { wch: 30 },
-    { wch: 15 },
-    { wch: 25 },
-    { wch: 30 },
-    { wch: 20 },
-    { wch: 15 },
-    { wch: 15 },
-    { wch: 18 },
-    { wch: 22 },
-    { wch: 22 },
   ];
-
-  worksheet["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } },
-  ];
-
-  return worksheet;
 }
 
 /**
@@ -147,17 +120,9 @@ function createSummarySheet(results) {
  */
 function createDetailSheet(details) {
   const headers = [
-    "No",
-    "NIS",
-    "Nama Peserta",
-    "Kelas",
-    "Mata Pelajaran",
-    "Nomor Soal",
-    "Jenis Soal",
-    "Nilai Maksimal",
-    "Nilai Diperoleh",
-    "Status Penilaian",
-    "Catatan Guru",
+    "No", "NIS", "Nama Peserta", "Kelas", "Mata Pelajaran",
+    "Nomor Soal", "Jenis Soal", "Nilai Maksimal", "Nilai Diperoleh",
+    "Status Penilaian", "Catatan Guru",
   ];
 
   const rows = details.map((item, index) => {
@@ -168,11 +133,7 @@ function createDetailSheet(details) {
     return [
       index + 1,
       safeText(student.nis || item.nis),
-      safeText(
-        student.full_name ||
-        profile.full_name ||
-        item.student_name
-      ),
+      safeText(student.full_name || profile.full_name || item.student_name),
       safeText(classData.name || item.class_name),
       safeText(item.subject_name),
       safeText(item.question_number),
@@ -184,32 +145,12 @@ function createDetailSheet(details) {
     ];
   });
 
-  const worksheet = XLSX.utils.aoa_to_sheet([
+  return [
     ["DETAIL PENILAIAN PESERTA"],
     [],
     headers,
     ...rows,
-  ]);
-
-  worksheet["!cols"] = [
-    { wch: 6 },
-    { wch: 16 },
-    { wch: 30 },
-    { wch: 15 },
-    { wch: 25 },
-    { wch: 14 },
-    { wch: 15 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 40 },
   ];
-
-  worksheet["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
-  ];
-
-  return worksheet;
 }
 
 /**
@@ -221,7 +162,7 @@ function createDetailSheet(details) {
  * @param {string} options.examName Nama ujian.
  * @param {string} options.subjectName Nama mata pelajaran.
  */
-export function exportResultsToExcel({
+export async function exportResultsToExcel({
   results = [],
   details = [],
   examName = "Hasil Asesmen",
@@ -233,24 +174,8 @@ export function exportResultsToExcel({
 
   const normalizedResults = results.map(normalizeResult);
 
-  const workbook = XLSX.utils.book_new();
-
-  const summarySheet = createSummarySheet(normalizedResults);
-  XLSX.utils.book_append_sheet(
-    workbook,
-    summarySheet,
-    "Rekap Nilai"
-  );
-
-  if (details.length > 0) {
-    const detailSheet = createDetailSheet(details);
-
-    XLSX.utils.book_append_sheet(
-      workbook,
-      detailSheet,
-      "Detail Nilai"
-    );
-  }
+  const summaryRows = createSummarySheet(normalizedResults);
+  const detailRows = details.length > 0 ? createDetailSheet(details) : null;
 
   const safeExamName = safeText(examName)
     .replace(/[^a-zA-Z0-9_-]/g, "_")
@@ -260,17 +185,26 @@ export function exportResultsToExcel({
     .replace(/[^a-zA-Z0-9_-]/g, "_")
     .slice(0, 30);
 
-  const fileName = [
+  const baseName = [
     "Rekap_Nilai_CBT_ASTS",
     safeSubject,
     safeExamName,
-  ].filter(Boolean).join("_") + ".xlsx";
+  ].filter(Boolean).join("_");
+  const fileName = baseName + "_Rekap.csv";
+  await writeFile(fileName, toCsv(summaryRows), "utf8");
 
-  XLSX.writeFile(workbook, fileName);
+  const detailFileName = detailRows
+    ? baseName + "_Detail.csv"
+    : null;
+  if (detailRows) {
+    await writeFile(detailFileName, toCsv(detailRows), "utf8");
+  }
 
   return {
     success: true,
     fileName,
+    detailFileName,
+    format: "csv",
     totalParticipants: normalizedResults.length,
   };
 }
@@ -278,7 +212,7 @@ export function exportResultsToExcel({
 /**
  * Mengekspor satu kelas.
  */
-export function exportClassResults(results, className) {
+export async function exportClassResults(results, className) {
   const filtered = results.filter((result) => {
     const student = result.student || {};
     const classData = student.class || {};

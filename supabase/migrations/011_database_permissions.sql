@@ -147,11 +147,11 @@ TO service_role;
 
 
 REVOKE ALL ON FUNCTION
-public.update_exam_heartbeat(UUID, JSONB, TEXT)
+public.update_exam_heartbeat(UUID, TEXT, JSONB)
 FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION
-public.update_exam_heartbeat(UUID, JSONB, TEXT)
+public.update_exam_heartbeat(UUID, TEXT, JSONB)
 TO service_role;
 
 

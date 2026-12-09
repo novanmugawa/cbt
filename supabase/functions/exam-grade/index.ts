@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
     // 1. Autentikasi pengguna
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return errorResponse(
         "Sesi login tidak valid atau sudah berakhir.",
         401,
@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const userId = auth.user.id;
-    const role = auth.profile.role;
+    const role = auth.user.role;
 
     if (!["admin", "teacher"].includes(role)) {
       return errorResponse(
@@ -445,7 +445,7 @@ Deno.serve(async (req: Request) => {
 
       const participantAnswer = answerMap.get(id);
 
-      if (item.question_type === "mcq") {
+      if (item.question_type === "multiple_choice") {
         mcqScore += Number(
           participantAnswer?.awarded_points ?? 0,
         );

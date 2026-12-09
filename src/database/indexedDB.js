@@ -14,7 +14,7 @@
  */
 
 const DB_NAME = 'CBT_ASTS_DATABASE';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = {
     SESSIONS: 'exam_sessions',
@@ -64,6 +64,11 @@ export function openDatabase() {
                     }
                 );
 
+            }
+
+            // Pastikan index tersedia juga pada database lama.
+            const questionStore = request.transaction.objectStore(STORES.QUESTIONS);
+            if (!questionStore.indexNames.contains('sessionId')) {
                 questionStore.createIndex(
                     'sessionId',
                     'sessionId',
@@ -79,12 +84,19 @@ export function openDatabase() {
                     }
                 );
 
+            }
+
+            // Tambahkan index yang belum ada tanpa menghapus jawaban lama.
+            const answerStore = request.transaction.objectStore(STORES.ANSWERS);
+            if (!answerStore.indexNames.contains('sessionId')) {
                 answerStore.createIndex(
                     'sessionId',
                     'sessionId',
                     { unique: false }
                 );
+            }
 
+            if (!answerStore.indexNames.contains('questionId')) {
                 answerStore.createIndex(
                     'questionId',
                     'questionId',

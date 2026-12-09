@@ -48,6 +48,23 @@ async function callFunction(functionName, payload = {}) {
         );
     }
 
+    // Sebagian Edge Function memakai successResponse() yang
+    // membungkus hasil di properti data. Normalisasi agar service
+    // selalu menerima isi respons dengan bentuk yang sama.
+    if (data?.data && typeof data.data === 'object') {
+        // Pertahankan properti yang berada di level teratas jika tersedia;
+        // jika tidak, gunakan nilai dari payload data.
+        return {
+            ...data.data,
+            success: data.success ?? data.data.success,
+            message: data.message ?? data.data.message,
+            timestamp: data.timestamp ?? data.data.timestamp,
+            submitted: data.submitted ?? data.data.submitted,
+            submittedAt: data.submittedAt ?? data.data.submittedAt,
+            result: data.result ?? data.data.result
+        };
+    }
+
     return data;
 }
 
@@ -57,10 +74,35 @@ async function callFunction(functionName, payload = {}) {
  * Backend harus memverifikasi identitas peserta dan
  * hanya mengembalikan ujian yang ditugaskan kepadanya.
  */
-export async function getAvailableExams() {
+export async function getStudentDashboardData() {
     const data = await callFunction(FUNCTIONS.LIST);
 
-    return data.exams || [];
+    return {
+        exams: Array.isArray(data.exams) ? data.exams : [],
+        results: Array.isArray(data.results) ? data.results : [],
+        student: data.student || null
+    };
+}
+
+export async function getExamResultDetail(sessionId) {
+    if (!sessionId) {
+        throw new Error('ID sesi hasil wajib diisi.');
+    }
+
+    const data = await callFunction(FUNCTIONS.LIST, {
+        resultSessionId: sessionId
+    });
+
+    if (!data.result) {
+        throw new Error('Detail hasil ujian tidak ditemukan.');
+    }
+
+    return data.result;
+}
+
+export async function getAvailableExams() {
+    const data = await getStudentDashboardData();
+    return data.exams;
 }
 
 /**
@@ -128,8 +170,7 @@ export async function startExam({
  */
 export async function syncExamStatus({
     sessionId,
-    clientMetadata = {},
-    violations = []
+    clientMetadata = {}
 }) {
     if (!sessionId) {
         throw new Error('ID sesi ujian wajib diisi.');
@@ -137,8 +178,11 @@ export async function syncExamStatus({
 
     return callFunction(FUNCTIONS.SYNC, {
         sessionId,
-        clientMetadata,
-        violations
+        metadata: {
+            platform: clientMetadata.platform ?? 'unknown',
+            browser: clientMetadata.browser ?? 'unknown',
+            online: clientMetadata.online ?? navigator.onLine
+        }
     });
 }
 
@@ -149,7 +193,7 @@ export async function syncExamStatus({
  * [
  *   {
  *     questionId: 'uuid',
- *     answerData: { optionId: 'uuid' },
+ *     answerData: { selected_option_id: 'uuid' },
  *     isDoubtful: false
  *   }
  * ]
@@ -169,24 +213,73 @@ export async function submitExam({
         throw new Error('Format jawaban tidak valid.');
     }
 
-    const normalizedAnswers = answers.map((answer) => {
-        if (!answer?.questionId) {
-            throw new Error('Ditemukan jawaban tanpa ID soal.');
-        }
+    const normalizedAnswers = answers
+        .map((answer) => {
+            const questionId = answer?.questionId ?? answer?.question_id;
+            if (!questionId) {
+                throw new Error('Ditemukan jawaban tanpa ID soal.');
+            }
 
-        return {
-            questionId: answer.questionId,
-            answerData: answer.answerData ?? null,
-            isDoubtful: Boolean(answer.isDoubtful)
-        };
-    });
+            let answerData = answer.answerData ?? answer.answer ?? null;
+
+            // HalamanUjian menyimpan pilihan PG sebagai UUID string
+            // dan jawaban esai sebagai teks biasa.
+            if (typeof answerData === 'string') {
+                const value = answerData.trim();
+
+                if (!value) {
+                    return null; // Soal belum dijawab.
+                }
+
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+                    .test(value);
+
+                answerData = isUuid
+                    ? { selected_option_id: value }
+                    : { text: value };
+            }
+
+            if (answerData === null || answerData === undefined) {
+                return null;
+            }
+
+            if (typeof answerData !== 'object' || Array.isArray(answerData)) {
+                throw new Error('Format isi jawaban tidak valid.');
+            }
+
+            // Kontrak API Edge Function menggunakan answerData,
+            // sedangkan RPC submit_exam_answers_atomic menggunakan answer.
+            // Kirim kedua representasi agar jalur manual dan otomatis
+            // memproses isi jawaban yang sama.
+            let rpcAnswer = null;
+
+            if (answerData.selected_option_id) {
+                rpcAnswer = {
+                    optionId: answerData.selected_option_id
+                };
+            } else if (typeof answerData.text === 'string') {
+                rpcAnswer = {
+                    text: answerData.text
+                };
+            } else {
+                throw new Error('Isi jawaban tidak dikenali.');
+            }
+
+            return {
+                questionId,
+                answerData,
+                answer: rpcAnswer,
+                isDoubtful: Boolean(answer.isDoubtful)
+            };
+        })
+        .filter(Boolean);
 
     const data = await callFunction(FUNCTIONS.SUBMIT, {
         sessionId,
         answers: normalizedAnswers
     });
 
-    if (!data.submitted) {
+    if (data?.success === false || data?.submitted !== true) {
         throw new Error(
             data.message || 'Jawaban belum berhasil diserahkan.'
         );

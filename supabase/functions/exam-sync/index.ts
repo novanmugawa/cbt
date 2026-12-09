@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     // 1. Verifikasi token login peserta
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (auth.profile.role !== "student") {
+    if (auth.user.role !== "student") {
       return jsonResponse(
         { success: false, message: "Akses khusus peserta ujian." },
         403,
@@ -98,7 +98,9 @@ Deno.serve(async (req: Request) => {
 
     // Metadata dibatasi agar tidak menerima data berlebihan.
     const metadata =
-      body.metadata && typeof body.metadata === "object"
+      body.metadata &&
+      typeof body.metadata === "object" &&
+      !Array.isArray(body.metadata)
         ? body.metadata
         : {};
 
@@ -162,66 +164,71 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 5. Pastikan sesi masih dapat digunakan
-    if (
-      session.status === "submitted" ||
-      session.status === "auto_submitted" ||
-      session.status === "cancelled"
-    ) {
-      return jsonResponse(
-        {
-          success: false,
-          code: "SESSION_FINISHED",
-          message: "Ujian telah selesai atau dibatalkan.",
-          status: session.status,
-        },
-        409,
-        origin,
-      );
-    }
+    // 5. Heartbeat hanya berlaku untuk sesi yang benar-benar aktif.
+    // Status lain tidak boleh menerima heartbeat baru.
+    if (session.status !== "in_progress") {
+      const finished =
+        session.status === "submitted" ||
+        session.status === "auto_submitted" ||
+        session.status === "expired";
 
-    if (session.status === "locked") {
       return jsonResponse(
         {
           success: false,
-          code: "SESSION_LOCKED",
-          message: "Sesi ujian terkunci. Hubungi proktor.",
+          code: finished ? "SESSION_FINISHED" : "SESSION_NOT_ACTIVE",
+          message: finished
+            ? "Ujian telah selesai atau dibatalkan."
+            : "Sesi tidak sedang berlangsung.",
           status: session.status,
         },
-        423,
+        finished ? 409 : 423,
         origin,
       );
     }
 
     // 6. Periksa deadline menggunakan waktu server
     const now = new Date();
+
+    if (!session.deadline_at) {
+      return jsonResponse(
+        { success: false, code: "INVALID_DEADLINE", message: "Deadline sesi belum ditetapkan." },
+        409,
+        origin,
+      );
+    }
+
     const deadline = new Date(session.deadline_at);
-    const remainingMs = deadline.getTime() - now.getTime();
+    const deadlineMs = deadline.getTime();
+
+    if (!Number.isFinite(deadlineMs)) {
+      return jsonResponse(
+        { success: false, code: "INVALID_DEADLINE", message: "Deadline sesi tidak valid." },
+        409,
+        origin,
+      );
+    }
+
+    const remainingMs = deadlineMs - now.getTime();
 
     if (remainingMs <= 0) {
-      const { error: expireError } = await supabaseAdmin
-        .from("exam_sessions")
-        .update({
-          status: "expired",
-          updated_at: now.toISOString(),
-        })
-        .eq("id", session.id)
-        .eq("status", "started");
-
-      if (expireError) {
-        console.error("Expire session error:", expireError);
-      }
-
+      // Respons 200 agar klien dapat membaca shouldSubmit dari payload.
+      // Endpoint ini tidak menyimpan jawaban dan tidak mengubah status sesi.
       return jsonResponse(
         {
-          success: false,
-          code: "TIME_EXPIRED",
-          message: "Waktu ujian telah berakhir.",
-          status: "expired",
-          remainingSeconds: 0,
-          shouldSubmit: true,
+          success: true,
+          message: "Waktu ujian telah berakhir. Kirim jawaban dari IndexedDB.",
+          data: {
+            sessionId: session.id,
+            status: session.status,
+            serverTime: now.toISOString(),
+            deadlineAt: session.deadline_at,
+            remainingSeconds: 0,
+            violationCount: session.violation_count,
+            maxViolations: Number(exam.max_violations ?? 3),
+            shouldSubmit: true,
+          },
         },
-        409,
+        200,
         origin,
       );
     }
@@ -230,7 +237,7 @@ Deno.serve(async (req: Request) => {
     const { data: exam, error: examError } =
       await supabaseAdmin
         .from("exams")
-        .select("id, status, ends_at")
+        .select("id, status, ends_at, max_violations")
         .eq("id", session.exam_id)
         .maybeSingle();
 
@@ -244,7 +251,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (exam.status !== "published" && exam.status !== "active") {
+    if (exam.status !== "published" && exam.status !== "ongoing") {
       return jsonResponse(
         {
           success: false,
@@ -259,7 +266,7 @@ Deno.serve(async (req: Request) => {
     // 8. Perbarui heartbeat sesi
     const nowIso = now.toISOString();
 
-    const { error: sessionUpdateError } =
+    const { data: updatedSession, error: sessionUpdateError } =
       await supabaseAdmin
         .from("exam_sessions")
         .update({
@@ -268,7 +275,9 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", session.id)
         .eq("student_id", student.id)
-        .eq("status", "started");
+        .eq("status", "in_progress")
+        .select("id")
+        .maybeSingle();
 
     if (sessionUpdateError) {
       console.error("Session heartbeat update error:", sessionUpdateError);
@@ -276,6 +285,14 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         { success: false, message: "Gagal memperbarui aktivitas ujian." },
         500,
+        origin,
+      );
+    }
+
+    if (!updatedSession) {
+      return jsonResponse(
+        { success: false, code: "SESSION_STATE_CHANGED", message: "Status sesi berubah. Heartbeat tidak diterapkan." },
+        409,
         origin,
       );
     }

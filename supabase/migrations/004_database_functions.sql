@@ -35,6 +35,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_session public.exam_sessions%ROWTYPE;
+  v_actor_profile_id UUID;
 
   v_mcq_score NUMERIC := 0;
   v_essay_score NUMERIC := 0;
@@ -198,7 +199,7 @@ BEGIN
           AND item->'answer' <> 'null'::JSONB
         THEN item->'answer'
         ELSE NULL
-      END AS answer_data
+      END AS grading_data
     FROM jsonb_array_elements(p_answers) AS item
   )
   SELECT COUNT(*)
@@ -207,12 +208,12 @@ BEGIN
   JOIN public.questions q
     ON q.id = p.question_id
   WHERE q.question_type::TEXT = 'multiple_choice'
-    AND p.answer_data IS NOT NULL
-    AND p.answer_data ? 'optionId'
+    AND p.grading_data IS NOT NULL
+    AND p.grading_data ? 'optionId'
     AND NOT EXISTS (
       SELECT 1
       FROM public.question_options qo
-      WHERE qo.id = (p.answer_data->>'optionId')::UUID
+      WHERE qo.id = (p.grading_data->>'optionId')::UUID
         AND qo.question_id = p.question_id
     );
 
@@ -271,7 +272,8 @@ BEGIN
 
   LEFT JOIN LATERAL (
     SELECT
-      (item->'answer') AS answer_data,
+      (item->'answerData') AS answer_data,
+      (item->'answer') AS grading_data,
       COALESCE(
         (item->>'isDoubtful')::BOOLEAN,
         FALSE
@@ -284,8 +286,8 @@ BEGIN
   LEFT JOIN public.question_options correct_option
     ON correct_option.id =
        CASE
-         WHEN p.answer_data ? 'optionId'
-         THEN (p.answer_data->>'optionId')::UUID
+         WHEN p.grading_data ? 'optionId'
+         THEN (p.grading_data->>'optionId')::UUID
          ELSE NULL
        END
     AND correct_option.question_id = qo.question_id
@@ -434,7 +436,13 @@ BEGIN
 
   -- ----------------------------------------------------------
   -- K. Catat aktivitas pengumpulan
+  -- actor_profile_id mereferensikan profiles.id, bukan students.id.
   -- ----------------------------------------------------------
+
+  SELECT s.profile_id
+  INTO v_actor_profile_id
+  FROM public.students s
+  WHERE s.id = v_session.student_id;
 
   INSERT INTO public.audit_logs (
     actor_profile_id,
@@ -445,7 +453,7 @@ BEGIN
     created_at
   )
   VALUES (
-    v_session.student_id,
+    v_actor_profile_id,
     'exam_submitted',
     'exam_sessions',
     p_session_id,

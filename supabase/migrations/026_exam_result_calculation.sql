@@ -42,6 +42,8 @@ DECLARE
   v_mcq_score NUMERIC(12,2) := 0;
   v_essay_score NUMERIC(12,2) := 0;
   v_max_score NUMERIC(12,2) := 0;
+  v_mcq_max_score NUMERIC(12,2) := 0;
+  v_essay_max_score NUMERIC(12,2) := 0;
 
   v_essay_total INTEGER := 0;
   v_essay_graded INTEGER := 0;
@@ -87,7 +89,7 @@ BEGIN
 
   INTO
     v_mcq_score,
-    v_max_score
+    v_mcq_max_score
 
   FROM public.exam_question_orders eqo
 
@@ -133,7 +135,7 @@ BEGIN
 
   INTO
     v_essay_score,
-    v_max_score,
+    v_essay_max_score,
     v_essay_total,
     v_essay_graded
 
@@ -148,6 +150,8 @@ BEGIN
 
   WHERE eqo.session_id = p_session_id;
 
+
+  v_max_score := v_mcq_max_score + v_essay_max_score;
 
   -- ========================================================
   -- TOTAL NILAI

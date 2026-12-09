@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
     // -------------------------------------------------------
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const role = auth.profile.role;
+    const role = auth.user.role;
 
     if (!["admin", "proctor", "teacher"].includes(role)) {
       return jsonResponse(
@@ -520,7 +520,7 @@ Deno.serve(async (req: Request) => {
         : 0;
 
       const remainingSeconds =
-        session.status === "started"
+        session.status === "in_progress"
           ? Math.max(
               0,
               Math.ceil(
@@ -571,7 +571,7 @@ Deno.serve(async (req: Request) => {
     const summary = {
       total: participants.length,
       started: participants.filter(
-        (p) => p.status === "started",
+        (p) => p.status === "in_progress",
       ).length,
       submitted: participants.filter(
         (p) => p.status === "submitted" ||

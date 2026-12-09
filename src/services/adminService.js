@@ -106,11 +106,11 @@ export async function getAdminDashboardStats() {
                 { column: 'is_active', value: true }
             ]),
             countRows('classes'),
-            countRows('teacher_subjects'),
+            countRows('teachers'),
             countRows('subjects'),
             countRows('exams'),
             countRows('exams', [
-                { column: 'is_active', value: true }
+                { column: 'status', value: 'ongoing' }
             ]),
             countRows('questions'),
             countRows('exam_sessions'),
@@ -158,18 +158,21 @@ export async function getAdminStudents(filters = {}) {
             .select(`
                 id,
                 profile_id,
-                nis,
+                student_number,
                 class_id,
                 is_active,
                 created_at,
                 profiles (
+                    id,
+                    username,
                     full_name,
-                    email,
-                    phone
+                    role,
+                    is_active
                 ),
                 classes (
                     id,
                     name,
+                    grade_level,
                     major
                 )
             `);
@@ -183,7 +186,7 @@ export async function getAdminStudents(filters = {}) {
         }
 
         if (filters.search) {
-            query = query.ilike('nis', `%${filters.search}%`);
+            query = query.ilike('student_number', `%${String(filters.search).replace(/[%_,]/g, '')}%`);
         }
 
         const { data, error } = await query
@@ -198,10 +201,12 @@ export async function getAdminStudents(filters = {}) {
         const students = (data || []).map(item => ({
             id: item.id,
             profile_id: item.profile_id,
-            nis: item.nis,
+            nis: item.student_number,
+            student_number: item.student_number,
+            username: item.profiles?.username || '',
             full_name: item.profiles?.full_name || '-',
-            email: item.profiles?.email || '',
-            phone: item.profiles?.phone || '',
+            email: '',
+            phone: '',
             class_id: item.class_id,
             class_name: item.classes?.name || '-',
             major: item.classes?.major || '',
@@ -238,12 +243,9 @@ export async function getAdminClasses(filters = {}) {
             .select(`
                 id,
                 name,
-                grade,
+                grade_level,
                 major,
-                academic_year,
-                capacity,
                 is_active,
-                created_at,
                 students(id)
             `);
 
@@ -266,10 +268,11 @@ export async function getAdminClasses(filters = {}) {
             data: (data || []).map(item => ({
                 id: item.id,
                 name: item.name,
-                grade: item.grade,
+                grade: item.grade_level,
+                grade_level: item.grade_level,
                 major: item.major,
-                academic_year: item.academic_year,
-                capacity: item.capacity,
+                academic_year: '',
+                capacity: null,
                 student_count: item.students?.length || 0,
                 is_active: item.is_active
             }))
@@ -292,68 +295,43 @@ export async function getAdminClasses(filters = {}) {
 export async function getAdminTeachers() {
     try {
         const client = getClient();
-
         const { data, error } = await client
-            .from('teacher_subjects')
+            .from('teachers')
             .select(`
-                teacher_id,
-                subject_id,
-                profiles!teacher_subjects_teacher_id_fkey (
-                    id,
-                    full_name,
-                    email,
-                    phone,
-                    is_active
-                ),
-                subjects (
-                    id,
-                    code,
-                    name
+                id,
+                profile_id,
+                employee_number,
+                is_active,
+                profiles!teachers_profile_id_fkey (
+                    id, username, full_name, role, is_active,
+                    teacher_subjects (
+                        subject_id,
+                        subjects (id, subject_code, name)
+                    )
                 )
             `)
-            .order('teacher_id');
-
+            .order('created_at', { ascending: false });
         if (error) throw error;
-
-        const teacherMap = new Map();
-
-        (data || []).forEach(item => {
-            const teacher = item.profiles;
-
-            if (!teacher) return;
-
-            if (!teacherMap.has(teacher.id)) {
-                teacherMap.set(teacher.id, {
-                    id: teacher.id,
-                    full_name: teacher.full_name,
-                    email: teacher.email,
-                    phone: teacher.phone,
-                    is_active: teacher.is_active,
-                    subjects: []
-                });
-            }
-
-            if (item.subjects) {
-                teacherMap.get(teacher.id).subjects.push({
-                    id: item.subjects.id,
-                    code: item.subjects.code,
-                    name: item.subjects.name
-                });
-            }
+        const teachers = (data || []).map(item => {
+            const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
+            return {
+                id: item.id,
+                profile_id: item.profile_id,
+                full_name: profile?.full_name || '',
+                username: profile?.username || '',
+                email: profile?.username || '',
+                nip: item.employee_number || '',
+                is_active: item.is_active && profile?.is_active !== false,
+                subjects: (profile?.teacher_subjects || []).map(link => {
+                    const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
+                    return subject ? { id: subject.id, code: subject.subject_code, name: subject.name } : null;
+                }).filter(Boolean)
+            };
         });
-
-        return {
-            success: true,
-            data: [...teacherMap.values()]
-        };
+        return { success: true, data: teachers };
     } catch (error) {
         console.error('getAdminTeachers:', error);
-
-        return {
-            success: false,
-            message: errorMessage(error),
-            data: []
-        };
+        return { success: false, message: errorMessage(error), data: [] };
     }
 }
 
@@ -366,7 +344,7 @@ export async function getAdminSubjects(filters = {}) {
 
         let query = client
             .from('subjects')
-            .select('*');
+            .select('id,name,subject_code,description,is_active,created_at');
 
         if (filters.active !== undefined) {
             query = query.eq('is_active', filters.active);
@@ -455,60 +433,47 @@ export async function getAdminExams(filters = {}) {
 export async function getAdminQuestions(filters = {}) {
     try {
         const client = getClient();
-
         let query = client
             .from('questions')
             .select(`
-                id,
-                subject_id,
-                question_type,
-                question_text,
-                question_media,
-                points,
-                essay_rubric,
-                is_active,
-                created_at,
-                subjects (
-                    name
+                id, subject_id, question_type, question_text, question_media,
+                points, essay_rubric, is_active, created_at,
+                subjects (name),
+                question_options (
+                    id, option_label, option_text, option_media, is_correct, sort_order
                 )
             `);
-
-        if (filters.subjectId) {
-            query = query.eq('subject_id', filters.subjectId);
-        }
-
+        if (filters.subjectId) query = query.eq('subject_id', filters.subjectId);
         if (filters.questionType) {
-            query = query.eq('question_type', filters.questionType);
+            query = query.eq('question_type', filters.questionType === 'mcq' ? 'multiple_choice' : filters.questionType);
         }
-
-        if (filters.active !== undefined) {
-            query = query.eq('is_active', filters.active);
-        }
-
+        if (filters.active !== undefined) query = query.eq('is_active', filters.active);
         const { data, error } = await query
             .order('created_at', { ascending: false })
-            .range(
-                Number(filters.from || 0),
-                Number(filters.from || 0) + clampLimit(filters.limit) - 1
-            );
-
+            .range(Number(filters.from || 0), Number(filters.from || 0) + clampLimit(filters.limit) - 1);
         if (error) throw error;
-
         return {
             success: true,
             data: (data || []).map(item => ({
                 ...item,
-                subject_name: item.subjects?.name || '-'
+                question_type: item.question_type === 'multiple_choice' ? 'mcq' : item.question_type,
+                question_media: typeof item.question_media === 'string'
+                    ? item.question_media : (item.question_media?.url || ''),
+                essay_rubric: typeof item.essay_rubric === 'string'
+                    ? item.essay_rubric : (item.essay_rubric?.text || ''),
+                subject_name: item.subjects?.name || '-',
+                options: (item.question_options || [])
+                    .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+                    .map(option => ({
+                        ...option,
+                        option_media: typeof option.option_media === 'string'
+                            ? option.option_media : (option.option_media?.url || '')
+                    }))
             }))
         };
     } catch (error) {
         console.error('getAdminQuestions:', error);
-
-        return {
-            success: false,
-            message: errorMessage(error),
-            data: []
-        };
+        return { success: false, message: errorMessage(error), data: [] };
     }
 }
 
@@ -550,32 +515,120 @@ async function invokeAdminFunction(functionName, payload = {}) {
 }
 
 /**
+ * Membuat dan mengelola akun guru melalui Edge Function tepercaya.
+ */
+export async function createAdminTeacher(payload) {
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'create',
+        data: {
+            full_name: payload.full_name,
+            nip: payload.nip,
+            email: payload.email,
+            password: payload.password,
+            subject_ids: payload.subject_ids || [],
+            is_active: payload.is_active !== false
+        }
+    });
+}
+
+export async function updateAdminTeacher(teacherId, payload) {
+    if (!teacherId) return { success: false, message: 'ID guru wajib diisi.' };
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'update',
+        teacher_id: teacherId,
+        data: {
+            full_name: payload.full_name,
+            nip: payload.nip,
+            email: payload.email,
+            subject_ids: payload.subject_ids || [],
+            is_active: payload.is_active !== false
+        }
+    });
+}
+
+export async function deleteAdminTeacher(teacherId) {
+    if (!teacherId) return { success: false, message: 'ID guru wajib diisi.' };
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'deactivate',
+        teacher_id: teacherId
+    });
+}
+
+export async function toggleAdminTeacherStatus(teacherId, isActive) {
+    if (!teacherId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID guru dan status aktif wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-teacher', {
+        action: 'set_status',
+        teacher_id: teacherId,
+        is_active: isActive
+    });
+}
+
+/**
  * Membuat akun siswa melalui backend tepercaya.
  */
 export async function createAdminStudent(payload) {
-    return invokeAdminFunction('admin-create-student', payload);
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'create',
+        data: {
+            nis: payload.nis ?? payload.student_number,
+            full_name: payload.full_name,
+            class_id: payload.class_id,
+            password: payload.password
+        }
+    });
 }
 
 /**
- * Memperbarui data siswa.
+ * Memperbarui nama dan kelas siswa. NIS dipertahankan sebagai username login.
  */
-export async function updateAdminStudent(payload) {
-    return invokeAdminFunction('admin-update-student', payload);
+export async function updateAdminStudent(studentId, payload) {
+    if (!studentId) return { success: false, message: 'ID siswa wajib diisi.' };
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'update',
+        student_id: studentId,
+        data: {
+            nis: payload.nis ?? payload.student_number,
+            full_name: payload.full_name,
+            class_id: payload.class_id
+        }
+    });
 }
 
 /**
- * Menghapus/nonaktifkan siswa melalui backend.
+ * Menonaktifkan siswa tanpa menghapus riwayat ujian atau hasil asesmen.
  */
 export async function deleteAdminStudent(studentId) {
-    if (!studentId) {
-        return {
-            success: false,
-            message: 'ID siswa wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-student', {
+    if (!studentId) return { success: false, message: 'ID siswa wajib diisi.' };
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'deactivate',
         student_id: studentId
+    });
+}
+
+export async function toggleAdminStudentStatus(studentId, isActive) {
+    if (!studentId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID siswa dan status aktif wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'set_status',
+        student_id: studentId,
+        is_active: isActive
+    });
+}
+
+/**
+ * Impor akun siswa secara bertahap melalui Edge Function.
+ * Maksimal 100 baris per permintaan.
+ */
+export async function importAdminStudents(students) {
+    if (!Array.isArray(students) || students.length < 1 || students.length > 100) {
+        return { success: false, message: 'Impor harus berisi 1 sampai 100 siswa.' };
+    }
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'import',
+        students
     });
 }
 
@@ -583,29 +636,37 @@ export async function deleteAdminStudent(studentId) {
  * Membuat kelas.
  */
 export async function createAdminClass(payload) {
-    return invokeAdminFunction('admin-create-class', payload);
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'create', data: {
+            name: payload.name,
+            grade_level: payload.grade_level ?? payload.grade,
+            major: payload.major,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Memperbarui kelas.
  */
-export async function updateAdminClass(payload) {
-    return invokeAdminFunction('admin-update-class', payload);
+export async function updateAdminClass(classId, payload) {
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'update', class_id: classId, data: {
+            name: payload.name,
+            grade_level: payload.grade_level ?? payload.grade,
+            major: payload.major,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Menghapus kelas.
  */
 export async function deleteAdminClass(classId) {
-    if (!classId) {
-        return {
-            success: false,
-            message: 'ID kelas wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-class', {
-        class_id: classId
+    if (!classId) return { success: false, message: 'ID kelas wajib diisi.' };
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'class', action: 'delete', class_id: classId
     });
 }
 
@@ -613,22 +674,26 @@ export async function deleteAdminClass(classId) {
  * Membuat atau memperbarui mata pelajaran.
  */
 export async function saveAdminSubject(payload) {
-    return invokeAdminFunction('admin-save-subject', payload);
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'subject',
+        action: payload.id ? 'update' : 'create',
+        subject_id: payload.id,
+        data: {
+            name: payload.name,
+            subject_code: payload.subject_code ?? payload.code,
+            description: payload.description,
+            is_active: payload.is_active
+        }
+    });
 }
 
 /**
  * Menghapus mata pelajaran.
  */
 export async function deleteAdminSubject(subjectId) {
-    if (!subjectId) {
-        return {
-            success: false,
-            message: 'ID mata pelajaran wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-delete-subject', {
-        subject_id: subjectId
+    if (!subjectId) return { success: false, message: 'ID mata pelajaran wajib diisi.' };
+    return invokeAdminFunction('admin-manage-catalog', {
+        resource: 'subject', action: 'delete', subject_id: subjectId
     });
 }
 
@@ -658,8 +723,38 @@ export async function deleteAdminExam(examId) {
 /**
  * Membuat atau memperbarui soal.
  */
+export async function importAdminQuestions(questions) {
+    if (!Array.isArray(questions) || questions.length < 1 || questions.length > 100) {
+        return { success: false, message: 'Impor harus berisi 1 sampai 100 soal.' };
+    }
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'import',
+        questions
+    });
+}
+
 export async function saveAdminQuestion(payload) {
-    return invokeAdminFunction('admin-save-question', payload);
+    const isUpdate = Boolean(payload?.id);
+    const { id, ...data } = payload || {};
+    return invokeAdminFunction('admin-manage-question', {
+        action: isUpdate ? 'update' : 'create',
+        question_id: id || undefined,
+        data
+    });
+}
+
+/**
+ * Mengaktifkan atau menonaktifkan soal.
+ */
+export async function toggleAdminQuestionStatus(questionId, isActive) {
+    if (!questionId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID soal dan status wajib diisi.' };
+    }
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'set_status',
+        question_id: questionId,
+        is_active: isActive
+    });
 }
 
 /**
@@ -673,7 +768,8 @@ export async function deleteAdminQuestion(questionId) {
         };
     }
 
-    return invokeAdminFunction('admin-delete-question', {
+    return invokeAdminFunction('admin-manage-question', {
+        action: 'deactivate',
         question_id: questionId
     });
 }
@@ -689,11 +785,11 @@ export async function getAdminRecentActivities(limit = 20) {
             .from('audit_logs')
             .select(`
                 id,
-                actor_id,
+                actor_profile_id,
                 action,
-                entity_type,
+                entity_table,
                 entity_id,
-                description,
+                details,
                 created_at
             `)
             .order('created_at', { ascending: false })
@@ -703,7 +799,14 @@ export async function getAdminRecentActivities(limit = 20) {
 
         return {
             success: true,
-            data: data || []
+            data: (data || []).map(item => ({
+                ...item,
+                type: 'info',
+                title: String(item.action || 'Aktivitas sistem').replace(/_/g, ' '),
+                description: item.entity_table
+                    ? `Tabel: ${item.entity_table}`
+                    : 'Aktivitas sistem'
+            }))
         };
     } catch (error) {
         console.error('getAdminRecentActivities:', error);
@@ -734,39 +837,4 @@ export async function getAdminDashboardData() {
             activitiesResult.success ? null : activitiesResult.message
         ].filter(Boolean)
     };
-}
-
-/**
- * Mengaktifkan atau menonaktifkan siswa.
- * Operasi dilakukan melalui Edge Function.
- */
-export async function toggleAdminStudentStatus(studentId, isActive) {
-    if (!studentId || typeof isActive !== 'boolean') {
-        return {
-            success: false,
-            message: 'ID siswa dan status aktif wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-toggle-student-status', {
-        student_id: studentId,
-        is_active: isActive
-    });
-}
-
-/**
- * Mengaktifkan atau menonaktifkan guru.
- */
-export async function toggleAdminTeacherStatus(profileId, isActive) {
-    if (!profileId || typeof isActive !== 'boolean') {
-        return {
-            success: false,
-            message: 'ID guru dan status aktif wajib diisi.'
-        };
-    }
-
-    return invokeAdminFunction('admin-toggle-teacher-status', {
-        profile_id: profileId,
-        is_active: isActive
-    });
 }
