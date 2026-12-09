@@ -145,8 +145,7 @@ export async function startExam({
  */
 export async function syncExamStatus({
     sessionId,
-    clientMetadata = {},
-    violations = []
+    clientMetadata = {}
 }) {
     if (!sessionId) {
         throw new Error('ID sesi ujian wajib diisi.');
@@ -158,8 +157,7 @@ export async function syncExamStatus({
             platform: clientMetadata.platform ?? 'unknown',
             browser: clientMetadata.browser ?? 'unknown',
             online: clientMetadata.online ?? navigator.onLine
-        },
-        violations
+        }
     });
 }
 
