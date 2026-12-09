@@ -48,7 +48,7 @@ const normalizeQuestion = (row, subjects = []) => {
     const subjectCode = String(data.subject_code || data.kode_mapel || '').trim();
 
     const subject = subjects.find(item =>
-        (subjectCode && String(item.code || '').toLowerCase() === subjectCode.toLowerCase()) ||
+        (subjectCode && String(item.subject_code || item.code || '').toLowerCase() === subjectCode.toLowerCase()) ||
         (subjectName && String(item.name || '').toLowerCase() === subjectName.toLowerCase())
     );
 
@@ -171,8 +171,18 @@ const parseTextQuestions = (text, subjects) => {
 
 const validateQuestions = questions => {
     const errors = [];
+    const seen = new Set();
+
+    if (questions.length > 100) {
+        errors.push('Maksimal 100 soal dalam satu proses impor. Pecah file menjadi beberapa bagian.');
+    }
 
     questions.forEach((question, index) => {
+        const duplicateKey = `${question.subject_id || ''}:${String(question.question_text || '').trim().toLocaleLowerCase('id-ID').replace(/\\s+/g, ' ')}`;
+        if (seen.has(duplicateKey)) {
+            errors.push(`Soal ${index + 1}: duplikat soal ditemukan di dalam file.`);
+        }
+        seen.add(duplicateKey);
         const number = index + 1;
 
         if (!question.question_text) {
@@ -453,16 +463,34 @@ export const renderImportSoal = (target, {
                 throw new Error(result?.message || 'Import belum berhasil.');
             }
 
-            errorsBox.innerHTML = `
-                <div class="cbt-import-success">
-                    Berhasil mengirim ${importedQuestions.length} soal untuk disimpan.
-                    ${escapeHTML(selectedFileName)}
-                </div>
-            `;
-
-            importedQuestions = [];
-            renderPreview();
-            countText.textContent = 'Import selesai.';
+            const report = result?.data?.report || result?.report || [];
+            if (report.length) {
+                const succeeded = report.filter(item => item.success).length;
+                const failed = report.filter(item => !item.success);
+                errorsBox.innerHTML = `
+                    <div class="${failed.length ? 'cbt-import-info' : 'cbt-import-success'}">
+                        <strong>Hasil impor: ${succeeded} berhasil, ${failed.length} gagal.</strong>
+                        <div>File: ${escapeHTML(selectedFileName)}</div>
+                        ${failed.length ? `<ul>${failed.map(item => `<li>Baris ${item.row}: ${escapeHTML(item.message)}</li>`).join('')}</ul>` : ''}
+                    </div>
+                `;
+                if (failed.length) {
+                    const failedRows = new Set(failed.map(item => Number(item.row)));
+                    importedQuestions = importedQuestions.filter((question, index) => failedRows.has(index + 1));
+                    renderPreview();
+                    countText.textContent = `${importedQuestions.length} soal gagal dan masih tersedia untuk diperbaiki.`;
+                    importErrors = ['Periksa laporan kegagalan sebelum mencoba kembali.'];
+                } else {
+                    importedQuestions = [];
+                    renderPreview();
+                    countText.textContent = 'Import selesai.';
+                }
+            } else {
+                errorsBox.innerHTML = `<div class="cbt-import-success">Berhasil mengimpor ${importedQuestions.length} soal. ${escapeHTML(selectedFileName)}</div>`;
+                importedQuestions = [];
+                renderPreview();
+                countText.textContent = 'Import selesai.';
+            }
             if (typeof onRefresh === 'function') await onRefresh();
         } catch (error) {
             errorsBox.innerHTML = `<div class="cbt-import-error">${escapeHTML(error.message || 'Gagal menyimpan soal.')}</div>`;
