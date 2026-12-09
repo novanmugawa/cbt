@@ -84,6 +84,22 @@ export async function getStudentDashboardData() {
     };
 }
 
+export async function getExamResultDetail(sessionId) {
+    if (!sessionId) {
+        throw new Error('ID sesi hasil wajib diisi.');
+    }
+
+    const data = await callFunction(FUNCTIONS.LIST, {
+        resultSessionId: sessionId
+    });
+
+    if (!data.result) {
+        throw new Error('Detail hasil ujian tidak ditemukan.');
+    }
+
+    return data.result;
+}
+
 export async function getAvailableExams() {
     const data = await getStudentDashboardData();
     return data.exams;
