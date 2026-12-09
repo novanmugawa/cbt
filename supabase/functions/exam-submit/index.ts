@@ -227,12 +227,37 @@ Deno.serve(async (req: Request) => {
 
     if (session.status === "submitted" ||
         session.status === "auto_submitted") {
+      // Permintaan ulang setelah koneksi terputus harus tetap dianggap
+      // berhasil, bukan membuat peserta mengira jawabannya belum terkirim.
+      const { data: existingResult, error: existingResultError } =
+        await supabaseAdmin
+          .from("exam_results")
+          .select("session_id, mcq_score, essay_score, total_score, max_score, essay_graded")
+          .eq("session_id", session.id)
+          .maybeSingle();
+
+      if (existingResultError) {
+        console.error("Existing result lookup:", existingResultError);
+      }
+
       return response(
         {
           success: true,
+          submitted: true,
           code: "ALREADY_SUBMITTED",
           message: "Jawaban telah dikirim sebelumnya.",
+          submittedAt: session.submitted_at,
           sessionId: session.id,
+          result: existingResult
+            ? {
+              sessionId: existingResult.session_id,
+              mcqScore: existingResult.mcq_score,
+              essayScore: existingResult.essay_score,
+              totalScore: existingResult.total_score,
+              maxScore: existingResult.max_score,
+              essayGraded: existingResult.essay_graded,
+            }
+            : null,
         },
         200,
         origin,
