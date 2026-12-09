@@ -15,7 +15,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.89.0",
     "mammoth": "^1.9.0",
-    "read-excel-file": "^9.3.25"
+    "read-excel-file": "^9.3.25",
+    "write-excel-file": "^4.1.9"
   },
   "devDependencies": {
     "vite": "^7.2.2",
