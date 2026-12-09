@@ -125,7 +125,7 @@ BEGIN
             OR BTRIM(p_search) = ''
             OR e.error_message ILIKE
                 '%' || BTRIM(p_search) || '%'
-            OR e.file_name ILIKE
+            OR h.file_name ILIKE
                 '%' || BTRIM(p_search) || '%'
             OR e.error_code ILIKE
                 '%' || BTRIM(p_search) || '%'
