@@ -71,17 +71,30 @@ Deno.serve(async (req: Request) => {
         }
         seenUsernames.add(username);
 
-        const { data: klass } = await db.from("classes").select("id")
+        const { data: klass, error: classLookupError } = await db.from("classes").select("id")
           .eq("id", classId).eq("is_active", true).maybeSingle();
+        if (classLookupError) {
+          console.error("Student import class lookup error:", classLookupError);
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Gagal memeriksa kelas. Silakan ulangi baris ini." });
+          continue;
+        }
         if (!klass) {
           results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Kelas tidak ditemukan atau tidak aktif." });
           continue;
         }
 
-        const { data: existingStudent } = await db.from("students").select("id")
-          .eq("student_number", studentNumber).maybeSingle();
-        const { data: existingProfile } = await db.from("profiles").select("id")
-          .eq("username", username).maybeSingle();
+        const [
+          { data: existingStudent, error: studentLookupError },
+          { data: existingProfile, error: profileLookupError },
+        ] = await Promise.all([
+          db.from("students").select("id").eq("student_number", studentNumber).maybeSingle(),
+          db.from("profiles").select("id").eq("username", username).maybeSingle(),
+        ]);
+        if (studentLookupError || profileLookupError) {
+          console.error("Student import duplicate lookup error:", studentLookupError || profileLookupError);
+          results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Gagal memeriksa duplikasi NIS. Silakan ulangi baris ini." });
+          continue;
+        }
         if (existingStudent || existingProfile) {
           results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "NIS atau username sudah digunakan." });
           continue;
