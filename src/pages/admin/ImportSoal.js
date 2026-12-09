@@ -124,8 +124,8 @@ const parseCsvRows = text => {
         } else if (char === ',' && !quoted) {
             row.push(value);
             value = '';
-        } else if ((char === '\\n' || char === '\\r') && !quoted) {
-            if (char === '\\r' && text[index + 1] === '\\n') index++;
+        } else if ((char === '\n' || char === '\r') && !quoted) {
+            if (char === '\r' && text[index + 1] === '\\n') index++;
             row.push(value);
             if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
             row = [];
