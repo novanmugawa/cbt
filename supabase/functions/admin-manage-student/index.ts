@@ -348,104 +348,79 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!isUuid(body.student_id)) return withCors(errorResponse("ID siswa tidak valid.", 400), origin);
+
     const { data: current, error: currentError } = await db.from("students")
-      .select("id,profile_id,student_number,class_id,is_active").eq("id", body.student_id).maybeSingle();
+      .select("id,profile_id,student_number,class_id,is_active")
+      .eq("id", body.student_id).maybeSingle();
     if (currentError) {
       console.error("Student record lookup error:", currentError);
       return withCors(errorResponse("Gagal mengambil data siswa. Silakan coba lagi.", 503), origin);
     }
     if (!current) return withCors(errorResponse("Data siswa tidak ditemukan.", 404), origin);
 
-    let updated: Record<string, unknown> = {};
+    let updated: Record<string, unknown> | null = null;
+    let rpcError: { code?: string; message?: string } | null = null;
+
     if (action === "update") {
       const data = body.data || {};
       const studentNumber = textValue(data.nis ?? data.student_number, 50);
       const fullName = textValue(data.full_name, 150);
       const classId = data.class_id;
-      if (!studentNumber || !fullName || !isUuid(classId) || !/^[a-zA-Z0-9-]{4,50}$/.test(studentNumber)) {
+
+      if (!studentNumber || !fullName || !isUuid(classId) ||
+          !/^[a-zA-Z0-9-]{4,50}$/.test(studentNumber)) {
         return withCors(errorResponse("NIS, nama lengkap, dan kelas harus valid.", 400), origin);
       }
       if (studentNumber.toLowerCase() !== current.student_number.toLowerCase()) {
         return withCors(errorResponse("NIS tidak dapat diubah setelah akun dibuat karena menjadi username login.", 400), origin);
       }
-      const { data: klass, error: classLookupError } = await db.from("classes")
-        .select("id").eq("id", classId).eq("is_active", true).maybeSingle();
-      if (classLookupError) {
-        console.error("Student update class lookup error:", classLookupError);
-        return withCors(errorResponse("Gagal memeriksa kelas. Silakan coba lagi.", 503), origin);
-      }
-      if (!klass) return withCors(errorResponse("Kelas tidak ditemukan atau tidak aktif.", 400), origin);
 
-      const { data: student, error: studentUpdateError } = await db.from("students")
-        .update({ class_id: classId }).eq("id", current.id)
-        .select("id,profile_id,student_number,class_id,is_active").single();
-      if (studentUpdateError || !student) {
-        console.error("Student class update error:", studentUpdateError);
-        return withCors(errorResponse("Gagal memperbarui kelas siswa.", 500), origin);
-      }
-
-      const { data: profile, error: profileError } = await db.from("profiles")
-        .update({ full_name: fullName }).eq("id", current.profile_id).select("id").maybeSingle();
-      if (profileError || !profile) {
-        const { error: rollbackError } = await db.from("students")
-          .update({ class_id: current.class_id }).eq("id", current.id);
-        if (rollbackError) {
-          console.error("Student update compensation failed:", {
-            studentId: current.id, failedResource: "students.class_id", code: rollbackError.code,
-          });
-          return withCors(errorResponse(
-            "Perubahan nama gagal dan pemulihan kelas tidak berhasil. Jangan ulangi perubahan; hubungi administrator.",
-            500,
-          ), origin);
-        }
-        console.error("Student profile name update error:", profileError);
-        return withCors(errorResponse("Gagal memperbarui nama siswa. Perubahan kelas telah dibatalkan.", 500), origin);
-      }
-      updated = student;
+      const { data: student, error } = await db.rpc("admin_update_student_atomic", {
+        p_student_id: current.id,
+        p_full_name: fullName,
+        p_class_id: classId,
+        p_actor_profile_id: auth.user.id,
+      });
+      updated = student as Record<string, unknown> | null;
+      rpcError = error;
     } else {
       const isActive = action === "set_status" ? body.is_active : false;
-      if (typeof isActive !== "boolean") return withCors(errorResponse("Status aktif tidak valid.", 400), origin);
-      const { data: studentStatus, error: studentError } = await db.from("students")
-        .update({ is_active: isActive }).eq("id", current.id).select("id").maybeSingle();
-      if (studentError || !studentStatus) {
-        console.error("Student status update error:", studentError);
-        return withCors(errorResponse("Gagal mengubah status data siswa.", 500), origin);
+      if (typeof isActive !== "boolean") {
+        return withCors(errorResponse("Status aktif tidak valid.", 400), origin);
       }
 
-      const { data: profileStatus, error: profileError } = await db.from("profiles")
-        .update({ is_active: isActive }).eq("id", current.profile_id).select("id").maybeSingle();
-      if (profileError || !profileStatus) {
-        const { error: rollbackError } = await db.from("students")
-          .update({ is_active: current.is_active }).eq("id", current.id);
-        if (rollbackError) {
-          console.error("Student status compensation failed:", {
-            studentId: current.id, failedResource: "students.is_active", code: rollbackError.code,
-          });
-          return withCors(errorResponse(
-            "Perubahan status tidak tuntas dan pemulihan gagal. Jangan ulangi perubahan; hubungi administrator.",
-            500,
-          ), origin);
-        }
-        console.error("Student profile status update error:", profileError);
-        return withCors(errorResponse("Gagal mengubah status profil. Perubahan status siswa telah dibatalkan.", 500), origin);
-      }
-      updated = { ...current, is_active: isActive };
+      const { data: student, error } = await db.rpc("admin_set_student_status_atomic", {
+        p_student_id: current.id,
+        p_is_active: isActive,
+        p_actor_profile_id: auth.user.id,
+      });
+      updated = student as Record<string, unknown> | null;
+      rpcError = error;
     }
 
-    const { error: auditError } = await db.from("audit_logs").insert({
-      actor_profile_id: auth.user.id,
-      action: action === "update" ? "update_student" : "change_student_status",
-      entity_table: "students", entity_id: current.id,
-      details: { action, is_active: updated.is_active ?? current.is_active },
-    });
-    if (auditError) {
-      console.error("Student update audit log failed:", { studentId: current.id, code: auditError.code });
+    if (rpcError || !updated) {
+      const code = rpcError?.code;
+      console.error("Atomic student operation failed:", {
+        studentId: current.id,
+        action,
+        code,
+        message: rpcError?.message,
+      });
+      if (code === "P0002") {
+        return withCors(errorResponse("Data siswa atau profil siswa tidak ditemukan.", 404), origin);
+      }
+      if (code === "42501") {
+        return withCors(errorResponse("Admin tidak aktif atau tidak memiliki izin.", 403), origin);
+      }
+      if (code === "22023") {
+        return withCors(errorResponse("Data perubahan tidak valid atau kelas tidak aktif.", 400), origin);
+      }
+      return withCors(errorResponse("Perubahan data siswa gagal. Tidak ada perubahan yang disimpan.", 500), origin);
     }
+
     return withCors(successResponse(
-      { student: updated, audit_warning: Boolean(auditError) },
-      auditError
-        ? "Data siswa berhasil diperbarui, tetapi pencatatan audit gagal. Laporkan kepada administrator."
-        : "Data siswa berhasil diperbarui.",
+      { student: updated, audit_warning: false },
+      "Data siswa dan catatan audit berhasil diperbarui.",
     ), origin);
   } catch (error) {
     console.error("admin-manage-student:", error);
