@@ -18,7 +18,7 @@ test('navigasi login petugas dan kembali ke halaman utama berfungsi', async ({ p
 
     await expect(page.getByRole('heading', { name: 'Login Petugas' })).toBeVisible();
     await expect(page.getByLabel('Email Petugas')).toBeVisible();
-    await expect(page.getByLabel('Password')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Password' })).toBeVisible();
 
     await page.getByRole('button', { name: /Kembali ke Halaman Utama/i }).click();
     await expect(page.getByRole('button', { name: 'Login Peserta' })).toBeVisible();
