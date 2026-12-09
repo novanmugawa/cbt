@@ -55,7 +55,7 @@ async function readJsonLimited(req: Request, maxBytes: number): Promise<StudentR
 }
 
 async function cleanupCreatedStudent(
-  db: ReturnType<typeof createClient>,
+  db: any,
   userId: string,
   studentId?: string,
 ): Promise<string[]> {
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Hanya admin aktif yang dapat mengelola siswa.", 403), origin);
     }
 
-    let body: Record<string, unknown>;
+    let body: StudentRequestBody;
     try {
       body = await readJsonLimited(req, 1024 * 1024);
     } catch (parseError) {
