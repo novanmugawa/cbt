@@ -597,14 +597,14 @@ export const renderImportSoal = (target, {
 
         const csvEscape = value => {
             const text = String(value ?? '');
-            return /[",\\r\\n]/.test(text)
+            return /[",\r\n]/.test(text)
                 ? '"' + text.replace(/"/g, '""') + '"'
                 : text;
         };
         const csv = [headers, ...examples]
             .map(row => row.map(csvEscape).join(','))
-            .join('\\r\\n');
-        const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+            .join('\r\n');
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
