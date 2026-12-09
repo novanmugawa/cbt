@@ -584,6 +584,7 @@ export function renderBankSoal(target, {
         },
         destroy: () => {
             target.removeEventListener('click', handleClick);
+            target.removeEventListener('click', handleOverlayClick);
             target.removeEventListener('input', handleInput);
             target.removeEventListener('change', handleChange);
             target.removeEventListener('submit', handleSubmitEvent);
