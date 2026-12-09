@@ -24,13 +24,16 @@ const normalizeType = value => {
     const type = String(value || '').trim().toLowerCase();
 
     if (['esai', 'essay', 'uraian'].includes(type)) return 'essay';
-    return 'mcq';
+    if (['', 'mcq', 'pg', 'pilihan_ganda', 'pilihan ganda', 'multiple_choice'].includes(type)) return 'mcq';
+    return 'unsupported';
 };
 
 const normalizeBoolean = value => {
     if (typeof value === 'boolean') return value;
+    // Sel kosong pada spreadsheet berarti gunakan status aktif secara default.
+    if (value == null || String(value).trim() === '') return true;
     return ['1', 'true', 'ya', 'aktif', 'yes'].includes(
-        String(value || '').trim().toLowerCase()
+        String(value).trim().toLowerCase()
     );
 };
 
@@ -195,6 +198,10 @@ const validateQuestions = questions => {
 
         if (!Number.isFinite(question.points) || question.points <= 0) {
             errors.push(`Soal ${number}: poin harus berupa angka lebih dari 0.`);
+        }
+
+        if (!['mcq', 'essay'].includes(question.question_type)) {
+            errors.push(`Soal ${number}: jenis soal tidak dikenali. Gunakan mcq atau essay.`);
         }
 
         if (question.question_type === 'mcq') {
