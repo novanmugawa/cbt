@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
 
     const auth = await authenticateRequest(req);
 
-    if (!auth || !auth.profile) {
+    if (!auth.success || !auth.user) {
       return withCors(
         errorResponse("Sesi login tidak valid.", 401),
         origin,
@@ -53,8 +53,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (
-      auth.profile.role !== "student" ||
-      !auth.profile.is_active
+      auth.user.role !== "student" ||
+      !auth.user.isActive
     ) {
       return withCors(
         errorResponse("Akses hanya untuk peserta ujian aktif.", 403),
@@ -133,7 +133,7 @@ Deno.serve(async (req: Request) => {
     const { data: student, error: studentError } = await supabase
       .from("students")
       .select("id, profile_id, is_active")
-      .eq("profile_id", auth.profile.id)
+      .eq("profile_id", auth.user.id)
       .maybeSingle();
 
     if (studentError || !student || !student.is_active) {
@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
           occurrence_number: violationCount,
           action_taken: shouldLock ? "locked" : "warning",
           occurred_at: now.toISOString(),
-          recorded_by: auth.profile.id,
+          recorded_by: auth.user.id,
         });
 
       if (violationError) {
