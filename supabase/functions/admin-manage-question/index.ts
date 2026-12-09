@@ -5,7 +5,7 @@ import { authenticateRequest } from "../_shared/auth.ts";
 
 type Action = "create" | "update" | "deactivate" | "set_status";
 const uuid = (value: unknown): value is string => typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const text = (value: unknown, max: number): string | null => {
   if (typeof value !== "string") return null;
   const result = value.trim();
