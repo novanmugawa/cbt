@@ -333,7 +333,7 @@ Deno.serve(async (req: Request) => {
     // 8. LOAD OPTIONS FOR MCQ QUESTIONS
     // ---------------------------------------------------------
     const mcqIds = questions
-      .filter((question) => question.question_type === "mcq")
+      .filter((question) => question.question_type === "multiple_choice")
       .map((question) => question.id);
 
     let options: Array<{
@@ -416,7 +416,7 @@ Deno.serve(async (req: Request) => {
 
       const answerData = submitted.answerData;
 
-      if (question.question_type === "mcq") {
+      if (question.question_type === "multiple_choice") {
         const selectedOptionId = answerData.selected_option_id;
 
         if (!selectedOptionId) {
@@ -528,7 +528,7 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", session.id)
         .eq("student_id", student.id)
-        .eq("status", "started")
+        .eq("status", "in_progress")
         .select("id, status, submitted_at")
         .maybeSingle();
 
@@ -615,6 +615,19 @@ Deno.serve(async (req: Request) => {
         message: isExpired
           ? "Waktu ujian berakhir. Jawaban yang diterima telah diproses."
           : "Jawaban berhasil dikirim.",
+        submitted: true,
+        submittedAt,
+        result: {
+          sessionId: session.id,
+          status: finalStatus,
+          mcqScore,
+          maxScore,
+          essayCount,
+          needsEssayGrading: hasEssay,
+          resultStatus: hasEssay
+            ? "waiting_for_teacher"
+            : "completed",
+        },
         data: {
           sessionId: session.id,
           status: finalStatus,
