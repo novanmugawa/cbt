@@ -429,6 +429,9 @@ export async function renderHalamanUjian(
         });
     } catch (error) {
         console.error('Tidak dapat memulihkan jawaban lokal:', error);
+        throw new Error(
+            'Penyimpanan jawaban lokal tidak dapat dibuka. Ujian dihentikan untuk mencegah jawaban hilang. Muat ulang halaman atau hubungi proktor.'
+        );
     }
 
     target.innerHTML = `
@@ -726,7 +729,10 @@ export async function renderHalamanUjian(
             setSaveStatus('Gagal menyimpan jawaban lokal', 'error');
         });
 
-        return task;
+        // Error dicatat di saveFailures dan diperiksa saat submit.
+        // Tangani rejection di sini agar event input tidak menghasilkan
+        // unhandled promise rejection.
+        return task.catch(() => false);
     }
 
     function setAnswer(questionId, answer) {
