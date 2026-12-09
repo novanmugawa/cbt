@@ -1,0 +1,193 @@
+import * as XLSX from 'xlsx';
+
+const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+}[char]));
+
+const normalizeHeader = value => String(value || '')
+    .trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+
+const getValue = (row, keys) => {
+    for (const key of keys) {
+        if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
+            return String(row[key]).trim();
+        }
+    }
+    return '';
+};
+
+export function renderImportSiswa(target, options = {}) {
+    if (!target) return;
+    const { classes = [], onImport = async () => {}, onBack = () => {} } = options;
+    let parsedRows = [];
+    let validRows = [];
+    let busy = false;
+
+    target.innerHTML = `
+      <section class="cbt-student-page">
+        <div class="cbt-student-page-header">
+          <div>
+            <button type="button" class="cbt-student-back" data-action="back">‹ Kembali</button>
+            <span class="cbt-student-eyebrow">ADMINISTRASI SEKOLAH</span>
+            <h1>Impor Data Siswa</h1>
+            <p>Unggah Excel untuk membuat akun peserta secara massal.</p>
+          </div>
+          <div class="cbt-student-header-actions">
+            <button class="cbt-student-btn secondary" type="button" data-action="template">Unduh Template</button>
+          </div>
+        </div>
+
+        <div class="cbt-student-table-panel" style="padding:24px">
+          <h2>1. Siapkan file Excel</h2>
+          <p>Gunakan kolom NIS, Nama Lengkap, Kelas, dan Password. Nama kelas harus sama dengan data kelas aktif di sistem.</p>
+          <p><strong>Keamanan:</strong> Password dipakai hanya untuk membuat akun Supabase Auth. Password tidak disimpan ke tabel siswa maupun laporan impor. Simpan file Excel secara aman dan hapus setelah proses selesai.</p>
+          <div style="margin:18px 0">
+            <label for="student-import-file">Pilih file .xlsx atau .xls</label>
+            <input id="student-import-file" type="file" accept=".xlsx,.xls" />
+          </div>
+          <div id="student-import-feedback" aria-live="polite"></div>
+        </div>
+
+        <div class="cbt-student-table-panel" style="padding:24px;margin-top:18px">
+          <h2>2. Pratinjau dan validasi</h2>
+          <div id="student-import-preview"><p>Belum ada file yang dipilih.</p></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
+            <button class="cbt-student-btn primary" type="button" data-action="import" disabled>Impor Siswa Valid</button>
+          </div>
+        </div>
+      </section>
+    `;
+
+    const feedback = target.querySelector('#student-import-feedback');
+    const preview = target.querySelector('#student-import-preview');
+    const importButton = target.querySelector('[data-action="import"]');
+
+    const showPreview = () => {
+        const validCount = validRows.length;
+        const invalidCount = parsedRows.length - validCount;
+        const rows = parsedRows.slice(0, 100).map(row => `
+          <tr>
+            <td>${row.row_number}</td>
+            <td>${escapeHtml(row.nis)}</td>
+            <td>${escapeHtml(row.full_name)}</td>
+            <td>${escapeHtml(row.class_name)}</td>
+            <td>${row.error ? '<span style="color:#b42318">Tidak valid</span>' : '<span style="color:#067647">Valid</span>'}</td>
+            <td>${escapeHtml(row.error || 'Siap diimpor')}</td>
+          </tr>
+        `).join('');
+        preview.innerHTML = parsedRows.length ? `
+          <p><strong>${parsedRows.length}</strong> baris ditemukan. <strong>${validCount}</strong> valid dan <strong>${invalidCount}</strong> perlu diperbaiki.</p>
+          <div style="overflow:auto">
+            <table style="width:100%;border-collapse:collapse">
+              <thead><tr><th>Baris</th><th>NIS</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Keterangan</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+          ${parsedRows.length > 100 ? '<p>Pratinjau dibatasi 100 baris. Maksimal impor per proses adalah 100 siswa.</p>' : ''}
+        ` : '<p>Tidak ada data yang dapat dibaca.</p>';
+        importButton.disabled = validCount === 0 || validCount > 100 || busy;
+        importButton.textContent = validCount > 100 ? 'Pisahkan file menjadi maksimal 100 siswa' : `Impor ${validCount} Siswa Valid`;
+    };
+
+    const parseFile = async file => {
+        feedback.textContent = 'Membaca dan memvalidasi file...';
+        parsedRows = [];
+        validRows = [];
+        try {
+            if (!file || !/\.xlsx?$/.test(file.name.toLowerCase())) throw new Error('Pilih file Excel .xlsx atau .xls.');
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            if (!sheet) throw new Error('Sheet pertama tidak ditemukan.');
+            const sourceRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+            if (!sourceRows.length) throw new Error('File tidak berisi baris data.');
+
+            const seen = new Set();
+            parsedRows = sourceRows.map((source, index) => {
+                const row = {};
+                Object.entries(source).forEach(([key, value]) => { row[normalizeHeader(key)] = value; });
+                const nis = getValue(row, ['nis', 'student_number', 'nomor_induk']);
+                const full_name = getValue(row, ['nama_lengkap', 'nama', 'full_name']);
+                const class_name = getValue(row, ['kelas', 'class', 'class_name']);
+                const password = getValue(row, ['password', 'kata_sandi']);
+                const klass = classes.find(item => String(item.name || '').trim().toLowerCase() === class_name.toLowerCase());
+                let error = '';
+                const normalizedNis = nis.toLowerCase();
+                if (!/^[a-z0-9-]{4,30}$/i.test(nis)) error = 'NIS wajib 4–30 karakter (huruf, angka, tanda -).';
+                else if (seen.has(normalizedNis)) error = 'NIS duplikat di dalam file.';
+                else if (!full_name || full_name.length > 150) error = 'Nama lengkap wajib diisi (maksimal 150 karakter).';
+                else if (!klass) error = 'Nama kelas tidak cocok dengan kelas aktif di sistem.';
+                else if (password.length < 8 || password.length > 72) error = 'Password wajib 8–72 karakter.';
+                seen.add(normalizedNis);
+                return {
+                    row_number: index + 2, nis, full_name, class_name,
+                    class_id: klass?.id || null, password, error
+                };
+            });
+            validRows = parsedRows.filter(row => !row.error).map(({ error, class_name, ...row }) => row);
+            feedback.textContent = 'Validasi selesai. Periksa daftar sebelum memulai impor.';
+            showPreview();
+        } catch (error) {
+            feedback.textContent = error.message || 'File tidak dapat dibaca.';
+            preview.innerHTML = '';
+            importButton.disabled = true;
+        }
+    };
+
+    const downloadTemplate = () => {
+        const rows = [
+            { NIS: '20260001', 'Nama Lengkap': 'Nama Peserta Contoh', Kelas: classes[0]?.name || 'X TKJ 1', Password: 'GantiPassword123' }
+        ];
+        const sheet = XLSX.utils.json_to_sheet(rows);
+        sheet['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 18 }, { wch: 24 }];
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, sheet, 'Data Siswa');
+        XLSX.writeFile(workbook, 'template-import-siswa-cbt-asts.xlsx');
+    };
+
+    const clickHandler = async event => {
+        const button = event.target.closest('[data-action]');
+        if (!button) return;
+        if (button.dataset.action === 'back') onBack();
+        if (button.dataset.action === 'template') downloadTemplate();
+        if (button.dataset.action === 'import') {
+            if (busy || !validRows.length || validRows.length > 100) return;
+            busy = true;
+            importButton.disabled = true;
+            importButton.textContent = 'Sedang mengimpor...';
+            feedback.textContent = 'Sedang membuat akun. Jangan menutup halaman.';
+            try {
+                const result = await onImport(validRows);
+                const data = result?.data || result;
+                const total = Number(data?.total ?? validRows.length);
+                const succeeded = Number(data?.succeeded ?? 0);
+                const failed = Number(data?.failed ?? (total - succeeded));
+                const details = Array.isArray(data?.results) ? data.results : [];
+                feedback.innerHTML = `<p><strong>Impor selesai.</strong> Berhasil: ${succeeded}; gagal: ${failed}.</p>` +
+                    (details.length ? `<ul>${details.filter(item => !item.success).map(item => `<li>Baris ${item.row_number}: ${escapeHtml(item.nis)} — ${escapeHtml(item.message)}</li>`).join('')}</ul>` : '');
+                if (succeeded) {
+                    validRows = [];
+                    parsedRows = [];
+                    showPreview();
+                }
+            } catch (error) {
+                feedback.textContent = error?.message || 'Impor gagal. Periksa koneksi dan coba kembali.';
+            } finally {
+                busy = false;
+                showPreview();
+            }
+        }
+    };
+
+    const changeHandler = event => {
+        if (event.target.id === 'student-import-file') {
+            parseFile(event.target.files?.[0]);
+        }
+    };
+
+    target.addEventListener('click', clickHandler);
+    target.addEventListener('change', changeHandler);
+    return () => {
+        target.removeEventListener('click', clickHandler);
+        target.removeEventListener('change', changeHandler);
+    };
+}
