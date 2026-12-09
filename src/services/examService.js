@@ -224,9 +224,28 @@ export async function submitExam({
                 throw new Error('Format isi jawaban tidak valid.');
             }
 
+            // Kontrak API Edge Function menggunakan answerData,
+            // sedangkan RPC submit_exam_answers_atomic menggunakan answer.
+            // Kirim kedua representasi agar jalur manual dan otomatis
+            // memproses isi jawaban yang sama.
+            let rpcAnswer = null;
+
+            if (answerData.selected_option_id) {
+                rpcAnswer = {
+                    optionId: answerData.selected_option_id
+                };
+            } else if (typeof answerData.text === 'string') {
+                rpcAnswer = {
+                    text: answerData.text
+                };
+            } else {
+                throw new Error('Isi jawaban tidak dikenali.');
+            }
+
             return {
                 questionId,
                 answerData,
+                answer: rpcAnswer,
                 isDoubtful: Boolean(answer.isDoubtful)
             };
         })
