@@ -35,6 +35,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_session public.exam_sessions%ROWTYPE;
+  v_actor_profile_id UUID;
 
   v_mcq_score NUMERIC := 0;
   v_essay_score NUMERIC := 0;
@@ -434,7 +435,13 @@ BEGIN
 
   -- ----------------------------------------------------------
   -- K. Catat aktivitas pengumpulan
+  -- actor_profile_id mereferensikan profiles.id, bukan students.id.
   -- ----------------------------------------------------------
+
+  SELECT s.profile_id
+  INTO v_actor_profile_id
+  FROM public.students s
+  WHERE s.id = v_session.student_id;
 
   INSERT INTO public.audit_logs (
     actor_profile_id,
@@ -445,7 +452,7 @@ BEGIN
     created_at
   )
   VALUES (
-    v_session.student_id,
+    v_actor_profile_id,
     'exam_submitted',
     'exam_sessions',
     p_session_id,
