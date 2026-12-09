@@ -608,6 +608,20 @@ export async function toggleAdminStudentStatus(studentId, isActive) {
 }
 
 /**
+ * Impor akun siswa secara bertahap melalui Edge Function.
+ * Maksimal 100 baris per permintaan.
+ */
+export async function importAdminStudents(students) {
+    if (!Array.isArray(students) || students.length < 1 || students.length > 100) {
+        return { success: false, message: 'Impor harus berisi 1 sampai 100 siswa.' };
+    }
+    return invokeAdminFunction('admin-manage-student', {
+        action: 'import',
+        students
+    });
+}
+
+/**
  * Membuat kelas.
  */
 export async function createAdminClass(payload) {
