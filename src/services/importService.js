@@ -12,9 +12,9 @@ import { supabase, isSupabaseConfigured } from './supabase.js';
  */
 
 const IMPORT_FUNCTIONS = {
-    STUDENTS: 'import-students',
+    STUDENTS: 'admin-manage-student',
     QUESTIONS: 'import-questions',
-    TEACHERS: 'import-teachers'
+    TEACHERS: 'admin-manage-teacher'
 };
 
 const MAX_IMPORT_ROWS = 5000;
@@ -80,12 +80,18 @@ async function callImportFunction(functionName, payload) {
     }
 
     if (data.success === false) {
-        throw new Error(
-            data.message || 'Proses impor gagal.'
-        );
+        throw new Error(data.message || 'Proses impor gagal.');
     }
 
-    return data;
+    const payload = data.data && typeof data.data === 'object'
+        ? data.data
+        : data;
+
+    return {
+        ...payload,
+        success: data.success ?? payload.success ?? true,
+        message: data.message || payload.message || ''
+    };
 }
 
 /**
@@ -168,6 +174,7 @@ export function validateStudentImport(rows) {
             ),
             password: cleanText(row.password),
             email: cleanText(row.email).toLowerCase(),
+            password: cleanText(row.password),
             phone: cleanText(row.phone || row.telepon),
             is_active: normalizeBoolean(row.is_active)
         };
