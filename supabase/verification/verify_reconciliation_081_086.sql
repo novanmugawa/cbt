@@ -109,6 +109,24 @@ FROM public.profiles
 WHERE role::TEXT = 'admin'
 ORDER BY created_at;
 
+-- 6. Confirm exam runtime configuration columns.
+SELECT
+  column_name,
+  data_type,
+  column_default,
+  is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'exams'
+  AND column_name IN (
+    'fullscreen_required',
+    'heartbeat_seconds',
+    'show_result_immediately',
+    'max_mcq_questions',
+    'max_essay_questions'
+  )
+ORDER BY column_name;
+
 -- ============================================================
 -- END READ-ONLY VERIFICATION
 -- ============================================================
