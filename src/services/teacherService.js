@@ -1,5 +1,5 @@
 
-import { supabase } from './supabase.js';
+import { getSupabase } from './supabase.js';
 
 /**
  * TEACHER SERVICE
@@ -10,12 +10,12 @@ import { supabase } from './supabase.js';
  */
 
 const FUNCTIONS = {
-    dashboard: 'teacher-dashboard-data',
-    exams: 'teacher-list-exams',
-    pendingEssays: 'teacher-list-pending-essays',
-    gradeEssay: 'teacher-grade-essay',
-    results: 'teacher-list-results',
-    scoreSummary: 'teacher-score-summary'
+    dashboard: 'staff-dashboard-data',
+    exams: 'staff-dashboard-data',
+    pendingEssays: 'staff-dashboard-data',
+    gradeEssay: 'exam-grade',
+    results: 'staff-dashboard-data',
+    scoreSummary: 'staff-dashboard-data'
 };
 
 /**
@@ -43,7 +43,9 @@ async function callTeacherFunction(functionName, payload = {}) {
         throw new Error(data.message || 'Permintaan tidak dapat diproses.');
     }
 
-    return data;
+    return data.data && typeof data.data === 'object'
+        ? { ...data.data, success: data.success, message: data.message }
+        : data;
 }
 
 /**
@@ -55,9 +57,9 @@ export async function getTeacherDashboard() {
     return {
         profile: data.profile || null,
         statistics: data.statistics || data.stats || {},
-        assignedExams: data.assignedExams || data.exams || [],
-        pendingEssays: data.pendingEssays || [],
-        recentResults: data.recentResults || [],
+        assignedExams: data.assigned_exams || data.assignedExams || data.exams || [],
+        pendingEssays: data.pending_essays || data.pendingEssays || [],
+        recentResults: data.recent_results || data.recentResults || [],
         activities: data.activities || []
     };
 }
@@ -66,9 +68,7 @@ export async function getTeacherDashboard() {
  * Mengambil daftar mata pelajaran yang diampu guru.
  */
 export async function getMyTeachingSubjects() {
-    const data = await callTeacherFunction(FUNCTIONS.dashboard, {
-        section: 'subjects'
-    });
+    const data = await callTeacherFunction(FUNCTIONS.dashboard);
 
     return data.subjects || [];
 }
@@ -83,14 +83,18 @@ export async function getMyTeachingSubjects() {
  * - search
  */
 export async function getTeacherExams(filters = {}) {
-    const data = await callTeacherFunction(FUNCTIONS.exams, {
-        subjectId: filters.subjectId || null,
-        classId: filters.classId || null,
-        status: filters.status || null,
-        search: filters.search?.trim() || null
-    });
-
-    return data.exams || [];
+    const data = await callTeacherFunction(FUNCTIONS.exams);
+    let exams = data.assigned_exams || [];
+    if (filters.subjectId) exams = exams.filter(item => item.subject_id === filters.subjectId);
+    if (filters.status) exams = exams.filter(item => item.status === filters.status);
+    if (filters.search) {
+        const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
+        exams = exams.filter(item =>
+            String(item.title || item.exam_title || '').toLocaleLowerCase('id-ID').includes(keyword) ||
+            String(item.subject_name || '').toLocaleLowerCase('id-ID').includes(keyword)
+        );
+    }
+    return exams;
 }
 
 /**
@@ -121,14 +125,20 @@ export async function getTeacherExamDetail(examId) {
  * - search
  */
 export async function getPendingEssays(filters = {}) {
-    const data = await callTeacherFunction(FUNCTIONS.pendingEssays, {
-        examId: filters.examId || null,
-        classId: filters.classId || null,
-        status: filters.status || 'pending',
-        search: filters.search?.trim() || null
-    });
+    const data = await callTeacherFunction(FUNCTIONS.pendingEssays);
+    let essays = data.pending_essays || [];
+    if (filters.examId) essays = essays.filter(item => item.exam_id === filters.examId);
+    if (filters.classId) essays = essays.filter(item => item.class_id === filters.classId);
+    if (filters.status === 'graded') essays = essays.filter(item => item.grading_status === 'graded');
+    if (filters.search) {
+        const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
+        essays = essays.filter(item =>
+            [item.student_name, item.student_nis, item.class_name, item.exam_title, item.question_text]
+                .some(value => String(value || '').toLocaleLowerCase('id-ID').includes(keyword))
+        );
+    }
 
-    return (data.essays || []).map(item => ({
+    return essays.map(item => ({
         id: item.id,
         session_id: item.session_id,
         question_id: item.question_id,
@@ -160,12 +170,8 @@ export async function getEssayDetail(answerId) {
         throw new Error('ID jawaban esai wajib diisi.');
     }
 
-    const data = await callTeacherFunction(
-        FUNCTIONS.pendingEssays,
-        { answerId }
-    );
-
-    return data.essay || data.data || null;
+    const data = await callTeacherFunction(FUNCTIONS.pendingEssays);
+    return (data.pending_essays || []).find(item => item.id === answerId) || null;
 }
 
 /**
@@ -221,9 +227,21 @@ export async function gradeEssay({
         feedback
     });
 
+    const supabase = getSupabase();
+    const { data: answer, error: answerError } = await supabase
+        .from('exam_answers')
+        .select('session_id,question_id')
+        .eq('id', answerId)
+        .maybeSingle();
+
+    if (answerError || !answer) {
+        throw new Error(answerError?.message || 'Jawaban esai tidak ditemukan atau tidak dapat diakses.');
+    }
+
     const data = await callTeacherFunction(FUNCTIONS.gradeEssay, {
-        answerId,
-        score: validatedScore,
+        sessionId: answer.session_id,
+        questionId: answer.question_id,
+        awardedPoints: validatedScore,
         feedback: String(feedback).trim()
     });
 
@@ -279,18 +297,25 @@ export async function gradeEssaysBatch(essays = []) {
  * Mengambil hasil ujian yang dapat diakses guru.
  */
 export async function getTeacherResults(filters = {}) {
-    const data = await callTeacherFunction(FUNCTIONS.results, {
-        examId: filters.examId || null,
-        classId: filters.classId || null,
-        subjectId: filters.subjectId || null,
-        status: filters.status || null,
-        search: filters.search?.trim() || null,
-        page: Math.max(1, Number(filters.page || 1)),
-        limit: Math.min(100, Math.max(1, Number(filters.limit || 50)))
-    });
+    const data = await callTeacherFunction(FUNCTIONS.results);
+    let rows = data.recent_results || [];
+    if (filters.examId) rows = rows.filter(item => item.exam_id === filters.examId);
+    if (filters.classId) rows = rows.filter(item => item.class_id === filters.classId);
+    if (filters.subjectId) rows = rows.filter(item => item.subject_id === filters.subjectId);
+    if (filters.search) {
+        const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
+        rows = rows.filter(item =>
+            [item.student_name, item.student_nis, item.class_name, item.exam_title]
+                .some(value => String(value || '').toLocaleLowerCase('id-ID').includes(keyword))
+        );
+    }
+    const page = Math.max(1, Number(filters.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(filters.limit || 50)));
+    const total = rows.length;
+    rows = rows.slice((page - 1) * limit, page * limit);
 
     return {
-        results: (data.results || []).map(item => ({
+        results: rows.map(item => ({
             id: item.id,
             student_name: item.student_name || '-',
             student_nis: item.student_nis || '-',
@@ -314,11 +339,11 @@ export async function getTeacherResults(filters = {}) {
             submitted_at: item.submitted_at || null
         })),
 
-        pagination: data.pagination || {
-            page: 1,
-            limit: 50,
-            total: (data.results || []).length,
-            totalPages: 1
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit)
         }
     };
 }
@@ -327,28 +352,25 @@ export async function getTeacherResults(filters = {}) {
  * Mengambil ringkasan nilai untuk analisis guru.
  */
 export async function getTeacherScoreSummary(filters = {}) {
-    const data = await callTeacherFunction(FUNCTIONS.scoreSummary, {
-        examId: filters.examId || null,
-        classId: filters.classId || null,
-        subjectId: filters.subjectId || null
-    });
+    const data = await callTeacherFunction(FUNCTIONS.scoreSummary);
+    const summary = data.score_summary || {};
 
     return {
-        totalParticipants: Number(data.totalParticipants || 0),
-        totalSubmitted: Number(data.totalSubmitted || 0),
-        totalGraded: Number(data.totalGraded || 0),
-        pendingGrading: Number(data.pendingGrading || 0),
+        totalParticipants: Number(summary.totalParticipants || 0),
+        totalSubmitted: Number(summary.totalSubmitted || 0),
+        totalGraded: Number(summary.totalGraded || 0),
+        pendingGrading: Number(summary.pendingGrading || 0),
 
-        averageScore: Number(data.averageScore || 0),
-        highestScore: Number(data.highestScore || 0),
-        lowestScore: Number(data.lowestScore || 0),
+        averageScore: Number(summary.averageScore || 0),
+        highestScore: Number(summary.highestScore || 0),
+        lowestScore: Number(summary.lowestScore || 0),
 
-        passed: Number(data.passed || 0),
-        notPassed: Number(data.notPassed || 0),
+        passed: Number(summary.passed || 0),
+        notPassed: Number(summary.notPassed || 0),
 
-        passingGrade: Number(data.passingGrade || 75),
-        distribution: data.distribution || [],
-        classSummary: data.classSummary || []
+        passingGrade: Number(summary.passingGrade || 75),
+        distribution: summary.distribution || [],
+        classSummary: summary.classSummary || []
     };
 }
 
@@ -356,32 +378,21 @@ export async function getTeacherScoreSummary(filters = {}) {
  * Mengambil daftar kelas yang memiliki peserta pada ujian guru.
  */
 export async function getTeacherExamClasses(examId = null) {
-    const data = await callTeacherFunction(FUNCTIONS.exams, {
-        examId,
-        includeClasses: true
-    });
-
-    return data.classes || [];
+    const data = await callTeacherFunction(FUNCTIONS.results);
+    return [...new Set((data.recent_results || []).map(item => item.class_name).filter(Boolean))];
 }
 
 /**
  * Mengambil statistik koreksi esai.
  */
 export async function getEssayGradingStatistics(examId = null) {
-    const data = await callTeacherFunction(
-        FUNCTIONS.pendingEssays,
-        {
-            examId,
-            includeStatistics: true,
-            status: 'all'
-        }
-    );
-
+    const data = await callTeacherFunction(FUNCTIONS.pendingEssays);
+    const pending = (data.pending_essays || []).filter(item => !examId || item.exam_id === examId);
     return {
-        total: Number(data.statistics?.total || 0),
-        pending: Number(data.statistics?.pending || 0),
-        graded: Number(data.statistics?.graded || 0),
-        progress: Number(data.statistics?.progress || 0)
+        total: pending.length,
+        pending: pending.length,
+        graded: 0,
+        progress: 0
     };
 }
 
@@ -389,12 +400,8 @@ export async function getEssayGradingStatistics(examId = null) {
  * Mengambil riwayat aktivitas guru.
  */
 export async function getTeacherActivities(limit = 20) {
-    const data = await callTeacherFunction(FUNCTIONS.dashboard, {
-        section: 'activities',
-        limit: Math.min(100, Math.max(1, Number(limit)))
-    });
-
-    return data.activities || [];
+    const data = await callTeacherFunction(FUNCTIONS.dashboard);
+    return (data.activities || []).slice(0, Math.min(100, Math.max(1, Number(limit))));
 }
 
 /**
