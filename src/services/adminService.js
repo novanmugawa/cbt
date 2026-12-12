@@ -394,6 +394,9 @@ export async function getAdminExams(filters = {}) {
                 max_essay_questions,
                 max_violations,
                 violation_policy,
+                fullscreen_required,
+                heartbeat_seconds,
+                show_result_immediately,
                 subjects (id, name),
                 academic_years (name, semester),
                 exam_assignments (
