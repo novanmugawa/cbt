@@ -64,7 +64,7 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND
-     OR v_student.profile_id <> p_actor_profile_id
+     OR v_student.profile_id IS DISTINCT FROM p_actor_profile_id
      OR v_student.is_active IS NOT TRUE THEN
     RAISE EXCEPTION 'Data peserta tidak ditemukan atau tidak cocok.'
       USING ERRCODE = '42501';
