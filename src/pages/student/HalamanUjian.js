@@ -1,3 +1,5 @@
+import { enterFullscreen, isFullscreen, isFullscreenSupported } from '../../utils/fullscreen.js';
+
 
 let examCleanup = null;
 let activeExamController = null;
@@ -397,6 +399,9 @@ export async function renderHalamanUjian(
     let timerInterval = null;
     let heartbeatInterval = null;
     let monitorStarted = false;
+    let examRuntimeStarted = false;
+    let fullscreenWasActive = isFullscreen();
+    let fullscreenChangeHandler = null;
 
     const maxViolations = Number(
         exam.max_violations ?? session.max_violations ?? 3
@@ -436,6 +441,21 @@ export async function renderHalamanUjian(
 
     target.innerHTML = `
         <section class="cbt-exam-page">
+
+            <div
+                id="exam-fullscreen-gate"
+                hidden
+                style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.96);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;"
+            >
+                <div style="max-width:520px;">
+                    <h2>Mode layar penuh diperlukan</h2>
+                    <p>Ujian ini mewajibkan mode layar penuh. Aktifkan layar penuh sebelum mulai mengerjakan soal. Jangan keluar dari mode ini selama ujian.</p>
+                    <button type="button" id="exam-enter-fullscreen" style="padding:12px 20px;border:0;border-radius:10px;font-weight:700;cursor:pointer;">
+                        Aktifkan Layar Penuh dan Mulai
+                    </button>
+                    <p id="exam-fullscreen-error" role="alert" style="margin-top:12px;color:#fecaca;"></p>
+                </div>
+            </div>
 
             <header class="cbt-exam-header">
                 <div class="cbt-exam-brand">
@@ -645,6 +665,9 @@ export async function renderHalamanUjian(
     const saveStatus = $('#exam-save-status');
     const connectionStatus = $('#exam-connection-status');
     const violationDisplay = $('#exam-violation-count');
+    const fullscreenGate = $('#exam-fullscreen-gate');
+    const fullscreenButton = $('#exam-enter-fullscreen');
+    const fullscreenError = $('#exam-fullscreen-error');
 
     function setSaveStatus(message, state = 'saved') {
         saveStatus.className = `exam-save-status ${state}`;
@@ -797,16 +820,27 @@ export async function renderHalamanUjian(
                 count: violationCount,
                 limit: violationLimit,
                 occurredAt: new Date().toISOString()
-            })).catch((error) => {
+            })).then((result) => {
+                const serverResult = result?.data || result?.result || {};
+                if (serverResult.status === 'locked' || serverResult.status === 'cancelled' ||
+                    serverResult.action_taken === 'locked' || serverResult.action_taken === 'terminated') {
+                    setSaveStatus('Sesi ujian dikunci oleh sistem. Hubungi proktor.', 'error');
+                    questionCard.querySelectorAll('input, textarea, button').forEach(element => {
+                        element.disabled = true;
+                    });
+                    if (timerInterval) window.clearInterval(timerInterval);
+                    if (heartbeatInterval) window.clearInterval(heartbeatInterval);
+                }
+            }).catch((error) => {
                 console.error('Pengiriman pelanggaran gagal:', error);
             });
         } catch (error) {
             console.error('Callback pelanggaran gagal:', error);
         }
 
-        if (violationCount > violationLimit) {
+        if (violationCount >= violationLimit) {
             setSaveStatus(
-                'Batas pelanggaran tercapai. Hubungi pengawas.',
+                'Batas pelanggaran tercapai. Sesi menunggu tindakan proktor.',
                 'error'
             );
         }
@@ -822,6 +856,49 @@ export async function renderHalamanUjian(
         if (!document.hidden) {
             recordViolation('window_blur');
         }
+    }
+
+    function handleFullscreenChange() {
+        if (!exam.fullscreen_required) return;
+        const active = isFullscreen();
+
+        if (fullscreenWasActive && !active) {
+            recordViolation('fullscreen_exit');
+            fullscreenGate.hidden = false;
+            fullscreenError.textContent = 'Anda keluar dari layar penuh. Aktifkan kembali untuk melanjutkan ujian.';
+        } else if (active) {
+            fullscreenGate.hidden = true;
+            fullscreenError.textContent = '';
+        }
+
+        fullscreenWasActive = active;
+    }
+
+    async function handleEnterFullscreen() {
+        try {
+            await enterFullscreen(document.documentElement);
+            if (!isFullscreen()) {
+                throw new Error('Mode layar penuh belum aktif. Silakan coba kembali.');
+            }
+            fullscreenWasActive = true;
+            fullscreenGate.hidden = true;
+            fullscreenError.textContent = '';
+            await startExamRuntime();
+        } catch (error) {
+            fullscreenError.textContent = error.message || 'Gagal mengaktifkan layar penuh.';
+        }
+    }
+
+    async function startExamRuntime() {
+        if (examRuntimeStarted) return;
+        examRuntimeStarted = true;
+
+        updateTimer();
+        timerInterval = window.setInterval(updateTimer, 1000);
+        const heartbeatSeconds = Math.min(120, Math.max(5, Number(exam.heartbeat_seconds) || 20));
+        heartbeatInterval = window.setInterval(sendHeartbeat, heartbeatSeconds * 1000);
+        monitorStarted = true;
+        await sendHeartbeat();
     }
 
     function handleOnline() {
@@ -1008,13 +1085,24 @@ export async function renderHalamanUjian(
     renderCurrentQuestion();
     updateTimer();
 
-    timerInterval = window.setInterval(updateTimer, 1000);
-    const heartbeatSeconds = Math.min(120, Math.max(5, Number(exam.heartbeat_seconds) || 20));
-    heartbeatInterval = window.setInterval(sendHeartbeat, heartbeatSeconds * 1000);
+    if (exam.fullscreen_required) {
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        fullscreenChangeHandler = handleFullscreenChange;
 
-    monitorStarted = true;
-
-    await sendHeartbeat();
+        if (!isFullscreen()) {
+            fullscreenGate.hidden = false;
+            if (!isFullscreenSupported()) {
+                fullscreenButton.disabled = true;
+                fullscreenError.textContent = 'Browser ini tidak mendukung fullscreen. Hubungi proktor untuk bantuan.';
+            } else {
+                fullscreenButton.addEventListener('click', handleEnterFullscreen);
+            }
+        } else {
+            await startExamRuntime();
+        }
+    } else {
+        await startExamRuntime();
+    }
 
     const cleanup = () => {
         if (timerInterval) window.clearInterval(timerInterval);
@@ -1031,6 +1119,11 @@ export async function renderHalamanUjian(
 
         $('#exam-dialog-cancel')?.removeEventListener('click', handleDialogCancel);
         $('#exam-dialog-confirm')?.removeEventListener('click', handleDialogConfirm);
+        fullscreenButton?.removeEventListener('click', handleEnterFullscreen);
+        if (fullscreenChangeHandler) {
+            document.removeEventListener('fullscreenchange', fullscreenChangeHandler);
+            fullscreenChangeHandler = null;
+        }
 
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         window.removeEventListener('blur', handleWindowBlur);
