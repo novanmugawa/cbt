@@ -100,7 +100,7 @@ BEGIN
   FOR SHARE;
 
   IF NOT FOUND
-     OR v_student.profile_id <> p_actor_profile_id
+     OR v_student.profile_id IS DISTINCT FROM p_actor_profile_id
      OR v_student.is_active IS NOT TRUE THEN
     RAISE EXCEPTION 'Peserta tidak memiliki sesi ujian ini.'
       USING ERRCODE = '42501';
