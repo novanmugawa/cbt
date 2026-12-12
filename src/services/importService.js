@@ -174,7 +174,6 @@ export function validateStudentImport(rows) {
             ),
             password: cleanText(row.password),
             email: cleanText(row.email).toLowerCase(),
-            password: cleanText(row.password),
             phone: cleanText(row.phone || row.telepon),
             is_active: normalizeBoolean(row.is_active)
         };
@@ -257,6 +256,7 @@ export function validateTeacherImport(rows) {
                 row.nama_lengkap
             ),
             email: cleanText(row.email).toLowerCase(),
+            password: cleanText(row.password),
             phone: cleanText(row.phone || row.telepon),
             is_active: normalizeBoolean(row.is_active)
         };
