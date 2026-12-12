@@ -14,7 +14,7 @@
  */
 
 const DB_NAME = 'CBT_ASTS_DATABASE';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = {
     SESSIONS: 'exam_sessions',
