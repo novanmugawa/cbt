@@ -296,7 +296,7 @@ Deno.serve(async (req: Request) => {
         current.heartbeat_seconds !== examPayload.heartbeat_seconds;
       if (restrictedChanges) {
         return withCors(errorResponse(
-          "Ujian sudah memiliki sesi peserta. Mata pelajaran, durasi, jumlah soal, dan pengacakan tidak dapat diubah.",
+          "Ujian sudah memiliki sesi peserta. Tahun ajaran, kelas peserta, token, jadwal mulai, durasi, jumlah soal, pengacakan, fullscreen, dan interval heartbeat tidak dapat diubah.",
           409,
         ), origin);
       }
