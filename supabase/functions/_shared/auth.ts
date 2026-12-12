@@ -1,10 +1,8 @@
-
 /**
  * CBT ASTS - Authentication & Authorization
  * SMK Muhammadiyah 3 Wates
  *
  * Memverifikasi JWT Supabase dan hak akses pengguna.
- *
  * Semua pemeriksaan akses penting wajib dilakukan di backend.
  */
 
@@ -43,13 +41,11 @@ const VALID_ROLES: UserRole[] = [
 ];
 
 /**
- * Membuat Supabase client untuk memverifikasi token pengguna.
- *
- * Gunakan anon/publishable key untuk pemeriksaan identitas.
- * Jangan menggunakan service role key untuk memverifikasi
- * identitas pengguna.
+ * Client memakai anon/publishable key dan JWT pengguna.
+ * Dengan demikian query profiles berjalan sebagai pengguna
+ * yang sedang login dan tetap tunduk pada RLS.
  */
-function getAuthClient() {
+function getAuthClient(token: string) {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const anonKey =
         Deno.env.get('SUPABASE_ANON_KEY') ||
@@ -60,6 +56,11 @@ function getAuthClient() {
     }
 
     return createClient(supabaseUrl, anonKey, {
+        global: {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        },
         auth: {
             persistSession: false,
             autoRefreshToken: false,
@@ -98,7 +99,7 @@ export async function authenticateRequest(
             };
         }
 
-        const supabase = getAuthClient();
+        const supabase = getAuthClient(token);
 
         const {
             data: { user },
@@ -191,9 +192,6 @@ export function hasRole(
 
 /**
  * Middleware sederhana untuk membatasi role.
- *
- * Contoh:
- * const result = await requireRole(req, ['admin']);
  */
 export async function requireRole(
     req: Request,
@@ -216,59 +214,30 @@ export async function requireRole(
     return result;
 }
 
-/**
- * Shortcut khusus Admin.
- */
-export async function requireAdmin(
-    req: Request
-): Promise<AuthResult> {
+export async function requireAdmin(req: Request): Promise<AuthResult> {
     return requireRole(req, ['admin']);
 }
 
-/**
- * Shortcut khusus Guru.
- */
-export async function requireTeacher(
-    req: Request
-): Promise<AuthResult> {
+export async function requireTeacher(req: Request): Promise<AuthResult> {
     return requireRole(req, ['teacher']);
 }
 
-/**
- * Shortcut khusus Proktor.
- */
-export async function requireProctor(
-    req: Request
-): Promise<AuthResult> {
+export async function requireProctor(req: Request): Promise<AuthResult> {
     return requireRole(req, ['proctor', 'admin']);
 }
 
-/**
- * Shortcut khusus Peserta.
- */
-export async function requireStudent(
-    req: Request
-): Promise<AuthResult> {
+export async function requireStudent(req: Request): Promise<AuthResult> {
     return requireRole(req, ['student']);
 }
 
-/**
- * Memeriksa apakah pengguna termasuk petugas.
- */
 export function isStaff(user: AuthenticatedUser): boolean {
     return ['admin', 'teacher', 'proctor'].includes(user.role);
 }
 
-/**
- * Memeriksa apakah pengguna merupakan peserta.
- */
 export function isStudent(user: AuthenticatedUser): boolean {
     return user.role === 'student';
 }
 
-/**
- * Memeriksa apakah pengguna merupakan administrator.
- */
 export function isAdmin(user: AuthenticatedUser): boolean {
     return user.role === 'admin';
 }
