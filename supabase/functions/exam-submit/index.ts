@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (auth.user.role !== "student") {
+    if (auth.user.role !== "student" || !auth.user.isActive) {
       return response(
         { success: false, message: "Hanya peserta yang dapat mengirim jawaban." },
         403,
@@ -264,7 +264,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (session.status !== "in_progress") {
+    if (session.status !== "started") {
       return response(
         {
           success: false,
@@ -353,7 +353,7 @@ Deno.serve(async (req: Request) => {
       // Bentuk data penilaian dibuat ulang di server. Jangan percaya
       // properti "answer" dari browser karena dapat dimanipulasi untuk
       // menunjuk pilihan benar yang berbeda dari pilihan yang disimpan.
-      if (question.question_type === "multiple_choice") {
+      if (question.question_type === "mcq") {
         const selectedOptionId = submitted.answerData.selected_option_id;
 
         if (!selectedOptionId || submitted.answerData.text !== undefined) {
@@ -429,6 +429,7 @@ Deno.serve(async (req: Request) => {
     const { data: submitResult, error: submitError } =
       await supabaseAdmin.rpc("submit_exam_answers_atomic", {
         p_session_id: session.id,
+        p_actor_profile_id: auth.user.id,
         p_answers: rpcAnswers,
         p_submit_type: submitType,
       });
