@@ -69,9 +69,6 @@ async function cleanupCreatedStudent(
   const { error: aliasError } = await db.from("auth_login_aliases").delete().eq("profile_id", userId);
   if (aliasError) failures.push("auth_login_aliases");
 
-  const { error: profileError } = await db.from("profiles").delete().eq("id", userId);
-  if (profileError) failures.push("profiles");
-
   const { error: authError } = await db.auth.admin.deleteUser(userId);
   if (authError) failures.push("auth.users");
 
@@ -177,7 +174,7 @@ Deno.serve(async (req: Request) => {
         const authEmail = `${username}@${EMAIL_DOMAIN}`;
         const { data: authData, error: authError } = await db.auth.admin.createUser({
           email: authEmail, password, email_confirm: true,
-          user_metadata: { username, role: "student" },
+          user_metadata: { username, full_name: fullName, role: "student" },
         });
         if (authError || !authData.user) {
           results.push({ row_number: rowNumber, nis: studentNumber, success: false, message: "Gagal membuat akun autentikasi." });
@@ -186,9 +183,9 @@ Deno.serve(async (req: Request) => {
 
         const userId = authData.user.id;
         let failure = "";
-        const { error: profileError } = await db.from("profiles").insert({
-          id: userId, username, full_name: fullName, role: "student", is_active: true,
-        });
+        const { error: profileError } = await db.from("profiles").update({
+          username, full_name: fullName, role: "student", is_active: true,
+        }).eq("id", userId);
         if (profileError) failure = "Gagal menyimpan profil siswa.";
         let studentId: string | null = null;
         if (!failure) {
@@ -281,7 +278,7 @@ Deno.serve(async (req: Request) => {
       const authEmail = `${username}@${EMAIL_DOMAIN}`;
       const { data: authData, error: authError } = await db.auth.admin.createUser({
         email: authEmail, password, email_confirm: true,
-        user_metadata: { username, role: "student" },
+        user_metadata: { username, full_name: fullName, role: "student" },
       });
       if (authError || !authData.user) {
         console.error("Student Auth create error:", authError);
@@ -289,9 +286,9 @@ Deno.serve(async (req: Request) => {
       }
 
       const userId = authData.user.id;
-      const { error: profileError } = await db.from("profiles").insert({
-        id: userId, username, full_name: fullName, role: "student", is_active: true,
-      });
+      const { error: profileError } = await db.from("profiles").update({
+        username, full_name: fullName, role: "student", is_active: true,
+      }).eq("id", userId);
       if (profileError) {
         const rollbackFailures = await cleanupCreatedStudent(db, userId);
         console.error("Student profile insert error:", profileError);
