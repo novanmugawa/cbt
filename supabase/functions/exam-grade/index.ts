@@ -451,19 +451,19 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      if (item.question_type === "essay") {
+      if (item.question_type === "essay" && participantAnswer) {
+        // Hanya jawaban esai yang benar-benar dikirim yang masuk antrean koreksi.
+        // Soal esai kosong/tidak dijawab tidak boleh membuat hasil tertahan selamanya.
         essayCount++;
 
         if (
-          participantAnswer?.graded_at &&
+          participantAnswer.graded_at &&
           participantAnswer.awarded_points !== null
         ) {
           gradedEssayCount++;
         }
 
-        essayScore += Number(
-          participantAnswer?.awarded_points ?? 0,
-        );
+        essayScore += Number(participantAnswer.awarded_points ?? 0);
       }
     }
 
