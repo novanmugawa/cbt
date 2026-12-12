@@ -106,11 +106,13 @@ export async function getAdminDashboardStats() {
                 { column: 'is_active', value: true }
             ]),
             countRows('classes'),
-            countRows('teachers'),
+            countRows('profiles', [
+                { column: 'role', value: 'teacher' }
+            ]),
             countRows('subjects'),
             countRows('exams'),
             countRows('exams', [
-                { column: 'status', value: 'ongoing' }
+                { column: 'status', value: 'active' }
             ]),
             countRows('questions'),
             countRows('exam_sessions'),
@@ -249,10 +251,6 @@ export async function getAdminClasses(filters = {}) {
                 students(id)
             `);
 
-        if (filters.academicYear) {
-            query = query.eq('academic_year', filters.academicYear);
-        }
-
         if (filters.active !== undefined) {
             query = query.eq('is_active', filters.active);
         }
@@ -296,38 +294,35 @@ export async function getAdminTeachers() {
     try {
         const client = getClient();
         const { data, error } = await client
-            .from('teachers')
+            .from('profiles')
             .select(`
                 id,
-                profile_id,
-                employee_number,
+                username,
+                full_name,
+                role,
                 is_active,
-                profiles!teachers_profile_id_fkey (
-                    id, username, full_name, role, is_active,
-                    teacher_subjects (
-                        subject_id,
-                        subjects (id, subject_code, name)
-                    )
+                created_at,
+                teacher_subjects (
+                    subject_id,
+                    subjects (id, code, name)
                 )
             `)
+            .eq('role', 'teacher')
             .order('created_at', { ascending: false });
         if (error) throw error;
-        const teachers = (data || []).map(item => {
-            const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
-            return {
-                id: item.id,
-                profile_id: item.profile_id,
-                full_name: profile?.full_name || '',
-                username: profile?.username || '',
-                email: profile?.username || '',
-                nip: item.employee_number || '',
-                is_active: item.is_active && profile?.is_active !== false,
-                subjects: (profile?.teacher_subjects || []).map(link => {
-                    const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
-                    return subject ? { id: subject.id, code: subject.subject_code, name: subject.name } : null;
-                }).filter(Boolean)
-            };
-        });
+        const teachers = (data || []).map(profile => ({
+            id: profile.id,
+            profile_id: profile.id,
+            full_name: profile.full_name || '',
+            username: profile.username || '',
+            email: profile.username || '',
+            nip: '',
+            is_active: profile.is_active !== false,
+            subjects: (profile.teacher_subjects || []).map(link => {
+                const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
+                return subject ? { id: subject.id, code: subject.code, name: subject.name } : null;
+            }).filter(Boolean)
+        }));
         return { success: true, data: teachers };
     } catch (error) {
         console.error('getAdminTeachers:', error);
@@ -344,7 +339,7 @@ export async function getAdminSubjects(filters = {}) {
 
         let query = client
             .from('subjects')
-            .select('id,name,subject_code,description,is_active,created_at');
+            .select('id,name,code,description,is_active,created_at');
 
         if (filters.active !== undefined) {
             query = query.eq('is_active', filters.active);
@@ -358,7 +353,10 @@ export async function getAdminSubjects(filters = {}) {
 
         return {
             success: true,
-            data: data || []
+            data: (data || []).map(item => ({
+                ...item,
+                subject_code: item.code || ''
+            }))
         };
     } catch (error) {
         console.error('getAdminSubjects:', error);
@@ -384,10 +382,10 @@ export async function getAdminExams(filters = {}) {
                 id,
                 title,
                 subject_id,
-                start_time,
-                end_time,
+                starts_at,
+                ends_at,
                 duration_minutes,
-                is_active,
+                status,
                 subjects (
                     id,
                     name
@@ -398,12 +396,14 @@ export async function getAdminExams(filters = {}) {
             query = query.eq('subject_id', filters.subjectId);
         }
 
-        if (filters.active !== undefined) {
-            query = query.eq('is_active', filters.active);
+        if (filters.active === true) {
+            query = query.in('status', ['published', 'active']);
+        } else if (filters.active === false) {
+            query = query.in('status', ['draft', 'closed', 'archived']);
         }
 
         const { data, error } = await query
-            .order('start_time', { ascending: false })
+            .order('starts_at', { ascending: false, nullsFirst: false })
             .limit(clampLimit(filters.limit));
 
         if (error) throw error;
@@ -412,6 +412,9 @@ export async function getAdminExams(filters = {}) {
             success: true,
             data: (data || []).map(item => ({
                 ...item,
+                start_time: item.starts_at,
+                end_time: item.ends_at,
+                is_active: ['published', 'active'].includes(item.status),
                 subject_name: item.subjects?.name || '-'
             }))
         };
@@ -445,7 +448,7 @@ export async function getAdminQuestions(filters = {}) {
             `);
         if (filters.subjectId) query = query.eq('subject_id', filters.subjectId);
         if (filters.questionType) {
-            query = query.eq('question_type', filters.questionType === 'mcq' ? 'multiple_choice' : filters.questionType);
+            query = query.eq('question_type', filters.questionType);
         }
         if (filters.active !== undefined) query = query.eq('is_active', filters.active);
         const { data, error } = await query
@@ -456,18 +459,22 @@ export async function getAdminQuestions(filters = {}) {
             success: true,
             data: (data || []).map(item => ({
                 ...item,
-                question_type: item.question_type === 'multiple_choice' ? 'mcq' : item.question_type,
+                question_type: item.question_type,
                 question_media: typeof item.question_media === 'string'
-                    ? item.question_media : (item.question_media?.url || ''),
+                    ? item.question_media : (Array.isArray(item.question_media)
+                        ? (item.question_media[0]?.url || '')
+                        : (item.question_media?.url || '')),
                 essay_rubric: typeof item.essay_rubric === 'string'
-                    ? item.essay_rubric : (item.essay_rubric?.text || ''),
+                    ? item.essay_rubric : (item.essay_rubric?.description || item.essay_rubric?.text || ''),
                 subject_name: item.subjects?.name || '-',
                 options: (item.question_options || [])
                     .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
                     .map(option => ({
                         ...option,
                         option_media: typeof option.option_media === 'string'
-                            ? option.option_media : (option.option_media?.url || '')
+                            ? option.option_media : (Array.isArray(option.option_media)
+                                ? (option.option_media[0]?.url || '')
+                                : (option.option_media?.url || ''))
                     }))
             }))
         };
