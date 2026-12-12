@@ -278,7 +278,7 @@ Deno.serve(async (req: Request) => {
       const restrictedChanges =
         current.academic_year_id !== academicYear.id ||
         current.subject_id !== subjectId ||
-        current.starts_at !== new Date(startsAt).toISOString() ||
+        Date.parse(current.starts_at) !== Date.parse(new Date(startsAt).toISOString()) ||
         current.token_hash !== tokenHash ||
         !sameClasses ||
         current.duration_minutes !== durationMinutes ||
