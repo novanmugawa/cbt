@@ -317,11 +317,6 @@ Deno.serve(async (req: Request) => {
           .delete()
           .eq("profile_id", userId);
 
-        await supabase
-          .from("profiles")
-          .delete()
-          .eq("id", userId);
-
         await supabase.auth.admin.deleteUser(userId);
       }
     }
