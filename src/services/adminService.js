@@ -431,6 +431,8 @@ export async function getAdminExams(filters = {}) {
                     .map(link => link.students?.class_id)
                     .filter(Boolean))],
                 question_limit: Number(item.max_mcq_questions || 0) + Number(item.max_essay_questions || 0),
+                randomize_questions: item.shuffle_questions !== false,
+                randomize_options: item.shuffle_options !== false,
                 is_active: ['published', 'active'].includes(item.status),
                 subject_name: item.subjects?.name || '-'
             }))
