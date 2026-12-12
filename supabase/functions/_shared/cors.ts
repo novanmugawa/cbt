@@ -1,54 +1,56 @@
-
 /**
  * CBT ASTS - CORS Configuration
  * SMK Muhammadiyah 3 Wates
  *
  * Mengatur komunikasi antara frontend dan Supabase Edge Functions.
- *
- * PENTING:
- * - Jangan gunakan wildcard (*) untuk production.
- * - Masukkan domain Cloudflare Pages yang benar.
- * - Jangan memasukkan SUPABASE_SERVICE_ROLE_KEY ke frontend.
+ * Jangan gunakan wildcard (*) dan jangan memasukkan service role key
+ * ke frontend.
  */
 
-const PRODUCTION_ORIGINS = [
+const DEFAULT_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
     'https://cbt-asts.pages.dev'
 ];
 
 /**
- * Daftar origin yang diperbolehkan.
- *
- * Tambahkan domain Cloudflare Pages milik sekolah
- * setelah nama proyek ditentukan.
+ * ALLOWED_ORIGINS dapat berisi daftar origin dipisahkan koma.
+ * Contoh:
+ * ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,https://cbt-asts.pages.dev
  */
 function getAllowedOrigins(): string[] {
     const configuredOrigins = Deno.env.get('ALLOWED_ORIGINS');
 
-    if (configuredOrigins) {
-        return configuredOrigins
-            .split(',')
-            .map(origin => origin.trim())
-            .filter(Boolean);
-    }
+    const origins = configuredOrigins
+        ? configuredOrigins.split(',')
+        : DEFAULT_ALLOWED_ORIGINS;
 
-    return PRODUCTION_ORIGINS;
+    return [...new Set(
+        origins
+            .map(origin => origin.trim().replace(/\/$/, ''))
+            .filter(origin => {
+                if (!origin) return false;
+
+                try {
+                    const url = new URL(origin);
+                    return (
+                        (url.protocol === 'https:' || url.protocol === 'http:') &&
+                        url.origin === origin
+                    );
+                } catch {
+                    return false;
+                }
+            })
+    )];
 }
 
 /**
- * Membuat header CORS.
+ * Membuat header CORS. Origin yang tidak diizinkan tidak
+ * memperoleh Access-Control-Allow-Origin.
  */
 export function getCorsHeaders(origin: string | null): HeadersInit {
     const allowedOrigins = getAllowedOrigins();
-
-    const originAllowed = Boolean(
-        origin && allowedOrigins.includes(origin)
-    );
-
-    return {
-        'Access-Control-Allow-Origin': originAllowed
-            ? origin!
-            : allowedOrigins[0],
-
+    const headers: Record<string, string> = {
         'Access-Control-Allow-Headers': [
             'authorization',
             'x-client-info',
@@ -56,7 +58,6 @@ export function getCorsHeaders(origin: string | null): HeadersInit {
             'content-type',
             'x-request-id'
         ].join(', '),
-
         'Access-Control-Allow-Methods': [
             'GET',
             'POST',
@@ -65,10 +66,15 @@ export function getCorsHeaders(origin: string | null): HeadersInit {
             'DELETE',
             'OPTIONS'
         ].join(', '),
-
         'Access-Control-Max-Age': '86400',
         'Vary': 'Origin'
     };
+
+    if (origin && allowedOrigins.includes(origin)) {
+        headers['Access-Control-Allow-Origin'] = origin;
+    }
+
+    return headers;
 }
 
 /**
