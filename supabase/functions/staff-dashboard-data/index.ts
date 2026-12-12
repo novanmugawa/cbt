@@ -203,7 +203,7 @@ Deno.serve(async (req: Request) => {
           .in("exam_sessions.exam_id", examIds)
           .eq("questions.question_type", "essay")
           .is("graded_at", null)
-          .limit(100);
+          .limit(500);
         if (essayError) throw essayError;
 
         pendingEssays = (essays || []).map((row: any) => {
