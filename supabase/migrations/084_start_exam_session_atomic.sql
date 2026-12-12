@@ -154,17 +154,16 @@ BEGIN
     END IF;
 
     IF EXISTS (
-      SELECT 1
+      SELECT qo.question_id
       FROM public.exam_question_orders AS qo
       JOIN public.questions AS q ON q.id = qo.question_id
+      LEFT JOIN public.exam_option_orders AS oo
+        ON oo.session_id = qo.session_id
+       AND oo.question_id = qo.question_id
       WHERE qo.session_id = v_session.id
         AND q.question_type::TEXT = 'mcq'
-        AND NOT EXISTS (
-          SELECT 1
-          FROM public.exam_option_orders AS oo
-          WHERE oo.session_id = qo.session_id
-            AND oo.question_id = qo.question_id
-        )
+      GROUP BY qo.question_id
+      HAVING COUNT(oo.option_id) <> 5
     ) THEN
       RAISE EXCEPTION 'Urutan opsi sesi lama tidak lengkap. Perlu pemeriksaan administrator.'
         USING ERRCODE = '55000';
@@ -184,9 +183,10 @@ BEGIN
       v_session.id,
       v_now,
       CASE
-        WHEN COALESCE((p_client_metadata ->> 'online')::BOOLEAN, TRUE)
-          THEN 'online'
-        ELSE 'offline'
+        WHEN jsonb_typeof(p_client_metadata -> 'online') = 'boolean'
+         AND p_client_metadata ->> 'online' = 'false'
+          THEN 'offline'
+        ELSE 'online'
       END,
       COALESCE(p_client_metadata, '{}'::JSONB)
     )
@@ -372,9 +372,10 @@ BEGIN
     v_session.id,
     v_now,
     CASE
-      WHEN COALESCE((p_client_metadata ->> 'online')::BOOLEAN, TRUE)
-        THEN 'online'
-      ELSE 'offline'
+      WHEN jsonb_typeof(p_client_metadata -> 'online') = 'boolean'
+       AND p_client_metadata ->> 'online' = 'false'
+        THEN 'offline'
+      ELSE 'online'
     END,
     COALESCE(p_client_metadata, '{}'::JSONB)
   )
