@@ -164,7 +164,28 @@ BEGIN
   LOOP
     IF COALESCE(jsonb_typeof(v_answer), '') <> 'object'
        OR COALESCE(v_answer ->> 'questionId', '') !~
-         '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+         '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
+      RAISE EXCEPTION 'Format salah satu jawaban tidak valid.'
+        USING ERRCODE = '22023';
+    END IF;
+
+    v_question_id := (v_answer ->> 'questionId')::UUID;
+    v_answer_data := v_answer -> 'answerData';
+
+    IF COALESCE(jsonb_typeof(v_answer_data), '') <> 'object' THEN
+      RAISE EXCEPTION 'Data jawaban harus berupa objek JSON.'
+        USING ERRCODE = '22023';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM jsonb_object_keys(v_answer_data) AS keys(key_name)
+      WHERE keys.key_name NOT IN ('selected_option_id', 'text')
+    ) THEN
+      RAISE EXCEPTION 'Data jawaban mengandung properti yang tidak diizinkan.'
+        USING ERRCODE = '22023';
+    END IF;
+
     SELECT q.question_type::TEXT, q.points
     INTO v_question_type, v_awarded_points
     FROM public.exam_question_orders AS qo
