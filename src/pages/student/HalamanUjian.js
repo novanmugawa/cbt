@@ -304,6 +304,11 @@ export async function renderHalamanUjian(
             deadlineAt: session.deadline_at || null
         });
         await saveExamQuestions(sessionId, normalizedQuestions);
+        const storedQuestions = await getExamQuestions(sessionId);
+
+        if (storedQuestions.length !== normalizedQuestions.length) {
+            throw new Error('Daftar soal belum tersimpan lengkap di perangkat.');
+        }
 
         const savedRecords = await getAllAnswers(sessionId);
 
