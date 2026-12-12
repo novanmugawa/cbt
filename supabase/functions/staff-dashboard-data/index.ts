@@ -221,7 +221,9 @@ Deno.serve(async (req: Request) => {
             question_id: row.question_id,
             student_name: profile.full_name || "Peserta",
             student_nis: student.student_number || "",
+            class_id: klass.id || null,
             class_name: klass.name || "",
+            exam_id: session.exam_id,
             exam_title: exam.title || "",
             subject_name: exam.subjects?.name || "",
             question_text: question.question_text || "",
@@ -236,11 +238,11 @@ Deno.serve(async (req: Request) => {
 
         const { data: results, error: resultsError } = await client
           .from("exam_results")
-          .select("session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,exam_sessions!inner(exam_id,status,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subjects(name)))")
+          .select("session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,exam_sessions!inner(exam_id,status,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subject_id,subjects(name)))")
           .in("exam_sessions.exam_id", examIds)
           .in("exam_sessions.status", ["submitted", "auto_submitted"])
           .order("finalized_at", { ascending: false, nullsFirst: false })
-          .limit(200);
+          .limit(1000);
         if (resultsError) throw resultsError;
         resultRows = (results || []) as Array<Record<string, any>>;
       }
@@ -263,6 +265,7 @@ Deno.serve(async (req: Request) => {
           class_id: klass.id || null,
           exam_id: session.exam_id,
           exam_title: exam.title || "",
+          subject_id: exam.subject_id || null,
           subject_name: exam.subjects?.name || "",
           mcq_score: Number(row.mcq_score || 0),
           essay_score: Number(row.essay_score || 0),
