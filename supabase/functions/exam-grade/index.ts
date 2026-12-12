@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
     // 1. Autentikasi pengguna
     const auth = await authenticateRequest(req);
 
-    if (!auth.success || !auth.user) {
+    if (!auth.success || !auth.user || !auth.user.isActive) {
       return errorResponse(
         "Sesi login tidak valid atau sudah berakhir.",
         401,
@@ -445,7 +445,7 @@ Deno.serve(async (req: Request) => {
 
       const participantAnswer = answerMap.get(id);
 
-      if (item.question_type === "multiple_choice") {
+      if (item.question_type === "mcq") {
         mcqScore += Number(
           participantAnswer?.awarded_points ?? 0,
         );
