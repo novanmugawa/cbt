@@ -188,7 +188,32 @@ export async function getAdminStudents(filters = {}) {
         }
 
         if (filters.search) {
-            query = query.ilike('student_number', `%${String(filters.search).replace(/[%_,]/g, '')}%`);
+            const keyword = String(filters.search).trim().replace(/[%_,]/g, '');
+            const [
+                { data: numberMatches, error: numberError },
+                { data: profileMatches, error: profileError }
+            ] = await Promise.all([
+                client.from('students').select('id').ilike('student_number', `%${keyword}%`),
+                client.from('profiles').select('id').ilike('full_name', `%${keyword}%`)
+            ]);
+            if (numberError || profileError) throw numberError || profileError;
+
+            let nameMatchIds = [];
+            const profileIds = (profileMatches || []).map(item => item.id);
+            if (profileIds.length) {
+                const { data: linked, error: linkedError } = await client
+                    .from('students').select('id').in('profile_id', profileIds);
+                if (linkedError) throw linkedError;
+                nameMatchIds = (linked || []).map(item => item.id);
+            }
+            const studentIds = [...new Set([
+                ...(numberMatches || []).map(item => item.id),
+                ...nameMatchIds
+            ])];
+            if (!studentIds.length) {
+                return { success: true, data: [], count: 0 };
+            }
+            query = query.in('id', studentIds);
         }
 
         const { data, error } = await query
