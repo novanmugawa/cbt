@@ -263,8 +263,24 @@ Deno.serve(async (req: Request) => {
     };
 
     if (sessionCount > 0) {
+      const { data: existingAssignmentRows, error: existingAssignmentError } = await db
+        .from("exam_assignments")
+        .select("students(class_id)")
+        .eq("exam_id", examId);
+      if (existingAssignmentError) throw existingAssignmentError;
+      const currentClassIds = [...new Set((existingAssignmentRows || [])
+        .map((row: any) => row.students?.class_id)
+        .filter(Boolean))].sort();
+      const requestedClassIds = [...classIds].sort();
+      const sameClasses = currentClassIds.length === requestedClassIds.length &&
+        currentClassIds.every((id, index) => id === requestedClassIds[index]);
+
       const restrictedChanges =
+        current.academic_year_id !== academicYear.id ||
         current.subject_id !== subjectId ||
+        current.starts_at !== new Date(startsAt).toISOString() ||
+        current.token_hash !== tokenHash ||
+        !sameClasses ||
         current.duration_minutes !== durationMinutes ||
         current.max_mcq_questions !== maxMcq ||
         current.max_essay_questions !== maxEssay ||
