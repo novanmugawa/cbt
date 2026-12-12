@@ -403,7 +403,7 @@ export async function renderHalamanUjian(
     );
 
     const violationLimit = Number.isFinite(maxViolations) &&
-        maxViolations >= 0
+        maxViolations >= 1
         ? maxViolations
         : 3;
 
@@ -1009,7 +1009,8 @@ export async function renderHalamanUjian(
     updateTimer();
 
     timerInterval = window.setInterval(updateTimer, 1000);
-    heartbeatInterval = window.setInterval(sendHeartbeat, 20000);
+    const heartbeatSeconds = Math.min(120, Math.max(5, Number(exam.heartbeat_seconds) || 20));
+    heartbeatInterval = window.setInterval(sendHeartbeat, heartbeatSeconds * 1000);
 
     monitorStarted = true;
 
