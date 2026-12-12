@@ -93,14 +93,14 @@ Deno.serve(async (req: Request) => {
 
     const auth = await authenticateRequest(req);
 
-    if (!auth || !auth.profile) {
+    if (!auth?.success || !auth.user || !auth.user.isActive) {
       return withCors(
         errorResponse("Silakan login terlebih dahulu.", 401),
         origin,
       );
     }
 
-    if (auth.profile.role !== "admin") {
+    if (auth.user.role !== "admin") {
       return withCors(
         errorResponse("Hanya admin yang dapat mengimpor data siswa.", 403),
         origin,
@@ -339,6 +339,7 @@ Deno.serve(async (req: Request) => {
           email_confirm: true,
           user_metadata: {
             username,
+            full_name: student.fullName.trim(),
             role: "student",
           },
         });
@@ -360,16 +361,17 @@ Deno.serve(async (req: Request) => {
       const userId = authData.user.id;
       createdUserIds.push(userId);
 
-      // Buat profil pengguna.
+      // Trigger auth.users sudah membuat profil. Perbarui profil tersebut,
+      // jangan INSERT duplikat.
       const { error: profileError } = await supabase
         .from("profiles")
-        .insert({
-          id: userId,
+        .update({
           username,
           full_name: student.fullName.trim(),
           role: "student",
           is_active: true,
-        });
+        })
+        .eq("id", userId);
 
       if (profileError) {
         console.error("Create profile error:", profileError);
@@ -439,7 +441,7 @@ Deno.serve(async (req: Request) => {
     const { error: auditError } = await supabase
       .from("audit_logs")
       .insert({
-        actor_profile_id: auth.profile.id,
+        actor_profile_id: auth.user.id,
         action: "import_students",
         entity_table: "students",
         entity_id: null,
