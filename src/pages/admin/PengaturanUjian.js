@@ -31,7 +31,8 @@ const defaultSettings = () => ({
     end_time: '',
     duration_minutes: 90,
     token: '',
-    question_limit: 0,
+    max_mcq_questions: 50,
+    max_essay_questions: 10,
     randomize_questions: true,
     randomize_options: true,
     show_result_immediately: false,
@@ -65,8 +66,25 @@ const validateSettings = settings => {
     }
 
     if (!Number.isInteger(Number(settings.max_violations)) ||
-        Number(settings.max_violations) < 0) {
-        errors.push('Batas pelanggaran harus berupa bilangan bulat minimal 0.');
+        Number(settings.max_violations) < 1 ||
+        Number(settings.max_violations) > 10) {
+        errors.push('Batas pelanggaran harus berupa bilangan bulat 1 sampai 10.');
+    }
+
+    if (!Number.isInteger(Number(settings.max_mcq_questions)) ||
+        Number(settings.max_mcq_questions) < 0 ||
+        Number(settings.max_mcq_questions) > 50) {
+        errors.push('Jumlah soal pilihan ganda harus 0 sampai 50.');
+    }
+
+    if (!Number.isInteger(Number(settings.max_essay_questions)) ||
+        Number(settings.max_essay_questions) < 0 ||
+        Number(settings.max_essay_questions) > 10) {
+        errors.push('Jumlah soal esai harus 0 sampai 10.');
+    }
+
+    if (Number(settings.max_mcq_questions) + Number(settings.max_essay_questions) < 1) {
+        errors.push('Ujian harus memiliki minimal satu soal.');
     }
 
     if (Number(settings.heartbeat_seconds) < 5) {
@@ -129,10 +147,10 @@ export const renderPengaturanUjian = (target, {
 
     const statusLabel = status => ({
         draft: 'Draft',
-        scheduled: 'Terjadwal',
-        ongoing: 'Berlangsung',
-        completed: 'Selesai',
-        cancelled: 'Dibatalkan'
+        published: 'Terjadwal',
+        active: 'Berlangsung',
+        closed: 'Selesai',
+        archived: 'Diarsipkan'
     })[status] || status;
 
     const renderList = () => {
@@ -261,10 +279,15 @@ export const renderPengaturanUjian = (target, {
                         </label>
 
                         <label class="cbt-exam-field">
-                            Jumlah Soal
-                            <input type="number" name="question_limit" min="0"
-                                value="${escapeHTML(settings.question_limit)}">
-                            <small>Isi 0 untuk menggunakan seluruh soal yang dipilih.</small>
+                            Jumlah Soal Pilihan Ganda
+                            <input type="number" name="max_mcq_questions" min="0" max="50"
+                                value="${escapeHTML(settings.max_mcq_questions)}" required>
+                        </label>
+
+                        <label class="cbt-exam-field">
+                            Jumlah Soal Esai
+                            <input type="number" name="max_essay_questions" min="0" max="10"
+                                value="${escapeHTML(settings.max_essay_questions)}" required>
                         </label>
                     </div>
                 </div>
@@ -282,7 +305,7 @@ export const renderPengaturanUjian = (target, {
 
                         <label class="cbt-exam-field">
                             Maksimal Pelanggaran
-                            <input type="number" name="max_violations" min="0" max="20"
+                            <input type="number" name="max_violations" min="1" max="10"
                                 value="${escapeHTML(settings.max_violations)}">
                         </label>
 
@@ -308,10 +331,10 @@ export const renderPengaturanUjian = (target, {
                             Status
                             <select name="status">
                                 <option value="draft" ${settings.status === 'draft' ? 'selected' : ''}>Draft</option>
-                                <option value="scheduled" ${settings.status === 'scheduled' ? 'selected' : ''}>Terjadwal</option>
-                                <option value="ongoing" ${settings.status === 'ongoing' ? 'selected' : ''}>Berlangsung</option>
-                                <option value="completed" ${settings.status === 'completed' ? 'selected' : ''}>Selesai</option>
-                                <option value="cancelled" ${settings.status === 'cancelled' ? 'selected' : ''}>Dibatalkan</option>
+                                <option value="published" ${settings.status === 'published' ? 'selected' : ''}>Terjadwal</option>
+                                <option value="active" ${settings.status === 'active' ? 'selected' : ''}>Berlangsung</option>
+                                <option value="closed" ${settings.status === 'closed' ? 'selected' : ''}>Selesai</option>
+                                <option value="archived" ${settings.status === 'archived' ? 'selected' : ''}>Diarsipkan</option>
                             </select>
                         </label>
                         <label class="cbt-exam-toggle">
@@ -407,7 +430,8 @@ export const renderPengaturanUjian = (target, {
                 ? new Date(data.get('end_time')).toISOString()
                 : '',
             duration_minutes: Number(data.get('duration_minutes')),
-            question_limit: Number(data.get('question_limit') || 0),
+            max_mcq_questions: Number(data.get('max_mcq_questions') || 0),
+            max_essay_questions: Number(data.get('max_essay_questions') || 0),
             token: String(data.get('token') || '').trim(),
             max_violations: Number(data.get('max_violations')),
             heartbeat_seconds: Number(data.get('heartbeat_seconds')),
