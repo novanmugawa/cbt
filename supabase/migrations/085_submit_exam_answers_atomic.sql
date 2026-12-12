@@ -173,8 +173,8 @@ BEGIN
 
     IF EXISTS (
       SELECT 1
-      FROM jsonb_object_keys(v_answer_data) AS key_name
-      WHERE key_name NOT IN ('selected_option_id', 'text')
+      FROM jsonb_object_keys(v_answer_data) AS keys(key_name)
+      WHERE keys.key_name NOT IN ('selected_option_id', 'text')
     ) THEN
       RAISE EXCEPTION 'Data jawaban mengandung properti yang tidak diizinkan.'
         USING ERRCODE = '22023';
