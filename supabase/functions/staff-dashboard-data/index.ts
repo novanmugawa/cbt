@@ -151,15 +151,25 @@ Deno.serve(async (req: Request) => {
     if (role === "teacher") {
       const { data: assignments, error: assignmentError } = await client
         .from("teacher_subjects")
-        .select("subject_id")
+        .select("subject_id,subjects(id,code,name)")
         .eq("teacher_profile_id", auth.user.id);
       if (assignmentError) throw assignmentError;
 
       const subjectIds = [...new Set((assignments || []).map((row: {subject_id: string}) => row.subject_id))];
+      const subjects = (assignments || []).map((row: any) => row.subjects).filter(Boolean);
+
       if (subjectIds.length === 0) {
+        const emptySummary = {
+          totalParticipants: 0, totalSubmitted: 0, totalGraded: 0,
+          pendingGrading: 0, averageScore: 0, highestScore: 0,
+          lowestScore: 0, passed: 0, notPassed: 0, passingGrade: 75,
+          distribution: [], classSummary: [],
+        };
         return json(successResponse({
           stats: { totalExams: 0, totalParticipants: 0, pendingEssayGrading: 0, completedExams: 0 },
-          assigned_exams: [], pending_essays: [], recent_results: [], activities: [], updated_at: now,
+          subjects: [], assigned_exams: [], pending_essays: [],
+          recent_results: [], score_summary: emptySummary,
+          activities: [], updated_at: now,
         }, "Belum ada mata pelajaran yang ditugaskan."), origin);
       }
 
@@ -167,14 +177,17 @@ Deno.serve(async (req: Request) => {
         .from("exams")
         .select("id,title,status,starts_at,ends_at,subject_id,subjects(name)")
         .in("subject_id", subjectIds)
-        .order("starts_at", { ascending: false })
+        .order("starts_at", { ascending: false, nullsFirst: false })
         .limit(100);
       if (examsError) throw examsError;
 
       const examIds = (exams || []).map((exam: {id: string}) => exam.id);
       let totalParticipants = 0;
       let pendingEssays: Array<Record<string, unknown>> = [];
-      let completedExams = 0;
+      let resultRows: Array<Record<string, any>> = [];
+      let completedExams = (exams || []).filter((exam: {status: string}) =>
+        ["closed", "archived"].includes(exam.status)
+      ).length;
 
       if (examIds.length > 0) {
         const { count, error: participantError } = await client
@@ -183,25 +196,112 @@ Deno.serve(async (req: Request) => {
           .in("exam_id", examIds);
         if (participantError) throw participantError;
         totalParticipants = count || 0;
-        completedExams = (exams || []).filter((exam: {status: string}) => ["closed", "archived"].includes(exam.status)).length;
 
         const { data: essays, error: essayError } = await client
           .from("exam_answers")
-          .select("id,session_id,exam_sessions!inner(exam_id,students!inner(profiles(full_name),classes(name)),exams(title,subjects(name))),exam_question_orders!inner(questions!inner(question_type))")
+          .select("id,session_id,question_id,answer_data,awarded_points,graded_at,teacher_feedback,exam_sessions!inner(exam_id,submitted_at,students!inner(student_number,profiles(full_name),classes(name)),exams(title,subjects(name))),questions!inner(question_type,question_text,points,essay_rubric)")
           .in("exam_sessions.exam_id", examIds)
-          .eq("exam_question_orders.questions.question_type", "essay")
+          .eq("questions.question_type", "essay")
           .is("graded_at", null)
-          .limit(10);
+          .limit(100);
         if (essayError) throw essayError;
-        pendingEssays = (essays || []).map((row: any) => ({
-          id: row.id,
-          session_id: row.session_id,
-          student_name: row.exam_sessions?.students?.profiles?.full_name || "Peserta",
-          class_name: row.exam_sessions?.students?.classes?.name || "",
-          exam_title: row.exam_sessions?.exams?.title || "",
-          subject_name: row.exam_sessions?.exams?.subjects?.name || "",
-        }));
+
+        pendingEssays = (essays || []).map((row: any) => {
+          const session = row.exam_sessions || {};
+          const student = session.students || {};
+          const profile = student.profiles || {};
+          const klass = student.classes || {};
+          const exam = session.exams || {};
+          const question = row.questions || {};
+          const rubric = question.essay_rubric;
+          return {
+            id: row.id,
+            answer_id: row.id,
+            session_id: row.session_id,
+            question_id: row.question_id,
+            student_name: profile.full_name || "Peserta",
+            student_nis: student.student_number || "",
+            class_name: klass.name || "",
+            exam_title: exam.title || "",
+            subject_name: exam.subjects?.name || "",
+            question_text: question.question_text || "",
+            answer_text: row.answer_data?.text || "",
+            essay_rubric: typeof rubric === "string" ? rubric : (rubric?.description || JSON.stringify(rubric || {})),
+            max_points: Number(question.points || 0),
+            score: row.awarded_points,
+            feedback: row.teacher_feedback || "",
+            grading_status: row.graded_at ? "graded" : "pending",
+          };
+        });
+
+        const { data: results, error: resultsError } = await client
+          .from("exam_results")
+          .select("session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,exam_sessions!inner(exam_id,status,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subjects(name)))")
+          .in("exam_sessions.exam_id", examIds)
+          .in("exam_sessions.status", ["submitted", "auto_submitted"])
+          .order("finalized_at", { ascending: false, nullsFirst: false })
+          .limit(200);
+        if (resultsError) throw resultsError;
+        resultRows = (results || []) as Array<Record<string, any>>;
       }
+
+      const recentResults = resultRows.map((row: any) => {
+        const session = row.exam_sessions || {};
+        const student = session.students || {};
+        const profile = student.profiles || {};
+        const klass = student.classes || {};
+        const exam = session.exams || {};
+        const percentage = Number(row.max_score) > 0
+          ? Number(((Number(row.total_score || 0) / Number(row.max_score)) * 100).toFixed(2))
+          : 0;
+        return {
+          id: row.session_id,
+          session_id: row.session_id,
+          student_name: profile.full_name || "Peserta",
+          student_nis: student.student_number || "",
+          class_name: klass.name || "",
+          class_id: klass.id || null,
+          exam_id: session.exam_id,
+          exam_title: exam.title || "",
+          subject_name: exam.subjects?.name || "",
+          mcq_score: Number(row.mcq_score || 0),
+          essay_score: Number(row.essay_score || 0),
+          final_score: Number(row.total_score || 0),
+          total_score: Number(row.total_score || 0),
+          max_score: Number(row.max_score || 0),
+          score_percentage: percentage,
+          essay_graded: row.essay_graded === true,
+          status: row.essay_graded ? "graded" : "submitted",
+          submitted_at: session.submitted_at || null,
+        };
+      });
+
+      const percentages = recentResults.map((row: any) => Number(row.score_percentage || 0));
+      const totalSubmitted = recentResults.length;
+      const totalGraded = recentResults.filter((row: any) => row.essay_graded).length;
+      const pendingGrading = Math.max(0, totalSubmitted - totalGraded);
+      const passingGrade = 75;
+      const passed = percentages.filter((score: number) => score >= passingGrade).length;
+      const distribution = [
+        { label: "0–59", count: percentages.filter((score: number) => score < 60).length },
+        { label: "60–74", count: percentages.filter((score: number) => score >= 60 && score < 75).length },
+        { label: "75–84", count: percentages.filter((score: number) => score >= 75 && score < 85).length },
+        { label: "85–100", count: percentages.filter((score: number) => score >= 85).length },
+      ];
+      const scoreSummary = {
+        totalParticipants,
+        totalSubmitted,
+        totalGraded,
+        pendingGrading,
+        averageScore: totalSubmitted ? Number((percentages.reduce((sum: number, score: number) => sum + score, 0) / totalSubmitted).toFixed(2)) : 0,
+        highestScore: percentages.length ? Math.max(...percentages) : 0,
+        lowestScore: percentages.length ? Math.min(...percentages) : 0,
+        passed,
+        notPassed: Math.max(0, totalSubmitted - passed),
+        passingGrade,
+        distribution,
+        classSummary: [],
+      };
 
       return json(successResponse({
         stats: {
@@ -210,10 +310,12 @@ Deno.serve(async (req: Request) => {
           pendingEssayGrading: pendingEssays.length,
           completedExams,
         },
+        subjects,
         assigned_exams: (exams || []).map((exam: any) => ({
           id: exam.id,
           title: exam.title,
           exam_title: exam.title,
+          subject_id: exam.subject_id,
           subject_name: exam.subjects?.name || "",
           status: exam.status,
           start_time: exam.starts_at,
@@ -221,7 +323,8 @@ Deno.serve(async (req: Request) => {
           ends_at: exam.ends_at,
         })),
         pending_essays: pendingEssays,
-        recent_results: [],
+        recent_results: recentResults,
+        score_summary: scoreSummary,
         activities: [],
         updated_at: now,
       }, "Data dashboard guru berhasil diambil."), origin);
