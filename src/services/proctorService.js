@@ -127,6 +127,10 @@ function normalizeSession(session) {
 async function fetchSessions(filters = {}) {
     const client = getClient();
 
+    // Belum ada sesi database untuk peserta yang belum memulai ujian.
+    // Jangan salah menampilkan sesi aktif sebagai peserta menunggu.
+    if (filters.status === 'waiting') return [];
+
     let query = client
         .from('exam_sessions')
         .select(`
@@ -189,7 +193,7 @@ async function fetchSessions(filters = {}) {
             query = query.in('status', ['submitted', 'auto_submitted', 'expired']);
         } else if (['started', 'submitted', 'auto_submitted', 'locked', 'expired', 'cancelled'].includes(filters.status)) {
             query = query.eq('status', filters.status);
-        } else if (filters.status !== 'waiting') {
+        } else {
             query = query.eq('status', filters.status);
         }
     }
