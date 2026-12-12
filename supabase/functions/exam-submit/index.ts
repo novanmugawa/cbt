@@ -201,7 +201,8 @@ Deno.serve(async (req: Request) => {
           student_id,
           status,
           deadline_at,
-          submitted_at
+          submitted_at,
+          exams(show_result_immediately)
         `)
         .eq("id", body.sessionId)
         .eq("student_id", student.id)
@@ -224,6 +225,8 @@ Deno.serve(async (req: Request) => {
         origin,
       );
     }
+
+    const resultVisible = session.exams?.show_result_immediately === true;
 
     if (session.status === "submitted" ||
         session.status === "auto_submitted") {
@@ -248,7 +251,8 @@ Deno.serve(async (req: Request) => {
           message: "Jawaban telah dikirim sebelumnya.",
           submittedAt: session.submitted_at,
           sessionId: session.id,
-          result: existingResult
+          resultAvailable: resultVisible,
+          result: resultVisible && existingResult
             ? {
               sessionId: existingResult.session_id,
               mcqScore: existingResult.mcq_score,
@@ -462,8 +466,25 @@ Deno.serve(async (req: Request) => {
     }
 
     const submittedAt = completedSession?.submitted_at ?? new Date().toISOString();
+    const publicResult = resultVisible ? {
+      sessionId: session.id,
+      status: submitResult.status,
+      mcqScore: submitResult.mcqScore,
+      essayScore: submitResult.essayScore,
+      totalScore: submitResult.totalScore,
+      maxScore: submitResult.maxScore,
+      essayGraded: submitResult.essayGraded,
+      questionCount: submitResult.questionCount,
+    } : null;
+    const safeRpcResult = resultVisible ? submitResult : {
+      success: true,
+      status: submitResult.status,
+      essayGraded: submitResult.essayGraded,
+      questionCount: submitResult.questionCount,
+      resultAvailable: false,
+    };
 
-    // Audit dan pembuatan rekap nilai sudah dilakukan atomik oleh RPC.
+    // Nilai hanya dikirim ke peserta jika admin mengizinkan hasil langsung.
     return response(
       {
         success: true,
@@ -473,22 +494,14 @@ Deno.serve(async (req: Request) => {
         message: isExpired
           ? "Waktu ujian berakhir. Jawaban yang diterima telah diproses."
           : "Jawaban berhasil dikirim.",
-        result: {
-          sessionId: session.id,
-          status: submitResult.status,
-          mcqScore: submitResult.mcqScore,
-          essayScore: submitResult.essayScore,
-          totalScore: submitResult.totalScore,
-          maxScore: submitResult.maxScore,
-          essayGraded: submitResult.essayGraded,
-          questionCount: submitResult.questionCount,
-        },
+        resultAvailable: resultVisible,
+        result: publicResult,
         data: {
           sessionId: session.id,
           status: submitResult.status,
           submittedAt,
           answerCount: rpcAnswers.length,
-          result: submitResult,
+          result: safeRpcResult,
         },
       },
       200,
