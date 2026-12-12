@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
       const payload = { name, code: subjectCode, description, is_active: data.is_active !== false };
       result = action === "create"
         ? await db.from("subjects").insert(payload).select("id,name,code,description,is_active").single()
-        : await db.from("subjects").update(payload).eq("id", id).select("id,name,subject_code,description,is_active").single();
+        : await db.from("subjects").update(payload).eq("id", id).select("id,name,code,description,is_active").single();
     }
 
     if (result.error) {
