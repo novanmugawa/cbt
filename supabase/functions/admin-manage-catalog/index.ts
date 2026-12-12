@@ -74,14 +74,15 @@ Deno.serve(async (req: Request) => {
         : await db.from("classes").update(payload).eq("id", id).select("id,name,grade_level,major,is_active").single();
     } else {
       const name = cleanText(data.name, 150);
-      const subjectCode = data.code == null || data.subject_code === "" ? null : cleanText(data.subject_code, 30);
+      const subjectCodeInput = data.subject_code ?? data.code;
+      const subjectCode = subjectCodeInput == null || subjectCodeInput === "" ? null : cleanText(subjectCodeInput, 30);
       const description = data.description == null || data.description === "" ? null : cleanText(data.description, 5000);
-      if (!name || (data.subject_code && !subjectCode) || (data.description && !description)) {
+      if (!name || (subjectCodeInput && !subjectCode) || (data.description && !description)) {
         return withCors(errorResponse("Nama mata pelajaran wajib diisi. Kode maksimal 30 karakter dan deskripsi maksimal 5000 karakter.", 400), origin);
       }
-      const payload = { name, subject_code: subjectCode, description, is_active: data.is_active !== false };
+      const payload = { name, code: subjectCode, description, is_active: data.is_active !== false };
       result = action === "create"
-        ? await db.from("subjects").insert(payload).select("id,name,subject_code,description,is_active").single()
+        ? await db.from("subjects").insert(payload).select("id,name,code,description,is_active").single()
         : await db.from("subjects").update(payload).eq("id", id).select("id,name,subject_code,description,is_active").single();
     }
 
