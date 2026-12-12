@@ -42,7 +42,8 @@ import {
     toggleAdminStudentStatus, importAdminStudents,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
-    toggleAdminQuestionStatus, importAdminQuestions
+    toggleAdminQuestionStatus, importAdminQuestions,
+    saveAdminExam, deleteAdminExam
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -727,9 +728,41 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'pengaturan-ujian') {
-            const [exams, subjects] = await Promise.all([getAdminExams({ limit: 200 }), getAdminSubjects({ limit: 200 })]);
-            if (!exams.success || !subjects.success) throw new Error(exams.message || subjects.message || 'Gagal mengambil data ujian.');
-            renderPengaturanUjian(pageContainer, { exams: exams.data || [], subjects: subjects.data || [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
+            const [exams, subjects, classes] = await Promise.all([
+                getAdminExams({ limit: 200 }),
+                getAdminSubjects({ limit: 200, active: true }),
+                getAdminClasses({ limit: 500, active: true })
+            ]);
+            if (!exams.success || !subjects.success || !classes.success) {
+                throw new Error(exams.message || subjects.message || classes.message || 'Gagal mengambil data ujian.');
+            }
+
+            renderPengaturanUjian(pageContainer, {
+                exams: exams.data || [],
+                subjects: subjects.data || [],
+                classes: classes.data || [],
+                onAdd: async (data) => {
+                    const response = await saveAdminExam(data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal membuat ujian.');
+                    return response;
+                },
+                onUpdate: async (id, data) => {
+                    const response = await saveAdminExam({ ...data, id });
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui ujian.');
+                    return response;
+                },
+                onDelete: async (id) => {
+                    const response = await deleteAdminExam(id);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menghapus atau mengarsipkan ujian.');
+                    return response;
+                },
+                onRefresh: async () => {
+                    const response = await getAdminExams({ limit: 200 });
+                    if (!response.success) throw new Error(response.message || 'Gagal memuat ulang daftar ujian.');
+                    return response.data || [];
+                },
+                onBack
+            });
             return;
         }
         if (page === 'manajemen-akun') {
