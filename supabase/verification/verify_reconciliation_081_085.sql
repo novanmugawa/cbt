@@ -1,6 +1,6 @@
 -- ============================================================
--- CBT ASTS - READ-ONLY VERIFICATION FOR RECONCILIATION 081-085
--- Run this only AFTER manually applying SQL files 081 through 085
+-- CBT ASTS - READ-ONLY VERIFICATION FOR RECONCILIATION 081-086
+-- Run this only AFTER manually applying SQL files 081 through 086
 -- in Supabase SQL Editor, in numeric order.
 -- This script does not modify database objects or data.
 -- ============================================================
@@ -59,6 +59,7 @@ FROM (
     ('classes'),
     ('exam_answers'),
     ('exam_assignments'),
+    ('academic_years'),
     ('exam_option_orders'),
     ('exam_question_orders'),
     ('exam_results'),
