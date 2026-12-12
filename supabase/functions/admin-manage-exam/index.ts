@@ -160,6 +160,7 @@ Deno.serve(async (req: Request) => {
     );
     const maxEssay = Number(data.max_essay_questions ?? 10);
     const maxViolations = Number(data.max_violations ?? 3);
+    const heartbeatSeconds = Number(data.heartbeat_seconds ?? 20);
     const status = normalizeStatus(data.status, data.is_active);
 
     if (!title || !isUuid(subjectId) || !academicYearName || !semester ||
@@ -178,6 +179,12 @@ Deno.serve(async (req: Request) => {
     }
     if (!Number.isInteger(maxViolations) || maxViolations < 1 || maxViolations > 10) {
       return withCors(errorResponse("Batas pelanggaran harus 1–10.", 400), origin);
+    }
+    if (!Number.isInteger(heartbeatSeconds) || heartbeatSeconds < 5 || heartbeatSeconds > 120) {
+      return withCors(errorResponse("Interval heartbeat harus 5–120 detik.", 400), origin);
+    }
+    if (data.token && !/^[A-Za-z0-9-]{4,20}$/.test(String(data.token).trim())) {
+      return withCors(errorResponse("Token harus 4–20 karakter huruf, angka, atau tanda hubung.", 400), origin);
     }
     if (!classIds.length || classIds.some((id: unknown) => !isUuid(id))) {
       return withCors(errorResponse("Pilih minimal satu kelas yang valid.", 400), origin);
@@ -247,6 +254,9 @@ Deno.serve(async (req: Request) => {
       max_mcq_questions: maxMcq,
       max_essay_questions: maxEssay,
       max_violations: maxViolations,
+      fullscreen_required: data.fullscreen_required !== false,
+      heartbeat_seconds: heartbeatSeconds,
+      show_result_immediately: data.show_result_immediately === true,
       violation_policy: ["warn", "lock_for_proctor_review", "terminate"].includes(data.violation_policy)
         ? data.violation_policy
         : "lock_for_proctor_review",
@@ -259,7 +269,10 @@ Deno.serve(async (req: Request) => {
         current.max_mcq_questions !== maxMcq ||
         current.max_essay_questions !== maxEssay ||
         current.shuffle_questions !== examPayload.shuffle_questions ||
-        current.shuffle_options !== examPayload.shuffle_options;
+        current.shuffle_options !== examPayload.shuffle_options ||
+        current.fullscreen_required !== examPayload.fullscreen_required ||
+        current.heartbeat_seconds !== examPayload.heartbeat_seconds ||
+        current.show_result_immediately !== examPayload.show_result_immediately;
       if (restrictedChanges) {
         return withCors(errorResponse(
           "Ujian sudah memiliki sesi peserta. Mata pelajaran, durasi, jumlah soal, dan pengacakan tidak dapat diubah.",
