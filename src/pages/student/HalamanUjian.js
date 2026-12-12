@@ -1089,14 +1089,15 @@ export async function renderHalamanUjian(
         document.addEventListener('fullscreenchange', handleFullscreenChange);
         fullscreenChangeHandler = handleFullscreenChange;
 
+        if (!isFullscreenSupported()) {
+            fullscreenButton.disabled = true;
+            fullscreenError.textContent = 'Browser ini tidak mendukung fullscreen. Hubungi proktor untuk bantuan.';
+        } else {
+            fullscreenButton.addEventListener('click', handleEnterFullscreen);
+        }
+
         if (!isFullscreen()) {
             fullscreenGate.hidden = false;
-            if (!isFullscreenSupported()) {
-                fullscreenButton.disabled = true;
-                fullscreenError.textContent = 'Browser ini tidak mendukung fullscreen. Hubungi proktor untuk bantuan.';
-            } else {
-                fullscreenButton.addEventListener('click', handleEnterFullscreen);
-            }
         } else {
             await startExamRuntime();
         }
