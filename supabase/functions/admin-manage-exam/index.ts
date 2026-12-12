@@ -221,6 +221,12 @@ Deno.serve(async (req: Request) => {
     let { data: academicYear, error: yearError } = await db.from("academic_years")
       .select("id").eq("name", academicYearName).eq("semester", semester).maybeSingle();
     if (yearError) throw yearError;
+    if (!academicYear && sessionCount > 0) {
+      return withCors(errorResponse(
+        "Tahun ajaran ujian yang sudah memiliki sesi tidak dapat diganti.",
+        409,
+      ), origin);
+    }
     if (!academicYear) {
       const { data: insertedYear, error: insertYearError } = await db.from("academic_years")
         .insert({
