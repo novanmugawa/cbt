@@ -1,141 +1,16 @@
 import { enterFullscreen, isFullscreen, isFullscreenSupported, onFullscreenChange } from '../../utils/fullscreen.js';
+import {
+    saveExamSession,
+    saveExamQuestions,
+    getExamQuestions,
+    saveAnswer,
+    getAllAnswers,
+    markAnswersAsSubmitted
+} from '../../database/indexedDB.js';
 
 
 let examCleanup = null;
 let activeExamController = null;
-
-const DATABASE_NAME = 'CBT_ASTS_DATABASE';
-// Naikkan versi agar object store tersedia meskipun database lama pernah dibuat.
-const DATABASE_VERSION = 2;
-
-function escapeHTML(value = '') {
-    return String(value).replace(/[&<>"']/g, (char) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    })[char]);
-}
-
-function openExamDatabase() {
-    return new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) {
-            reject(new Error('Browser tidak mendukung IndexedDB.'));
-            return;
-        }
-
-        const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-
-        request.onupgradeneeded = (event) => {
-            const db = event.target.result;
-
-            if (!db.objectStoreNames.contains('exam_answers')) {
-                const store = db.createObjectStore('exam_answers', {
-                    keyPath: 'id'
-                });
-                store.createIndex('sessionId', 'sessionId', { unique: false });
-                store.createIndex('questionId', 'questionId', { unique: false });
-            } else {
-                const transaction = event.target.transaction;
-                const store = transaction.objectStore('exam_answers');
-
-                if (!store.indexNames.contains('sessionId')) {
-                    store.createIndex('sessionId', 'sessionId', { unique: false });
-                }
-                if (!store.indexNames.contains('questionId')) {
-                    store.createIndex('questionId', 'questionId', { unique: false });
-                }
-            }
-        };
-
-        request.onsuccess = () => {
-            const db = request.result;
-            db.onversionchange = () => db.close();
-            resolve(db);
-        };
-        request.onerror = () => reject(
-            request.error || new Error('Gagal membuka database lokal.')
-        );
-        request.onblocked = () => reject(
-            new Error('Database lokal sedang digunakan oleh tab lain.')
-        );
-    });
-}
-
-/**
- * Menyimpan jawaban ke IndexedDB.
- * Jawaban tidak dikirim ke Supabase pada setiap perubahan.
- */
-async function saveLocalAnswer(sessionId, questionId, answer) {
-    const db = await openExamDatabase();
-
-    try {
-        if (!db.objectStoreNames.contains('exam_answers')) {
-            throw new Error('Object store exam_answers belum tersedia.');
-        }
-
-        return await new Promise((resolve, reject) => {
-            const transaction = db.transaction('exam_answers', 'readwrite');
-            const store = transaction.objectStore('exam_answers');
-
-            const record = {
-                id: `${sessionId}_${questionId}`,
-                sessionId,
-                questionId,
-                answer,
-                updatedAt: new Date().toISOString(),
-                submitted: false
-            };
-
-            store.put(record);
-
-            transaction.oncomplete = () => resolve(true);
-            transaction.onerror = () => reject(
-                transaction.error || new Error('Gagal menyimpan jawaban.')
-            );
-            transaction.onabort = () => reject(
-                transaction.error || new Error('Penyimpanan dibatalkan.')
-            );
-        });
-    } finally {
-        db.close();
-    }
-}
-
-async function loadLocalAnswers(sessionId) {
-    const db = await openExamDatabase();
-
-    try {
-        if (!db.objectStoreNames.contains('exam_answers')) return [];
-
-        return await new Promise((resolve, reject) => {
-            const transaction = db.transaction('exam_answers', 'readonly');
-            const store = transaction.objectStore('exam_answers');
-
-            let request;
-
-            if (store.indexNames.contains('sessionId')) {
-                request = store.index('sessionId').getAll(sessionId);
-            } else {
-                request = store.getAll();
-            }
-
-            request.onsuccess = () => {
-                const records = (request.result || []).filter(
-                    (record) => record.sessionId === sessionId
-                );
-                resolve(records);
-            };
-
-            request.onerror = () => reject(
-                request.error || new Error('Gagal membaca jawaban lokal.')
-            );
-        });
-    } finally {
-        db.close();
-    }
-}
 
 function normalizeQuestion(question, index) {
     const options = Array.isArray(question.options)
@@ -421,15 +296,24 @@ export async function renderHalamanUjian(
     );
 
     try {
-        const savedRecords = await loadLocalAnswers(sessionId);
+        await saveExamSession({
+            sessionId,
+            ...session,
+            examId: exam.id || session.exam_id || null,
+            examTitle: exam.title || null,
+            deadlineAt: session.deadline_at || null
+        });
+        await saveExamQuestions(sessionId, normalizedQuestions);
+
+        const savedRecords = await getAllAnswers(sessionId);
 
         savedRecords.forEach((record) => {
             const validQuestion = normalizedQuestions.some(
                 (question) => question.id === record.questionId
             );
 
-            if (validQuestion && !record.submitted) {
-                answers[record.questionId] = record.answer;
+            if (validQuestion && record.syncStatus !== 'submitted') {
+                answers[record.questionId] = record.answerData ?? record.answer ?? '';
             }
         });
     } catch (error) {
@@ -734,7 +618,12 @@ export async function renderHalamanUjian(
         setSaveStatus('Menyimpan jawaban...', 'saving');
 
         const task = saveQueue.then(() =>
-            saveLocalAnswer(sessionId, questionId, answer)
+            saveAnswer({
+                sessionId,
+                questionId,
+                answerData: answer,
+                isDoubtful: false
+            })
         );
 
         // Antrean berikutnya tetap berjalan, tetapi kegagalan tidak disamarkan.
@@ -1005,6 +894,7 @@ export async function renderHalamanUjian(
                 expired: isExpired
             });
 
+            await markAnswersAsSubmitted(sessionId);
             setSaveStatus('Jawaban berhasil dikirim', 'saved');
 
         } catch (error) {
