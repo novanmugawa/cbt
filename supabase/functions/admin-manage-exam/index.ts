@@ -287,8 +287,7 @@ Deno.serve(async (req: Request) => {
         current.shuffle_questions !== examPayload.shuffle_questions ||
         current.shuffle_options !== examPayload.shuffle_options ||
         current.fullscreen_required !== examPayload.fullscreen_required ||
-        current.heartbeat_seconds !== examPayload.heartbeat_seconds ||
-        current.show_result_immediately !== examPayload.show_result_immediately;
+        current.heartbeat_seconds !== examPayload.heartbeat_seconds;
       if (restrictedChanges) {
         return withCors(errorResponse(
           "Ujian sudah memiliki sesi peserta. Mata pelajaran, durasi, jumlah soal, dan pengacakan tidak dapat diubah.",
@@ -303,6 +302,7 @@ Deno.serve(async (req: Request) => {
         ends_at: examPayload.ends_at,
         max_violations: maxViolations,
         violation_policy: examPayload.violation_policy,
+        show_result_immediately: examPayload.show_result_immediately,
       }).eq("id", examId);
       if (error) throw error;
       await writeAudit(db, auth.user.id, "update_exam", examId, {
