@@ -328,16 +328,30 @@ export async function saveExamQuestions(sessionId, questions) {
         );
 
         const store = transaction.objectStore(STORES.QUESTIONS);
+        const index = store.index('sessionId');
+        const existingKeysRequest = index.getAllKeys(sessionId);
 
-        for (const question of questions) {
-            if (!question.id) continue;
+        existingKeysRequest.onsuccess = () => {
+            // Hapus snapshot soal lama untuk sesi ini agar tidak ada
+            // soal sisa jika daftar soal berubah saat sesi dipulihkan.
+            for (const key of existingKeysRequest.result || []) {
+                store.delete(key);
+            }
 
-            store.put({
-                ...question,
-                sessionId,
-                savedAt: new Date().toISOString()
-            });
-        }
+            for (const question of questions) {
+                if (!question.id) continue;
+
+                store.put({
+                    ...question,
+                    sessionId,
+                    savedAt: new Date().toISOString()
+                });
+            }
+        };
+
+        existingKeysRequest.onerror = () => {
+            transaction.abort();
+        };
 
         transaction.oncomplete = () => resolve(true);
 
