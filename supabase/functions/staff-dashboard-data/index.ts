@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
 
         const { data: essays, error: essayError } = await client
           .from("exam_answers")
-          .select("id,session_id,question_id,answer_data,awarded_points,graded_at,teacher_feedback,exam_sessions!inner(exam_id,submitted_at,students!inner(student_number,profiles(full_name),classes(name)),exams(title,subjects(name))),questions!inner(question_type,question_text,points,essay_rubric)")
+          .select("id,session_id,question_id,answer_data,awarded_points,graded_at,teacher_feedback,exam_sessions!inner(exam_id,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subjects(name))),questions!inner(question_type,question_text,points,essay_rubric)")
           .in("exam_sessions.exam_id", examIds)
           .eq("questions.question_type", "essay")
           .is("graded_at", null)
