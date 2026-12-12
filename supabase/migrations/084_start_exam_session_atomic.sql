@@ -143,16 +143,19 @@ BEGIN
       );
     END IF;
 
-    SELECT COUNT(*)
-    INTO v_question_count
-    FROM public.exam_question_orders
-    WHERE session_id = v_session.id;
+    SELECT
+      COUNT(*)::INTEGER,
+      COUNT(*) FILTER (WHERE q.question_type::TEXT = 'mcq')::INTEGER,
+      COUNT(*) FILTER (WHERE q.question_type::TEXT = 'essay')::INTEGER
+    INTO v_question_count, v_mcq_count, v_essay_count
+    FROM public.exam_question_orders AS qo
+    JOIN public.questions AS q ON q.id = qo.question_id
+    WHERE qo.session_id = v_session.id;
 
     IF v_question_count = 0
-       OR v_question_count <>
-          (COALESCE(v_exam.max_mcq_questions, 0) +
-           COALESCE(v_exam.max_essay_questions, 0)) THEN
-      RAISE EXCEPTION 'Jumlah urutan soal sesi lama tidak lengkap atau tidak sesuai konfigurasi ujian. Perlu pemeriksaan administrator.'
+       OR v_mcq_count <> COALESCE(v_exam.max_mcq_questions, 0)
+       OR v_essay_count <> COALESCE(v_exam.max_essay_questions, 0) THEN
+      RAISE EXCEPTION 'Komposisi urutan soal sesi lama tidak lengkap atau tidak sesuai konfigurasi ujian. Perlu pemeriksaan administrator.'
         USING ERRCODE = '55000';
     END IF;
 
