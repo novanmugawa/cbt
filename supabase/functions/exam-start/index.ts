@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
     const { data: exam, error: examError } = await supabase
       .from("exams")
       .select(
-        "id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, token_hash, status, max_violations",
+        "id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, token_hash, status, max_violations, fullscreen_required, heartbeat_seconds, show_result_immediately",
       )
       .eq("id", body.examId)
       .maybeSingle();
@@ -352,6 +352,9 @@ Deno.serve(async (req: Request) => {
           starts_at: exam.starts_at,
           ends_at: exam.ends_at,
           max_violations: exam.max_violations,
+          fullscreen_required: exam.fullscreen_required,
+          heartbeat_seconds: exam.heartbeat_seconds,
+          show_result_immediately: exam.show_result_immediately,
         },
         student: {
           id: student.id,
