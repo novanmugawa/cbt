@@ -260,7 +260,7 @@ Deno.serve(async (req: Request) => {
     if (questionType === "mcq") {
       const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
         question_id: questionId, option_label: item.option_label,
-        option_text: String(item.option_text).trim(), option_media: null,
+        option_text: String(item.option_text).trim(), option_media: mediaValue(item.option_media) ?? [],
         is_correct: item.is_correct === true, sort_order: index + 1,
       })));
       if (optionError) return withCors(errorResponse("Soal tersimpan, tetapi pilihan jawaban gagal diperbarui.", 500), origin);
