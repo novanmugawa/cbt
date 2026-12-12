@@ -53,11 +53,11 @@ async function countUpcomingExams(client: any, nowIso: string) {
 async function countPendingEssays(client: any, examIds?: string[]) {
   let query = client
     .from("exam_answers")
-    .select("id,exam_sessions!inner(exam_id),exam_question_orders!inner(questions!inner(question_type))", {
+    .select("id,exam_sessions!inner(exam_id),questions!inner(question_type)", {
       count: "exact",
       head: true,
     })
-    .eq("exam_question_orders.questions.question_type", "essay")
+    .eq("questions.question_type", "essay")
     .is("graded_at", null);
 
   if (examIds?.length) query = query.in("exam_sessions.exam_id", examIds);
