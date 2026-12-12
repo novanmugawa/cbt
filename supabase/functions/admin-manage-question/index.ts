@@ -120,7 +120,8 @@ Deno.serve(async (req: Request) => {
               !labels.includes(option?.option_label) ||
               typeof option.option_text !== "string" ||
               !text(option.option_text, 1000) ||
-              (option.is_correct !== true && option.is_correct !== false)) ||
+              (option.is_correct !== true && option.is_correct !== false) ||
+              mediaValue(option.option_media) === undefined) ||
               options.filter((option: any) => option?.is_correct === true).length !== 1) {
             report.push({ row: index + 1, success: false, message: "Pilihan ganda wajib memiliki tepat lima opsi A–E yang unik, teks valid, dan satu kunci jawaban." });
             continue;
@@ -144,7 +145,7 @@ Deno.serve(async (req: Request) => {
         if (questionType === "mcq") {
           const { error: optionError } = await db.from("question_options").insert(options.map((option: any, optionIndex: number) => ({
             question_id: inserted.id, option_label: option.option_label,
-            option_text: String(option.option_text).trim(), option_media: [],
+            option_text: String(option.option_text).trim(), option_media: mediaValue(option.option_media) ?? [],
             is_correct: option.is_correct === true, sort_order: optionIndex + 1,
           })));
           if (optionError) {
@@ -197,7 +198,12 @@ Deno.serve(async (req: Request) => {
       const labels = ["A", "B", "C", "D", "E"];
       if (options.length !== 5 || labels.some(label => !options.some((item: any) =>
           item?.option_label === label && text(item.option_text, 1000))) ||
-          options.filter((item: any) => item?.is_correct === true).length !== 1) {
+          options.filter((item: any) => item?.is_correct === true).length !== 1 ||
+          options.some((item: any) =>
+            typeof item.option_text !== "string" ||
+            !text(item.option_text, 1000) ||
+            (item.is_correct !== true && item.is_correct !== false) ||
+            mediaValue(item.option_media) === undefined)) {
         return withCors(errorResponse("Soal pilihan ganda harus memiliki pilihan A–E dan tepat satu kunci jawaban.", 400), origin);
       }
     }
@@ -219,7 +225,7 @@ Deno.serve(async (req: Request) => {
       if (questionType === "mcq") {
         const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
           question_id: inserted.id, option_label: item.option_label,
-          option_text: String(item.option_text).trim(), option_media: null,
+          option_text: String(item.option_text).trim(), option_media: mediaValue(item.option_media) ?? [],
           is_correct: item.is_correct === true, sort_order: index + 1,
         })));
         if (optionError) {
