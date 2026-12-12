@@ -19,14 +19,19 @@ const supabaseAdmin = createClient(
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ALLOWED_VIOLATIONS = new Set([
+const CLIENT_VIOLATIONS = new Set([
   "tab_switch",
   "window_blur",
   "fullscreen_exit",
   "visibility_hidden",
+  "page_exit",
   "copy_attempt",
   "context_menu",
   "multiple_screen",
+  // Nama enum database juga diterima untuk kompatibilitas klien.
+  "tab_hidden",
+  "viewport_change",
+  "other",
 ]);
 
 function jsonResponse(
@@ -68,7 +73,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (auth.user.role !== "student") {
+    if (auth.user.role !== "student" || !auth.user.isActive) {
       return jsonResponse(
         { success: false, message: "Hanya peserta yang dapat melaporkan pelanggaran sesi sendiri." },
         403,
@@ -90,18 +95,30 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Samakan nama event dari UI dengan enum database.
-    const violationType = body.violation_type === "tab_hidden"
-      ? "visibility_hidden"
-      : body.violation_type;
-
-    if (!ALLOWED_VIOLATIONS.has(violationType)) {
+    // Terjemahkan event UI ke enum violation_type yang benar di database.
+    const originalViolationType = body.violation_type;
+    if (!CLIENT_VIOLATIONS.has(originalViolationType)) {
       return jsonResponse(
         { success: false, message: "Jenis pelanggaran tidak dikenali." },
         400,
         origin,
       );
     }
+
+    const violationTypeMap: Record<string, string> = {
+      tab_switch: "tab_hidden",
+      visibility_hidden: "tab_hidden",
+      tab_hidden: "tab_hidden",
+      window_blur: "window_blur",
+      fullscreen_exit: "fullscreen_exit",
+      page_exit: "page_exit",
+      copy_attempt: "other",
+      context_menu: "other",
+      multiple_screen: "viewport_change",
+      viewport_change: "viewport_change",
+      other: "other",
+    };
+    const violationType = violationTypeMap[originalViolationType];
 
     const { data: student, error: studentError } = await supabaseAdmin
       .from("students")
@@ -141,7 +158,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (session.status !== "in_progress") {
+    if (session.status !== "started") {
       return jsonResponse(
         { success: false, code: "SESSION_NOT_ACTIVE", message: "Sesi tidak sedang berlangsung." },
         409,
@@ -166,6 +183,7 @@ Deno.serve(async (req: Request) => {
 
     const details = {
       description: String(body.description ?? "").slice(0, 500),
+      original_event: originalViolationType,
       metadata,
       source: "student_client",
     };
@@ -174,6 +192,7 @@ Deno.serve(async (req: Request) => {
       "record_exam_violation",
       {
         p_session_id: session.id,
+        p_actor_profile_id: auth.user.id,
         p_violation_type: violationType,
         p_details: details,
       },
