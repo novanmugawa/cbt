@@ -91,10 +91,6 @@ const validateSettings = settings => {
         errors.push('Interval heartbeat minimal 5 detik.');
     }
 
-    if (settings.question_limit < 0) {
-        errors.push('Jumlah soal tidak boleh negatif.');
-    }
-
     if (settings.token && !/^[A-Za-z0-9-]{4,20}$/.test(settings.token)) {
         errors.push('Token harus terdiri dari 4–20 karakter huruf, angka, atau tanda hubung.');
     }
