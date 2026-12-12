@@ -43,10 +43,10 @@ function normalizeStudentResult(item) {
         },
         exam_results: [{
             session_id: item.session_id,
-            mcq_score: item.mcq_score ?? 0,
-            essay_score: item.essay_score ?? 0,
-            total_score: item.total_score ?? 0,
-            max_score: item.max_score ?? 0,
+            mcq_score: item.mcq_score ?? null,
+            essay_score: item.essay_score ?? null,
+            total_score: item.total_score ?? null,
+            max_score: item.max_score ?? null,
             essay_graded: item.essay_graded === true,
             finalized_at: item.finalized_at || null
         }]
