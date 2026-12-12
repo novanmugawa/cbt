@@ -39,7 +39,7 @@ function publicExam(exam: Record<string, unknown>, session?: Record<string, unkn
     session_id: session?.id ?? null,
     session_status: session?.status ?? null,
     submitted_at: session?.submitted_at ?? null,
-    result: result ? {
+    result: result && exam.show_result_immediately === true ? {
       total_score: result.total_score,
       essay_graded: result.essay_graded,
       finalized_at: result.finalized_at
@@ -124,9 +124,13 @@ Deno.serve(async (req: Request) => {
 
       const { data: exam } = await supabase
         .from("exams")
-        .select("id, title, subject_id, subjects(name)")
+        .select("id, title, subject_id, show_result_immediately, subjects(name)")
         .eq("id", resultSession.exam_id)
         .maybeSingle();
+
+      if (exam?.show_result_immediately !== true) {
+        return withCors(errorResponse("Hasil ujian belum dibuka oleh administrator.", 403), origin);
+      }
 
       const subject = exam?.subjects as { name?: string } | null;
       return withCors(successResponse({
@@ -225,13 +229,15 @@ Deno.serve(async (req: Request) => {
           exam_id: session.exam_id,
           exam_title: exam?.title ?? "Ujian",
           subject_name: subject?.name ?? "-",
-          mcq_score: result?.mcq_score ?? null,
-          essay_score: result?.essay_score ?? null,
-          total_score: result?.total_score ?? null,
-          max_score: result?.max_score ?? null,
-          essay_graded: result?.essay_graded ?? false,
-          finalized_at: result?.finalized_at ?? null,
-          status: result?.essay_graded ? "graded" : "submitted",
+          mcq_score: exam?.show_result_immediately === true ? (result?.mcq_score ?? null) : null,
+          essay_score: exam?.show_result_immediately === true ? (result?.essay_score ?? null) : null,
+          total_score: exam?.show_result_immediately === true ? (result?.total_score ?? null) : null,
+          max_score: exam?.show_result_immediately === true ? (result?.max_score ?? null) : null,
+          essay_graded: exam?.show_result_immediately === true ? (result?.essay_graded ?? false) : false,
+          finalized_at: exam?.show_result_immediately === true ? (result?.finalized_at ?? null) : null,
+          status: exam?.show_result_immediately !== true
+            ? "hidden"
+            : (result?.essay_graded ? "graded" : "submitted"),
           submitted_at: session.submitted_at ?? null,
         };
       })
