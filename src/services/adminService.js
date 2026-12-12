@@ -381,14 +381,24 @@ export async function getAdminExams(filters = {}) {
             .select(`
                 id,
                 title,
+                instructions,
+                academic_year_id,
                 subject_id,
                 starts_at,
                 ends_at,
                 duration_minutes,
                 status,
-                subjects (
-                    id,
-                    name
+                shuffle_questions,
+                shuffle_options,
+                max_mcq_questions,
+                max_essay_questions,
+                max_violations,
+                violation_policy,
+                subjects (id, name),
+                academic_years (name, semester),
+                exam_assignments (
+                    student_id,
+                    students (class_id)
                 )
             `);
 
@@ -414,6 +424,13 @@ export async function getAdminExams(filters = {}) {
                 ...item,
                 start_time: item.starts_at,
                 end_time: item.ends_at,
+                description: item.instructions || '',
+                academic_year: item.academic_years?.name || '',
+                semester: item.academic_years?.semester || '',
+                class_ids: [...new Set((item.exam_assignments || [])
+                    .map(link => link.students?.class_id)
+                    .filter(Boolean))],
+                question_limit: Number(item.max_mcq_questions || 0) + Number(item.max_essay_questions || 0),
                 is_active: ['published', 'active'].includes(item.status),
                 subject_name: item.subjects?.name || '-'
             }))
@@ -708,7 +725,14 @@ export async function deleteAdminSubject(subjectId) {
  * Membuat atau memperbarui ujian.
  */
 export async function saveAdminExam(payload) {
-    return invokeAdminFunction('admin-save-exam', payload);
+    const isUpdate = Boolean(payload?.id || payload?.exam_id);
+    const examId = payload?.id || payload?.exam_id;
+    const { id, exam_id, ...data } = payload || {};
+    return invokeAdminFunction('admin-manage-exam', {
+        action: isUpdate ? 'update' : 'create',
+        exam_id: examId,
+        data
+    });
 }
 
 /**
@@ -722,7 +746,8 @@ export async function deleteAdminExam(examId) {
         };
     }
 
-    return invokeAdminFunction('admin-delete-exam', {
+    return invokeAdminFunction('admin-manage-exam', {
+        action: 'delete',
         exam_id: examId
     });
 }
