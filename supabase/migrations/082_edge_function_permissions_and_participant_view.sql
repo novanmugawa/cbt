@@ -12,6 +12,7 @@
 -- 1. Minimal SELECT access required by server-side Edge Functions
 -- ------------------------------------------------------------
 GRANT SELECT ON TABLE
+  public.academic_years,
   public.auth_login_aliases,
   public.classes,
   public.exam_answers,
@@ -36,7 +37,10 @@ TO service_role;
 -- 2. Explicit write privileges, limited to tables used for writes
 -- ------------------------------------------------------------
 
--- Administration: catalog
+-- Administration: academic year, exams, assignments, and catalog
+GRANT INSERT, UPDATE ON TABLE public.academic_years TO service_role;
+GRANT INSERT, UPDATE, DELETE ON TABLE public.exams TO service_role;
+GRANT INSERT, UPDATE, DELETE ON TABLE public.exam_assignments TO service_role;
 GRANT INSERT, UPDATE, DELETE ON TABLE public.classes TO service_role;
 GRANT INSERT, UPDATE, DELETE ON TABLE public.subjects TO service_role;
 
