@@ -78,11 +78,12 @@ function normalizeSession(session) {
     const lastSeen = session.last_heartbeat_at || null;
 
     const statusMap = {
-        in_progress: 'active',
+        started: 'active',
         submitted: 'completed',
-        completed: 'completed',
-        not_started: 'waiting',
-        expired: 'completed'
+        auto_submitted: 'completed',
+        expired: 'completed',
+        locked: 'locked',
+        cancelled: 'cancelled'
     };
 
     const status = statusMap[session.status] || session.status || 'unknown';
@@ -182,16 +183,15 @@ async function fetchSessions(filters = {}) {
     }
 
     if (filters.status) {
-        const statusMap = {
-            active: 'in_progress',
-            completed: 'submitted',
-            waiting: 'not_started'
-        };
-
-        query = query.eq(
-            'status',
-            statusMap[filters.status] || filters.status
-        );
+        if (filters.status === 'active') {
+            query = query.eq('status', 'started');
+        } else if (filters.status === 'completed') {
+            query = query.in('status', ['submitted', 'auto_submitted', 'expired']);
+        } else if (['started', 'submitted', 'auto_submitted', 'locked', 'expired', 'cancelled'].includes(filters.status)) {
+            query = query.eq('status', filters.status);
+        } else if (filters.status !== 'waiting') {
+            query = query.eq('status', filters.status);
+        }
     }
 
     if (filters.limit) {
