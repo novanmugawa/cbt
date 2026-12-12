@@ -23,10 +23,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const auth = await authenticateRequest(req);
-    if (!auth?.profile) {
+    if (!auth?.success || !auth.user || !auth.user.isActive) {
       return withCors(errorResponse("Silakan login kembali.", 401), origin);
     }
-    if (auth.profile.role !== "admin" || auth.profile.is_active === false) {
+    if (auth.user.role !== "admin") {
       return withCors(errorResponse("Hanya admin aktif yang dapat mengelola data ini.", 403), origin);
     }
 
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
       const name = cleanText(data.name, 100);
       const gradeLevel = cleanText(data.grade_level ?? data.grade, 20);
       const major = data.major == null || data.major === "" ? null : cleanText(data.major, 150);
-      if (!name || !gradeLevel || (data.major && !major)) {
+      if (!name || (data.grade_level != null && data.grade_level !== "" && !gradeLevel) || (data.major && !major)) {
         return withCors(errorResponse("Nama kelas dan tingkat wajib diisi; program keahlian maksimal 150 karakter.", 400), origin);
       }
       const payload = { name, grade_level: gradeLevel, major, is_active: data.is_active !== false };
@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
         : await db.from("classes").update(payload).eq("id", id).select("id,name,grade_level,major,is_active").single();
     } else {
       const name = cleanText(data.name, 150);
-      const subjectCode = data.subject_code == null || data.subject_code === "" ? null : cleanText(data.subject_code, 30);
+      const subjectCode = data.code == null || data.subject_code === "" ? null : cleanText(data.subject_code, 30);
       const description = data.description == null || data.description === "" ? null : cleanText(data.description, 5000);
       if (!name || (data.subject_code && !subjectCode) || (data.description && !description)) {
         return withCors(errorResponse("Nama mata pelajaran wajib diisi. Kode maksimal 30 karakter dan deskripsi maksimal 5000 karakter.", 400), origin);
@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const { error: auditError } = await db.from("audit_logs").insert({
-      actor_profile_id: auth.profile.id,
+      actor_profile_id: auth.user.id,
       action: `${action}_${resource}`,
       entity_table: table,
       entity_id: result.data?.id || id,
