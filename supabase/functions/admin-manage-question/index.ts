@@ -21,6 +21,22 @@ const mediaValue = (value: unknown): { url: string } | null | undefined => {
   } catch { return undefined; }
 };
 
+const rubricValue = (value: unknown): Record<string, unknown> | null | undefined => {
+  if (value == null || value === "") return null;
+  if (typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  if (typeof value === "string" && value.length <= 10000) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch { /* format JSON tidak valid */ }
+  }
+  return undefined;
+};
+
 Deno.serve(async (req: Request) => {
   const cors = handleCors(req);
   if (cors) return cors;
@@ -110,7 +126,7 @@ Deno.serve(async (req: Request) => {
             continue;
           }
         }
-        const rubric = questionType === "essay" ? text(item.essay_rubric || "", 5000) : null;
+        const rubric = questionType === "essay" ? rubricValue(item.essay_rubric) : null;
         if (questionType === "essay" && !rubric) {
           report.push({ row: index + 1, success: false, message: "Rubrik penilaian esai wajib diisi." });
           continue;
@@ -186,7 +202,10 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const essayRubric = questionType === "essay" ? text(data.essay_rubric || "", 5000) : null;
+    const essayRubric = questionType === "essay" ? rubricValue(data.essay_rubric) : null;
+    if (questionType === "essay" && !essayRubric) {
+      return withCors(errorResponse("Rubrik esai harus berupa objek JSON yang valid.", 400), origin);
+    }
     if (action === "create") {
       const { data: inserted, error } = await db.from("questions").insert({
         subject_id: subjectId, question_type: questionType, question_text: questionText,
