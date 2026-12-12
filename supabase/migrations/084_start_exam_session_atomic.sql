@@ -148,8 +148,11 @@ BEGIN
     FROM public.exam_question_orders
     WHERE session_id = v_session.id;
 
-    IF v_question_count = 0 THEN
-      RAISE EXCEPTION 'Urutan soal sesi lama tidak lengkap. Perlu pemeriksaan administrator.'
+    IF v_question_count = 0
+       OR v_question_count <>
+          (COALESCE(v_exam.max_mcq_questions, 0) +
+           COALESCE(v_exam.max_essay_questions, 0)) THEN
+      RAISE EXCEPTION 'Jumlah urutan soal sesi lama tidak lengkap atau tidak sesuai konfigurasi ujian. Perlu pemeriksaan administrator.'
         USING ERRCODE = '55000';
     END IF;
 
