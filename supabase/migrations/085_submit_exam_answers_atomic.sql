@@ -44,7 +44,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF p_submit_type NOT IN ('manual', 'auto') THEN
+  IF p_submit_type IS NULL OR p_submit_type NOT IN ('manual', 'auto') THEN
     RAISE EXCEPTION 'Jenis pengumpulan jawaban tidak valid.'
       USING ERRCODE = '22023';
   END IF;
@@ -231,7 +231,8 @@ BEGIN
       END;
       v_mcq_score := v_mcq_score + v_awarded_points;
     ELSIF v_question_type = 'essay' THEN
-      IF jsonb_typeof(v_answer_data -> 'text') <> 'string'
+      IF NOT (v_answer_data ? 'text')
+         OR jsonb_typeof(v_answer_data -> 'text') <> 'string'
          OR LENGTH(v_answer_data ->> 'text') > 20000
          OR v_answer_data ? 'selected_option_id' THEN
         RAISE EXCEPTION 'Format jawaban esai tidak valid.'
