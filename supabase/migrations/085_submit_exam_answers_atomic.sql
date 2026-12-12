@@ -34,6 +34,7 @@ DECLARE
   v_max_score NUMERIC := 0;
   v_question_count INTEGER := 0;
   v_essay_count INTEGER := 0;
+  v_pending_essay_count INTEGER := 0;
   v_essay_graded BOOLEAN := FALSE;
   v_now TIMESTAMPTZ := clock_timestamp();
   v_final_status public.session_status;
@@ -273,7 +274,16 @@ BEGIN
       updated_at = v_now;
   END LOOP;
 
-  v_essay_graded := (v_essay_count = 0);
+  SELECT COUNT(*)::INTEGER
+  INTO v_pending_essay_count
+  FROM public.exam_answers AS answer
+  JOIN public.questions AS question ON question.id = answer.question_id
+  WHERE answer.session_id = v_session.id
+    AND question.question_type::TEXT = 'essay'
+    AND answer.graded_at IS NULL;
+
+  -- Unanswered essay questions have no answer row and do not require grading.
+  v_essay_graded := (v_pending_essay_count = 0);
   v_final_status := CASE
     WHEN p_submit_type = 'auto' OR v_now >= v_session.deadline_at
       THEN 'auto_submitted'::public.session_status
