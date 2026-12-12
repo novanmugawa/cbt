@@ -149,12 +149,17 @@ export async function getMyResultSummary() {
     let completed = 0;
     let pendingGrading = 0;
     let graded = 0;
+    let hiddenResults = 0;
     let totalScore = 0;
 
     for (const item of results) {
         const result = item.exam_results?.[0];
 
         if (!result) continue;
+        if (item.status === 'hidden') {
+            hiddenResults++;
+            continue;
+        }
 
         completed++;
 
@@ -168,9 +173,10 @@ export async function getMyResultSummary() {
     }
 
     return {
-        totalExams: completed,
+        totalExams: results.length,
         graded,
         pendingGrading,
+        hiddenResults,
         averageScore: completed
             ? Number((totalScore / completed).toFixed(2))
             : 0
