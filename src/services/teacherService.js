@@ -22,6 +22,7 @@ const FUNCTIONS = {
  * Memanggil Supabase Edge Function.
  */
 async function callTeacherFunction(functionName, payload = {}) {
+    const supabase = getSupabase();
     if (!supabase) {
         throw new Error('Koneksi Supabase belum dikonfigurasi.');
     }
