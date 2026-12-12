@@ -1,4 +1,4 @@
-import { enterFullscreen, isFullscreen, isFullscreenSupported } from '../../utils/fullscreen.js';
+import { enterFullscreen, isFullscreen, isFullscreenSupported, onFullscreenChange } from '../../utils/fullscreen.js';
 
 
 let examCleanup = null;
@@ -401,7 +401,7 @@ export async function renderHalamanUjian(
     let monitorStarted = false;
     let examRuntimeStarted = false;
     let fullscreenWasActive = isFullscreen();
-    let fullscreenChangeHandler = null;
+    let removeFullscreenListener = null;
 
     const maxViolations = Number(
         exam.max_violations ?? session.max_violations ?? 3
@@ -1086,8 +1086,7 @@ export async function renderHalamanUjian(
     updateTimer();
 
     if (exam.fullscreen_required) {
-        document.addEventListener('fullscreenchange', handleFullscreenChange);
-        fullscreenChangeHandler = handleFullscreenChange;
+        removeFullscreenListener = onFullscreenChange(handleFullscreenChange);
 
         if (!isFullscreenSupported()) {
             fullscreenButton.disabled = true;
@@ -1121,9 +1120,9 @@ export async function renderHalamanUjian(
         $('#exam-dialog-cancel')?.removeEventListener('click', handleDialogCancel);
         $('#exam-dialog-confirm')?.removeEventListener('click', handleDialogConfirm);
         fullscreenButton?.removeEventListener('click', handleEnterFullscreen);
-        if (fullscreenChangeHandler) {
-            document.removeEventListener('fullscreenchange', fullscreenChangeHandler);
-            fullscreenChangeHandler = null;
+        if (removeFullscreenListener) {
+            removeFullscreenListener();
+            removeFullscreenListener = null;
         }
 
         document.removeEventListener('visibilitychange', handleVisibilityChange);
