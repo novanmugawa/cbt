@@ -11,13 +11,13 @@ const text = (value: unknown, max: number): string | null => {
   const result = value.trim();
   return result.length > 0 && result.length <= max ? result : null;
 };
-const mediaValue = (value: unknown): { url: string } | null | undefined => {
-  if (value == null || value === "") return null;
+const mediaValue = (value: unknown): Array<{ url: string }> | undefined => {
+  if (value == null || value === "") return [];
   if (typeof value !== "string" || value.length > 2048) return undefined;
   try {
     const parsed = new URL(value);
     if (!["http:", "https:"].includes(parsed.protocol)) return undefined;
-    return { url: parsed.toString() };
+    return [{ url: parsed.toString() }];
   } catch { return undefined; }
 };
 
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
         if (questionType === "mcq") {
           const { error: optionError } = await db.from("question_options").insert(options.map((option: any, optionIndex: number) => ({
             question_id: inserted.id, option_label: option.option_label,
-            option_text: String(option.option_text).trim(), option_media: null,
+            option_text: String(option.option_text).trim(), option_media: [],
             is_correct: option.is_correct === true, sort_order: optionIndex + 1,
           })));
           if (optionError) {
