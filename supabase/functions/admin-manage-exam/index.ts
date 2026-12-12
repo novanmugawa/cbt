@@ -163,6 +163,17 @@ Deno.serve(async (req: Request) => {
     const heartbeatSeconds = Number(data.heartbeat_seconds ?? 20);
     const status = normalizeStatus(data.status, data.is_active);
 
+    const booleanFields = [
+      "shuffle_questions", "shuffle_options",
+      "randomize_questions", "randomize_options",
+      "fullscreen_required", "show_result_immediately", "is_active",
+    ];
+    if (booleanFields.some(field =>
+      data[field] !== undefined && typeof data[field] !== "boolean"
+    )) {
+      return withCors(errorResponse("Pengaturan aktif, pengacakan, dan fullscreen harus berupa nilai boolean.", 400), origin);
+    }
+
     if (!title || !isUuid(subjectId) || !academicYearName || !semester ||
         typeof startsAt !== "string" || !Number.isFinite(Date.parse(startsAt)) ||
         typeof endsAt !== "string" || !Number.isFinite(Date.parse(endsAt)) ||
