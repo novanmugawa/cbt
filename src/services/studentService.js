@@ -183,7 +183,40 @@ export async function getAllStudents({
 
     if (search.trim()) {
         const keyword = search.trim().replace(/[,%()]/g, '');
-        query = query.ilike('student_number', `%${keyword}%`);
+        const [
+            { data: numberMatches, error: numberError },
+            { data: profileMatches, error: profileError }
+        ] = await Promise.all([
+            supabase.from(STUDENT_TABLE).select('id')
+                .ilike('student_number', `%${keyword}%`),
+            supabase.from('profiles').select('id')
+                .ilike('full_name', `%${keyword}%`)
+        ]);
+
+        if (numberError || profileError) {
+            throw new Error(numberError?.message || profileError?.message || 'Gagal mencari peserta.');
+        }
+
+        const profileIds = (profileMatches || []).map(item => item.id);
+        let profileStudentIds = [];
+        if (profileIds.length) {
+            const { data: linkedStudents, error: linkedError } = await supabase
+                .from(STUDENT_TABLE)
+                .select('id')
+                .in('profile_id', profileIds);
+            if (linkedError) throw new Error(linkedError.message || 'Gagal mencari peserta berdasarkan nama.');
+            profileStudentIds = (linkedStudents || []).map(item => item.id);
+        }
+
+        const studentIds = [...new Set([
+            ...(numberMatches || []).map(item => item.id),
+            ...profileStudentIds
+        ])];
+
+        if (!studentIds.length) {
+            return { students: [], total: 0, page: safePage, limit: safeLimit, totalPages: 0 };
+        }
+        query = query.in('id', studentIds);
     }
 
     if (classId) {
