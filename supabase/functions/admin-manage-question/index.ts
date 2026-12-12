@@ -28,8 +28,8 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method !== "POST") return withCors(errorResponse("Metode tidak diizinkan.", 405), origin);
     const auth = await authenticateRequest(req);
-    if (!auth?.profile || auth.profile.is_active === false ||
-        !["admin", "teacher"].includes(auth.profile.role)) {
+    if (!auth?.success || !auth.user || !auth.user.isActive ||
+        !["admin", "teacher"].includes(auth.user.role)) {
       return withCors(errorResponse("Hanya admin atau guru aktif yang dapat mengelola bank soal.", 403), origin);
     }
     const body = await req.json();
@@ -57,17 +57,17 @@ Deno.serve(async (req: Request) => {
       for (let index = 0; index < rows.length; index++) {
         const item = rows[index] || {};
         const subjectId = item.subject_id;
-        const questionType = item.question_type === "mcq" ? "multiple_choice" : item.question_type;
+        const questionType = item.question_type;
         const questionText = text(item.question_text, 10000);
         const points = Number(item.points);
         const questionMedia = mediaValue(item.question_media);
-        if (!uuid(subjectId) || !["multiple_choice", "essay"].includes(questionType) ||
+        if (!uuid(subjectId) || !["mcq", "essay"].includes(questionType) ||
             !questionText || !Number.isFinite(points) || points <= 0 || points > 1000 ||
             questionMedia === undefined) {
           report.push({ row: index + 1, success: false, message: "Data soal, mata pelajaran, media, atau poin tidak valid." });
           continue;
         }
-        const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, subjectId);
+        const allowed = await canManageSubject(db, auth.user.id, auth.user.role, subjectId);
         if (!allowed) {
           report.push({ row: index + 1, success: false, message: "Tidak memiliki akses ke mata pelajaran ini." });
           continue;
@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
           continue;
         }
         const options = Array.isArray(item.options) ? item.options : [];
-        if (questionType === "multiple_choice") {
+        if (questionType === "mcq") {
           const labels = ["A", "B", "C", "D", "E"];
           const optionLabels = options.map((option: any) => option?.option_label);
           const validOptions = options.length === 5 &&
@@ -118,14 +118,14 @@ Deno.serve(async (req: Request) => {
         const { data: inserted, error: insertError } = await db.from("questions").insert({
           subject_id: subjectId, question_type: questionType, question_text: questionText,
           question_media: questionMedia, points, essay_rubric: rubric,
-          is_active: item.is_active !== false, created_by: auth.profile.id,
+          is_active: item.is_active !== false, created_by: auth.user.id,
         }).select("id").single();
         if (insertError || !inserted) {
           console.error("Import question insert failed:", insertError);
           report.push({ row: index + 1, success: false, message: "Gagal menyimpan data soal." });
           continue;
         }
-        if (questionType === "multiple_choice") {
+        if (questionType === "mcq") {
           const { error: optionError } = await db.from("question_options").insert(options.map((option: any, optionIndex: number) => ({
             question_id: inserted.id, option_label: option.option_label,
             option_text: String(option.option_text).trim(), option_media: null,
@@ -138,7 +138,7 @@ Deno.serve(async (req: Request) => {
             continue;
           }
         }
-        await writeAudit(db, auth.profile.id, "import_question", inserted.id, { subject_id: subjectId, question_type: questionType, row: index + 1 });
+        await writeAudit(db, auth.user.id, "import_question", inserted.id, { subject_id: subjectId, question_type: questionType, row: index + 1 });
         report.push({ row: index + 1, success: true, question_id: inserted.id, message: "Berhasil diimpor." });
       }
       const succeeded = report.filter(item => item.success).length;
@@ -154,30 +154,30 @@ Deno.serve(async (req: Request) => {
       const { data: current, error: findError } = await db.from("questions")
         .select("id,subject_id").eq("id", questionId).maybeSingle();
       if (findError || !current) return withCors(errorResponse("Soal tidak ditemukan.", 404), origin);
-      const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, current.subject_id);
+      const allowed = await canManageSubject(db, auth.user.id, auth.user.role, current.subject_id);
       if (!allowed) return withCors(errorResponse("Anda tidak berwenang mengelola mata pelajaran ini.", 403), origin);
       const { error } = await db.from("questions").update({ is_active: isActive }).eq("id", questionId);
       if (error) return withCors(errorResponse("Gagal mengubah status soal.", 500), origin);
-      await writeAudit(db, auth.profile.id, action === "deactivate" ? "deactivate_question" : "change_question_status", questionId, { is_active: isActive });
+      await writeAudit(db, auth.user.id, action === "deactivate" ? "deactivate_question" : "change_question_status", questionId, { is_active: isActive });
       return withCors(successResponse({ question_id: questionId, is_active: isActive }, "Status soal berhasil diperbarui."), origin);
     }
 
     const data = body.data || {};
     const subjectId = data.subject_id;
-    const questionType = data.question_type === "mcq" ? "multiple_choice" : data.question_type;
+    const questionType = data.question_type;
     const questionText = text(data.question_text, 10000);
     const points = Number(data.points);
     const questionMedia = mediaValue(data.question_media);
-    if (!uuid(subjectId) || !["multiple_choice", "essay"].includes(questionType) ||
+    if (!uuid(subjectId) || !["mcq", "essay"].includes(questionType) ||
         !questionText || !Number.isFinite(points) || points <= 0 || points > 1000 ||
         questionMedia === undefined) {
       return withCors(errorResponse("Mata pelajaran, jenis soal, teks, media, atau bobot nilai tidak valid.", 400), origin);
     }
-    const allowed = await canManageSubject(db, auth.profile.id, auth.profile.role, subjectId);
+    const allowed = await canManageSubject(db, auth.user.id, auth.user.role, subjectId);
     if (!allowed) return withCors(errorResponse("Anda tidak ditugaskan pada mata pelajaran ini.", 403), origin);
 
     const options = Array.isArray(data.options) ? data.options : [];
-    if (questionType === "multiple_choice") {
+    if (questionType === "mcq") {
       const labels = ["A", "B", "C", "D", "E"];
       if (options.length !== 5 || labels.some(label => !options.some((item: any) =>
           item?.option_label === label && text(item.option_text, 1000))) ||
@@ -191,13 +191,13 @@ Deno.serve(async (req: Request) => {
       const { data: inserted, error } = await db.from("questions").insert({
         subject_id: subjectId, question_type: questionType, question_text: questionText,
         question_media: questionMedia, points, essay_rubric: essayRubric,
-        is_active: data.is_active !== false, created_by: auth.profile.id,
+        is_active: data.is_active !== false, created_by: auth.user.id,
       }).select("id").single();
       if (error || !inserted) {
         console.error("Question insert failed:", error);
         return withCors(errorResponse("Gagal menyimpan soal.", 500), origin);
       }
-      if (questionType === "multiple_choice") {
+      if (questionType === "mcq") {
         const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
           question_id: inserted.id, option_label: item.option_label,
           option_text: String(item.option_text).trim(), option_media: null,
@@ -209,14 +209,14 @@ Deno.serve(async (req: Request) => {
           return withCors(errorResponse("Pilihan jawaban gagal disimpan. Soal yang baru dibuat telah dibatalkan.", 500), origin);
         }
       }
-      await writeAudit(db, auth.profile.id, "create_question", inserted.id, { subject_id: subjectId, question_type: questionType });
+      await writeAudit(db, auth.user.id, "create_question", inserted.id, { subject_id: subjectId, question_type: questionType });
       return withCors(successResponse({ question_id: inserted.id }, "Soal berhasil ditambahkan."), origin);
     }
 
     const { data: current, error: currentError } = await db.from("questions")
       .select("id,subject_id").eq("id", questionId).maybeSingle();
     if (currentError || !current) return withCors(errorResponse("Soal tidak ditemukan.", 404), origin);
-    const currentAllowed = await canManageSubject(db, auth.profile.id, auth.profile.role, current.subject_id);
+    const currentAllowed = await canManageSubject(db, auth.user.id, auth.user.role, current.subject_id);
     if (!currentAllowed) return withCors(errorResponse("Anda tidak berwenang mengubah soal ini.", 403), origin);
     const { data: used } = await db.from("exam_question_orders").select("session_id")
       .eq("question_id", questionId).limit(1);
@@ -232,7 +232,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: clearError } = await db.from("question_options").delete().eq("question_id", questionId);
     if (clearError) return withCors(errorResponse("Soal tersimpan, tetapi pilihan lama tidak dapat diperbarui. Periksa relasi ujian sebelum mencoba kembali.", 409), origin);
-    if (questionType === "multiple_choice") {
+    if (questionType === "mcq") {
       const { error: optionError } = await db.from("question_options").insert(options.map((item: any, index: number) => ({
         question_id: questionId, option_label: item.option_label,
         option_text: String(item.option_text).trim(), option_media: null,
@@ -240,7 +240,7 @@ Deno.serve(async (req: Request) => {
       })));
       if (optionError) return withCors(errorResponse("Soal tersimpan, tetapi pilihan jawaban gagal diperbarui.", 500), origin);
     }
-    await writeAudit(db, auth.profile.id, "update_question", questionId, { subject_id: subjectId, question_type: questionType });
+    await writeAudit(db, auth.user.id, "update_question", questionId, { subject_id: subjectId, question_type: questionType });
     return withCors(successResponse({ question_id: questionId }, "Soal berhasil diperbarui."), origin);
   } catch (error) {
     console.error("admin-manage-question:", error);
