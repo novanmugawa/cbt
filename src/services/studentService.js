@@ -1,12 +1,62 @@
-
 import { getSupabase } from './supabase.js';
 
 /**
  * Student Service
- * Mengelola data peserta CBT ASTS.
+ * Skema aktual:
+ * - students.student_number, profile_id, class_id, room_id, is_active
+ * - profiles.full_name, username
+ * - classes.grade_level, major
  */
 
 const STUDENT_TABLE = 'students';
+
+function oneRelation(value) {
+    return Array.isArray(value) ? (value[0] || null) : (value || null);
+}
+
+function normalizeStudent(row) {
+    if (!row) return null;
+
+    const profile = oneRelation(row.profiles);
+    const classData = oneRelation(row.classes);
+
+    return {
+        ...row,
+        nis: row.student_number || '',
+        full_name: profile?.full_name || '',
+        username: profile?.username || '',
+        classes: classData ? {
+            ...classData,
+            grade: classData.grade_level || '',
+            grade_level: classData.grade_level || ''
+        } : null,
+        class_name: classData?.name || '-'
+    };
+}
+
+const STUDENT_SELECT = `
+    id,
+    profile_id,
+    student_number,
+    class_id,
+    room_id,
+    is_active,
+    created_at,
+    updated_at,
+    profiles (
+        id,
+        username,
+        full_name,
+        role,
+        is_active
+    ),
+    classes (
+        id,
+        name,
+        grade_level,
+        major
+    )
+`;
 
 /**
  * Mengambil data peserta berdasarkan ID.
@@ -17,25 +67,9 @@ export async function getStudentById(studentId) {
     }
 
     const supabase = getSupabase();
-
     const { data, error } = await supabase
         .from(STUDENT_TABLE)
-        .select(`
-            id,
-            profile_id,
-            nis,
-            full_name,
-            class_id,
-            is_active,
-            created_at,
-            updated_at,
-            classes (
-                id,
-                name,
-                grade,
-                major
-            )
-        `)
+        .select(STUDENT_SELECT)
         .eq('id', studentId)
         .single();
 
@@ -43,19 +77,15 @@ export async function getStudentById(studentId) {
         throw new Error(error.message || 'Data peserta tidak ditemukan.');
     }
 
-    return data;
+    return normalizeStudent(data);
 }
 
 /**
  * Mengambil data peserta yang sedang login.
- *
- * profiles.id diasumsikan terhubung dengan students.profile_id.
  */
 export async function getMyStudentData() {
     const supabase = getSupabase();
-
-    const { data: authData, error: authError } =
-        await supabase.auth.getUser();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
 
     if (authError || !authData.user) {
         throw new Error('Silakan login terlebih dahulu.');
@@ -63,38 +93,29 @@ export async function getMyStudentData() {
 
     const { data, error } = await supabase
         .from(STUDENT_TABLE)
-        .select(`
-            id,
-            profile_id,
-            nis,
-            full_name,
-            class_id,
-            is_active,
-            classes (
-                id,
-                name,
-                grade,
-                major
-            )
-        `)
+        .select(STUDENT_SELECT)
         .eq('profile_id', authData.user.id)
         .single();
 
     if (error) {
-        throw new Error(
-            error.message || 'Gagal mengambil data peserta.'
-        );
+        throw new Error(error.message || 'Gagal mengambil data peserta.');
     }
 
     if (!data.is_active) {
+        throw new Error('Data peserta tidak aktif.');
+    }
+
+    const student = normalizeStudent(data);
+    if (student.profiles?.is_active === false) {
         throw new Error('Akun peserta tidak aktif.');
     }
 
-    return data;
+    return student;
 }
 
 /**
- * Mencari peserta berdasarkan NIS.
+ * Mencari peserta berdasarkan NIS/nomor induk.
+ * NIS dipetakan ke kolom aktual students.student_number.
  */
 export async function getStudentByNIS(nis) {
     if (!nis) {
@@ -102,30 +123,17 @@ export async function getStudentByNIS(nis) {
     }
 
     const supabase = getSupabase();
-
     const { data, error } = await supabase
         .from(STUDENT_TABLE)
-        .select(`
-            id,
-            nis,
-            full_name,
-            class_id,
-            is_active,
-            classes (
-                id,
-                name,
-                grade,
-                major
-            )
-        `)
-        .eq('nis', nis.trim())
+        .select(STUDENT_SELECT)
+        .eq('student_number', nis.trim())
         .maybeSingle();
 
     if (error) {
         throw new Error(error.message || 'Gagal mencari peserta.');
     }
 
-    return data;
+    return normalizeStudent(data);
 }
 
 /**
@@ -137,31 +145,25 @@ export async function getStudentsByClass(classId) {
     }
 
     const supabase = getSupabase();
-
     const { data, error } = await supabase
         .from(STUDENT_TABLE)
-        .select(`
-            id,
-            nis,
-            full_name,
-            class_id,
-            is_active
-        `)
+        .select(STUDENT_SELECT)
         .eq('class_id', classId)
-        .order('full_name', { ascending: true });
+        .order('created_at', { ascending: false });
 
     if (error) {
         throw new Error(error.message || 'Gagal mengambil daftar peserta.');
     }
 
-    return data || [];
+    return (data || [])
+        .map(normalizeStudent)
+        .sort((a, b) => a.full_name.localeCompare(b.full_name, 'id'));
 }
 
 /**
- * Mengambil daftar seluruh peserta.
- * Untuk kebutuhan administrasi.
- *
- * Pastikan RLS hanya mengizinkan petugas yang berwenang.
+ * Mengambil daftar peserta untuk kebutuhan administrasi.
+ * Filter search menggunakan nomor induk karena kolom full_name
+ * berada di tabel profiles, bukan students.
  */
 export async function getAllStudents({
     search = '',
@@ -170,35 +172,18 @@ export async function getAllStudents({
     limit = 50
 } = {}) {
     const supabase = getSupabase();
-
     const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.min(
-        100,
-        Math.max(1, Number(limit) || 50)
-    );
-
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
     const from = (safePage - 1) * safeLimit;
     const to = from + safeLimit - 1;
 
     let query = supabase
         .from(STUDENT_TABLE)
-        .select(`
-            id,
-            nis,
-            full_name,
-            class_id,
-            is_active,
-            classes (
-                id,
-                name,
-                grade,
-                major
-            )
-        `, { count: 'exact' });
+        .select(STUDENT_SELECT, { count: 'exact' });
 
     if (search.trim()) {
         const keyword = search.trim().replace(/[,%()]/g, '');
-        query = query.ilike('full_name', `%${keyword}%`);
+        query = query.ilike('student_number', `%${keyword}%`);
     }
 
     if (classId) {
@@ -206,15 +191,19 @@ export async function getAllStudents({
     }
 
     const { data, error, count } = await query
-        .order('full_name', { ascending: true })
+        .order('created_at', { ascending: false })
         .range(from, to);
 
     if (error) {
         throw new Error(error.message || 'Gagal mengambil data peserta.');
     }
 
+    const students = (data || [])
+        .map(normalizeStudent)
+        .sort((a, b) => a.full_name.localeCompare(b.full_name, 'id'));
+
     return {
-        students: data || [],
+        students,
         total: count || 0,
         page: safePage,
         limit: safeLimit,
@@ -227,7 +216,6 @@ export async function getAllStudents({
  */
 export async function countActiveStudents() {
     const supabase = getSupabase();
-
     const { count, error } = await supabase
         .from(STUDENT_TABLE)
         .select('id', { count: 'exact', head: true })
@@ -241,10 +229,9 @@ export async function countActiveStudents() {
 }
 
 /**
- * Memeriksa status akun peserta.
+ * Memeriksa status peserta.
  */
 export async function isStudentActive(studentId) {
     const student = await getStudentById(studentId);
-
-    return Boolean(student?.is_active);
+    return Boolean(student?.is_active && student?.profiles?.is_active !== false);
 }
