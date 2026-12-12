@@ -520,7 +520,7 @@ Deno.serve(async (req: Request) => {
         : 0;
 
       const remainingSeconds =
-        session.status === "in_progress"
+        session.status === "started"
           ? Math.max(
               0,
               Math.ceil(
@@ -571,7 +571,7 @@ Deno.serve(async (req: Request) => {
     const summary = {
       total: participants.length,
       started: participants.filter(
-        (p) => p.status === "in_progress",
+        (p) => p.status === "started",
       ).length,
       submitted: participants.filter(
         (p) => p.status === "submitted" ||
