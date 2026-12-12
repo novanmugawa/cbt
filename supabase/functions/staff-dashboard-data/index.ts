@@ -30,6 +30,26 @@ async function countRows(client: any, table: string, filters: Array<[string, unk
   return count ?? 0;
 }
 
+async function countRowsIn(client: any, table: string, column: string, values: string[]) {
+  const { count, error } = await client
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .in(column, values);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countUpcomingExams(client: any, nowIso: string) {
+  const { count, error } = await client
+    .from("exams")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "published")
+    .not("starts_at", "is", null)
+    .gt("starts_at", nowIso);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 async function countPendingEssays(client: any, examIds?: string[]) {
   let query = client
     .from("exam_answers")
@@ -96,12 +116,12 @@ Deno.serve(async (req: Request) => {
         countRows(client, "subjects"),
         countRows(client, "questions"),
         countRows(client, "exams"),
-        countRows(client, "exams", [["status", "ongoing"]]),
-        countRows(client, "exams", [["status", "scheduled"]]),
-        countRows(client, "exams", [["status", "completed"]]),
+        countRows(client, "exams", [["status", "active"]]),
+        countUpcomingExams(client, now),
+        countRowsIn(client, "exams", "status", ["closed", "archived"]),
         countRows(client, "exam_sessions"),
-        countRows(client, "exam_sessions", [["status", "in_progress"]]),
-        countRows(client, "exam_sessions", [["status", "submitted"]]),
+        countRows(client, "exam_sessions", [["status", "started"]]),
+        countRowsIn(client, "exam_sessions", "status", ["submitted", "auto_submitted"]),
         countRows(client, "exam_violations"),
         countRows(client, "exam_results"),
         countPendingEssays(client),
@@ -163,7 +183,7 @@ Deno.serve(async (req: Request) => {
           .in("exam_id", examIds);
         if (participantError) throw participantError;
         totalParticipants = count || 0;
-        completedExams = (exams || []).filter((exam: {status: string}) => exam.status === "completed").length;
+        completedExams = (exams || []).filter((exam: {status: string}) => ["closed", "archived"].includes(exam.status)).length;
 
         const { data: essays, error: essayError } = await client
           .from("exam_answers")
@@ -276,9 +296,9 @@ Deno.serve(async (req: Request) => {
       };
     });
 
-    const activeParticipants = participants.filter((p: any) => p.status === "in_progress").length;
+    const activeParticipants = participants.filter((p: any) => p.status === "started").length;
     const completedParticipants = participants.filter((p: any) => p.status === "submitted" || p.status === "auto_submitted").length;
-    const disconnectedParticipants = participants.filter((p: any) => p.connection_status === "offline" && p.status === "in_progress").length;
+    const disconnectedParticipants = participants.filter((p: any) => p.connection_status === "offline" && p.status === "started").length;
     const totalViolations = participants.reduce((sum: number, p: any) => sum + p.violation_count, 0);
 
     return json(successResponse({
