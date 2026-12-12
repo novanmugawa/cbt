@@ -87,7 +87,7 @@ export async function getTeacherExams(filters = {}) {
     const data = await callTeacherFunction(FUNCTIONS.exams);
     let exams = data.assigned_exams || [];
     if (filters.subjectId) exams = exams.filter(item => item.subject_id === filters.subjectId);
-    if (filters.status) exams = exams.filter(item => item.status === filters.status);
+    if (filters.status && filters.status !== 'all') exams = exams.filter(item => item.status === filters.status);
     if (filters.search) {
         const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
         exams = exams.filter(item =>
@@ -130,7 +130,7 @@ export async function getPendingEssays(filters = {}) {
     let essays = data.pending_essays || [];
     if (filters.examId) essays = essays.filter(item => item.exam_id === filters.examId);
     if (filters.classId) essays = essays.filter(item => item.class_id === filters.classId);
-    if (filters.status === 'graded') essays = essays.filter(item => item.grading_status === 'graded');
+    if (filters.status === 'graded') essays = [];
     if (filters.search) {
         const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
         essays = essays.filter(item =>
@@ -303,6 +303,7 @@ export async function getTeacherResults(filters = {}) {
     if (filters.examId) rows = rows.filter(item => item.exam_id === filters.examId);
     if (filters.classId) rows = rows.filter(item => item.class_id === filters.classId);
     if (filters.subjectId) rows = rows.filter(item => item.subject_id === filters.subjectId);
+    if (filters.status && filters.status !== 'all') rows = rows.filter(item => item.status === filters.status);
     if (filters.search) {
         const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
         rows = rows.filter(item =>
@@ -380,7 +381,9 @@ export async function getTeacherScoreSummary(filters = {}) {
  */
 export async function getTeacherExamClasses(examId = null) {
     const data = await callTeacherFunction(FUNCTIONS.results);
-    return [...new Set((data.recent_results || []).map(item => item.class_name).filter(Boolean))];
+    return [...new Set((data.recent_results || [])
+        .filter(item => !examId || item.exam_id === examId)
+        .map(item => item.class_name).filter(Boolean))];
 }
 
 /**
