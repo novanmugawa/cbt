@@ -312,9 +312,15 @@ export async function renderHalamanUjian(
             ? savedIndex
             : 0;
 
+        violationCount = Math.max(
+            violationCount,
+            Number(storedSession?.violationCount || 0)
+        );
+
         localSessionRecord = {
             sessionId,
             ...session,
+            violationCount,
             profileId: student.profile_id || session.profile_id || null,
             examId: exam.id || session.exam_id || null,
             examTitle: exam.title || null,
@@ -750,6 +756,18 @@ export async function renderHalamanUjian(
         lastViolationAt = now;
         violationCount += 1;
 
+        if (localSessionRecord) {
+            navigationSaveQueue = navigationSaveQueue
+                .then(() => saveExamSession({
+                    ...localSessionRecord,
+                    violationCount
+                }))
+                .catch((error) => {
+                    console.error('Gagal menyimpan jumlah pelanggaran lokal:', error);
+                    setSaveStatus('Jumlah pelanggaran belum tersimpan di perangkat', 'error');
+                });
+        }
+
         violationDisplay.textContent =
             `Pelanggaran: ${violationCount}/${violationLimit}`;
 
@@ -899,7 +917,11 @@ export async function renderHalamanUjian(
         if (remaining <= 0 && !isExpired) {
             isExpired = true;
             setSaveStatus('Waktu ujian telah berakhir', 'error');
-            submitExam(true);
+            void submitExam(true).catch((error) => {
+                // confirmSubmit sudah menampilkan status gagal dan mempertahankan
+                // jawaban lokal. Tangani rejection agar tidak menjadi unhandled.
+                console.warn('Submit otomatis menunggu koneksi:', error);
+            });
         }
     }
 
@@ -1024,7 +1046,11 @@ export async function renderHalamanUjian(
     }
 
     async function handleDialogConfirm() {
-        await confirmSubmit();
+        try {
+            await confirmSubmit();
+        } catch {
+            // confirmSubmit sudah mengatur ulang tombol dan status penyimpanan.
+        }
     }
 
     const handleBeforeUnload = (event) => {
