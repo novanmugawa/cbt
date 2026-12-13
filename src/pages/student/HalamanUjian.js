@@ -6,7 +6,8 @@ import {
     getExamQuestions,
     saveAnswer,
     getAllAnswers,
-    markAnswersAsSubmitted
+    markAnswersAsSubmitted,
+    clearExamSession
 } from '../../database/indexedDB.js';
 
 
@@ -951,7 +952,16 @@ export async function renderHalamanUjian(
             });
 
             await markAnswersAsSubmitted(sessionId);
-            setSaveStatus('Jawaban berhasil dikirim', 'saved');
+
+            // Hapus salinan lokal hanya setelah server mengonfirmasi submit.
+            // Ini mencegah jawaban peserta tertinggal di perangkat bersama.
+            try {
+                await clearExamSession(sessionId);
+                setSaveStatus('Jawaban berhasil dikirim dan data lokal dibersihkan', 'saved');
+            } catch (cleanupError) {
+                console.warn('Jawaban terkirim, tetapi pembersihan data lokal gagal:', cleanupError);
+                setSaveStatus('Jawaban terkirim; data lokal perlu dibersihkan', 'error');
+            }
 
         } catch (error) {
             console.error('Pengiriman jawaban gagal:', error);
