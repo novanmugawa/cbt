@@ -95,13 +95,6 @@ BEGIN
     );
   END IF;
 
-  IF v_exam.ends_at IS NOT NULL AND v_now >= v_exam.ends_at THEN
-    RETURN jsonb_build_object(
-      'success', false,
-      'message', 'Waktu pelaksanaan ujian telah berakhir.'
-    );
-  END IF;
-
   IF v_exam.duration_minutes IS NULL
      OR v_exam.duration_minutes < 1
      OR v_exam.duration_minutes > 600 THEN
@@ -207,6 +200,17 @@ BEGIN
       'session_id', v_session.id,
       'resumed', true,
       'already_started', true
+    );
+  END IF;
+
+  -- A running session may be resumed after the exam schedule/deadline.
+  -- Its original deadline remains authoritative and the client will
+  -- immediately submit cached local answers as an automatic submission.
+  -- The schedule end is enforced only when creating a NEW session.
+  IF v_exam.ends_at IS NOT NULL AND v_now >= v_exam.ends_at THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'message', 'Waktu pelaksanaan ujian telah berakhir.'
     );
   END IF;
 
