@@ -155,13 +155,25 @@ async function putData(storeName, value) {
 
         const store = transaction.objectStore(storeName);
         const request = store.put(value);
+        let savedKey;
 
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+            savedKey = request.result;
+        };
 
         request.onerror = () => {
             reject(
                 request.error ||
                 new Error('Gagal menyimpan data lokal.')
+            );
+        };
+
+        transaction.oncomplete = () => resolve(savedKey);
+
+        transaction.onerror = () => {
+            reject(
+                transaction.error ||
+                new Error('Gagal menyelesaikan transaksi penyimpanan lokal.')
             );
         };
 
