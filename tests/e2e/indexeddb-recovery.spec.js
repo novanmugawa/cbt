@@ -98,3 +98,43 @@ test('upgrade database versi 3 mempertahankan jawaban lokal dan mendukung snapsh
     expect(result.preserved).toEqual(['Jawaban yang sudah tersimpan']);
     expect(result.questions).toEqual(['Snapshot baru']);
 });
+
+
+test('pemulihan offline hanya menemukan sesi milik akun yang sama', async ({ page }) => {
+    await page.goto('/');
+
+    const result = await page.evaluate(async () => {
+        const db = await import('/src/database/indexedDB.js');
+
+        await db.saveExamSession({
+            sessionId: 'offline-session',
+            profileId: 'profile-owner',
+            status: 'started',
+            deadline_at: '2099-12-31T23:59:59.000Z',
+            examSnapshot: { id: 'exam-1', title: 'Ujian Offline' },
+            studentSnapshot: { profile_id: 'profile-owner', full_name: 'Peserta Uji' }
+        });
+        await db.saveExamQuestions('offline-session', [
+            { id: 'offline-question', text: 'Soal yang dicache' }
+        ]);
+        await db.saveAnswer({
+            sessionId: 'offline-session',
+            questionId: 'offline-question',
+            answerData: 'Jawaban lokal'
+        });
+
+        const ownerSession = await db.getRecoverableExamSession('profile-owner');
+        const otherSession = await db.getRecoverableExamSession('another-profile');
+        const answers = await db.getAllAnswers('offline-session');
+
+        return {
+            owner: ownerSession?.sessionId || null,
+            other: otherSession?.sessionId || null,
+            answer: answers[0]?.answerData || null
+        };
+    });
+
+    expect(result.owner).toBe('offline-session');
+    expect(result.other).toBeNull();
+    expect(result.answer).toBe('Jawaban lokal');
+});
