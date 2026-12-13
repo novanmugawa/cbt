@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
 
     let assignmentQuery = supabase
       .from("exam_assignments")
-      .select("exam_id, exams!inner(id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, status, shuffle_questions, shuffle_options, max_violations, token_hash, subjects(name))")
+      .select("exam_id, exams!inner(id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, status, shuffle_questions, shuffle_options, max_violations, token_hash, fullscreen_required, heartbeat_seconds, show_result_immediately, subjects(name))")
       .eq("student_id", student.id)
       .eq("is_eligible", true);
 
