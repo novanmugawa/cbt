@@ -77,6 +77,7 @@ import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
 import { renderPetunjukUjian } from './pages/student/PetunjukUjian.js';
 import { renderDashboardSiswa } from './pages/student/DashboardSiswa.js';
 import { renderHalamanUjian, destroyHalamanUjian } from './pages/student/HalamanUjian.js';
+import { getRecoverableExamSession, getExamQuestions } from './database/indexedDB.js';
 import { renderHasilUjian } from './pages/student/HasilUjian.js';
 
 const app = document.getElementById('app');
@@ -182,6 +183,7 @@ async function handleStudentLogin(result) {
     currentStudent = {
         ...result.student,
         id: result.student.id,
+        profile_id: result.profile.id,
         full_name: result.profile.full_name || result.student.full_name || '',
         username: result.profile.username || '',
         student_number: result.student.student_number || '',
@@ -888,7 +890,90 @@ async function handleLogout() {
     notify('Anda berhasil keluar.', 'success');
 }
 
+/**
+ * Pulihkan sesi ujian dari cache lokal ketika browser dibuka tanpa internet.
+ * Cache hanya boleh dibuka oleh akun Supabase yang sama. Pengumpulan akhir
+ * tetap harus melewati Edge Function dan validasi server.
+ */
+async function restoreOfflineExam(profileId) {
+    if (!profileId) return false;
+
+    const cachedSession = await getRecoverableExamSession(profileId);
+    if (!cachedSession) return false;
+
+    const questions = await getExamQuestions(cachedSession.sessionId);
+    if (!Array.isArray(questions) || questions.length === 0) return false;
+
+    currentProfile = {
+        id: profileId,
+        role: 'student',
+        is_active: true,
+        offline_recovery: true
+    };
+
+    currentStudent = {
+        ...(cachedSession.studentSnapshot || {}),
+        id: cachedSession.studentSnapshot?.id || null,
+        profile_id: profileId,
+        full_name: cachedSession.studentSnapshot?.full_name || 'Peserta',
+        username: cachedSession.studentSnapshot?.username || ''
+    };
+
+    activeSession = {
+        ...cachedSession,
+        id: cachedSession.sessionId
+    };
+    activeExam = cachedSession.examSnapshot;
+
+    notify(
+        'Mode pemulihan offline aktif. Jawaban tetap tersimpan di perangkat; pengumpulan akhir memerlukan koneksi internet.',
+        'warning'
+    );
+
+    await renderHalamanUjian(pageContainer, {
+        student: currentStudent,
+        exam: activeExam,
+        session: activeSession,
+        questions,
+        onSubmit: async ({ sessionId, answers }) => {
+            const result = await submitExam({ sessionId, answers });
+            destroyHalamanUjian();
+            notify('Jawaban berhasil dikumpulkan.', 'success');
+            activeSession = null;
+            activeExam = null;
+            await loadStudentDashboard();
+            return result;
+        },
+        onViolation: async (event) => {
+            const result = await reportViolation({
+                sessionId: event.sessionId,
+                reason: event.reason,
+                count: event.count,
+                limit: event.limit,
+                occurredAt: event.occurredAt
+            });
+
+            if (!result.success) {
+                notify(result.message || 'Peringatan belum dapat dikirim ke server.', 'warning');
+            }
+            return result;
+        },
+        onHeartbeat: async ({ sessionId }) => syncExamStatus({
+            sessionId,
+            clientMetadata: {
+                platform: navigator.platform || 'unknown',
+                browser: navigator.userAgent,
+                online: navigator.onLine
+            }
+        })
+    });
+
+    return true;
+}
+
 async function initializeApp() {
+    let authSession = null;
+
     try {
         if (!app || !pageContainer) {
             throw new Error('Elemen utama aplikasi tidak ditemukan.');
@@ -898,10 +983,19 @@ async function initializeApp() {
 
         // Supabase menyimpan sesi autentikasi secara persisten.
         // Pulihkan identitas pengguna sebelum menentukan halaman awal.
-        const session = await getSession();
+        authSession = await getSession();
 
-        if (!session?.user) {
+        if (!authSession?.user) {
             showHome();
+            return;
+        }
+
+        if (!navigator.onLine) {
+            const restored = await restoreOfflineExam(authSession.user.id);
+            if (restored) return;
+
+            showHome();
+            notify('Tidak ada koneksi internet dan tidak ditemukan sesi ujian lokal yang dapat dipulihkan.', 'warning');
             return;
         }
 
@@ -921,6 +1015,7 @@ async function initializeApp() {
             // melalui endpoint peserta yang memvalidasi JWT di server.
             currentStudent = {
                 id: profile.id,
+                profile_id: profile.id,
                 full_name: profile.full_name || profile.username || 'Peserta',
                 username: profile.username || ''
             };
@@ -938,6 +1033,15 @@ async function initializeApp() {
         notify('Peran akun tidak dikenali. Silakan hubungi administrator.', 'error');
     } catch (error) {
         console.error('Application initialization error:', error);
+
+        if (!navigator.onLine && authSession?.user?.id) {
+            try {
+                if (await restoreOfflineExam(authSession.user.id)) return;
+            } catch (recoveryError) {
+                console.error('Pemulihan ujian offline gagal:', recoveryError);
+            }
+        }
+
         showHome();
         notify(
             error.message || 'Sesi login tidak dapat dipulihkan. Silakan login kembali.',
