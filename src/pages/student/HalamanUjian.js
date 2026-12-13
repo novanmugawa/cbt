@@ -1,6 +1,7 @@
 import { enterFullscreen, isFullscreen, isFullscreenSupported, onFullscreenChange } from '../../utils/fullscreen.js';
 import {
     saveExamSession,
+    getExamSession,
     saveExamQuestions,
     getExamQuestions,
     saveAnswer,
@@ -264,6 +265,8 @@ export async function renderHalamanUjian(
     const deadline = getDeadline(session, durationMinutes);
 
     let currentIndex = 0;
+    let localSessionRecord = null;
+    let navigationSaveQueue = Promise.resolve();
     let answers = {};
     let isSubmitting = false;
     let isExpired = false;
@@ -296,13 +299,24 @@ export async function renderHalamanUjian(
     );
 
     try {
-        await saveExamSession({
+        const storedSession = await getExamSession(sessionId);
+        const savedIndex = Number(storedSession?.currentQuestionIndex);
+        currentIndex = Number.isInteger(savedIndex) &&
+            savedIndex >= 0 &&
+            savedIndex < normalizedQuestions.length
+            ? savedIndex
+            : 0;
+
+        localSessionRecord = {
             sessionId,
             ...session,
             examId: exam.id || session.exam_id || null,
             examTitle: exam.title || null,
-            deadlineAt: session.deadline_at || null
-        });
+            deadlineAt: session.deadline_at || null,
+            currentQuestionIndex: currentIndex
+        };
+
+        await saveExamSession(localSessionRecord);
         await saveExamQuestions(sessionId, normalizedQuestions);
         const storedQuestions = await getExamQuestions(sessionId);
 
@@ -672,6 +686,18 @@ export async function renderHalamanUjian(
 
         currentIndex = index;
         renderCurrentQuestion();
+
+        // Simpan posisi terakhir secara lokal agar refresh tidak
+        // mengembalikan peserta ke soal nomor satu.
+        navigationSaveQueue = navigationSaveQueue
+            .then(() => saveExamSession({
+                ...localSessionRecord,
+                currentQuestionIndex: currentIndex
+            }))
+            .catch((error) => {
+                console.error('Gagal menyimpan posisi soal:', error);
+                setSaveStatus('Posisi soal belum tersimpan di perangkat', 'error');
+            });
     }
 
     function handleQuestionInput(event) {
@@ -878,7 +904,7 @@ export async function renderHalamanUjian(
         $('#exam-submit-button').disabled = true;
 
         try {
-            await saveQueue;
+            await Promise.all([saveQueue, navigationSaveQueue]);
 
             if (saveFailures.size > 0) {
                 throw new Error(
