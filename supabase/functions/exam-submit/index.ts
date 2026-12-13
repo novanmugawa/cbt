@@ -225,7 +225,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const resultVisible = session.exams?.show_result_immediately === true;
+    const resultVisible = Array.isArray(session.exams)
+      ? session.exams[0]?.show_result_immediately === true
+      : (session.exams as { show_result_immediately?: boolean } | null)?.show_result_immediately === true;
 
     if (session.status === "submitted" ||
         session.status === "auto_submitted") {
