@@ -154,8 +154,27 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Ujian belum memasuki waktu mulai.", 409), origin);
     }
 
-    // Token disimpan sebagai SHA-256 hex. Verifikasi dilakukan di server.
-    if (exam.token_hash) {
+    // Token wajib saat membuat sesi baru. Peserta yang sudah memiliki
+    // sesi started boleh memulihkannya tanpa memasukkan token ulang.
+    // RPC start_exam_session tetap menjadi otoritas untuk resume sesi.
+    const { data: resumableSession, error: resumableSessionError } = await supabase
+      .from("exam_sessions")
+      .select("id")
+      .eq("exam_id", exam.id)
+      .eq("student_id", student.id)
+      .eq("status", "started")
+      .limit(1)
+      .maybeSingle();
+
+    if (resumableSessionError) {
+      console.error("Resumable session lookup:", resumableSessionError);
+      return withCors(errorResponse("Gagal memeriksa sesi ujian sebelumnya.", 500), origin);
+    }
+
+    const hasResumableSession = Boolean(resumableSession?.id);
+
+    // Token disimpan sebagai SHA-256 hex dan diverifikasi server.
+    if (exam.token_hash && !hasResumableSession) {
       if (!token) {
         return withCors(errorResponse("Token ujian wajib diisi.", 400), origin);
       }
