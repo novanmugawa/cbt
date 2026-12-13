@@ -45,11 +45,13 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Type-check student administration Edge Function
-        run: deno check supabase/functions/admin-manage-student/index.ts
-
-      - name: Type-check exam session recovery Edge Function
-        run: deno check supabase/functions/exam-start/index.ts
+      - name: Type-check all Supabase Edge Functions
+        run: |
+          set -euo pipefail
+          for file in supabase/functions/*/index.ts; do
+            echo "Checking $file"
+            deno check "$file"
+          done
 
       - name: Syntax-check Node utility scripts
         run: |
