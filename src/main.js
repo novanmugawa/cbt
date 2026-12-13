@@ -297,7 +297,11 @@ async function openExamConfirmation(examSummary) {
 async function startSelectedExam({ exam }) {
     let token = '';
 
-    if (exam.require_token || exam.token_required || exam.token_hash) {
+    const hasActiveSession =
+        String(exam.session_status || '').toLowerCase() === 'started';
+
+    if (!hasActiveSession &&
+        (exam.require_token || exam.token_required || exam.token_hash)) {
         token = window.prompt('Masukkan token ujian dari pengawas:') || '';
         if (!token.trim()) throw new Error('Token ujian wajib diisi.');
     }
