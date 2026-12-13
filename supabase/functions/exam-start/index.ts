@@ -243,13 +243,10 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Batas waktu sesi tidak valid.", 500), origin);
     }
 
-    // Sesi yang sudah melewati deadline tidak boleh dibuka kembali.
-    if (Date.now() >= deadlineMs) {
-      return withCors(
-        errorResponse("Waktu ujian telah habis. Sesi harus diproses sebagai pengumpulan otomatis.", 409),
-        origin,
-      );
-    }
+    // Sesi started tetap dapat dipulihkan setelah deadline agar browser
+    // dapat membaca jawaban IndexedDB. Timer halaman akan langsung
+    // mengirim jawaban tersebut sebagai auto-submit; RPC tetap menolak
+    // sesi terminal dan menentukan status berdasarkan deadline server.
 
     // Heartbeat awal. Jawaban peserta tidak pernah ditulis di sini.
     const heartbeatAt = new Date().toISOString();
