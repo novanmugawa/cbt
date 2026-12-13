@@ -14,11 +14,12 @@
  */
 
 const DB_NAME = 'CBT_ASTS_DATABASE';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const STORES = {
     SESSIONS: 'exam_sessions',
     QUESTIONS: 'exam_questions',
+    QUESTION_SNAPSHOTS: 'exam_question_snapshots',
     ANSWERS: 'exam_answers',
     SETTINGS: 'exam_settings'
 };
@@ -102,6 +103,17 @@ export function openDatabase() {
                     'questionId',
                     { unique: false }
                 );
+            }
+
+            // Snapshot soal memakai composite key agar ID soal yang sama
+            // pada sesi berbeda tidak saling menimpa. Store lama dipertahankan
+            // agar upgrade tidak menghapus data lokal peserta.
+            if (!db.objectStoreNames.contains(STORES.QUESTION_SNAPSHOTS)) {
+                const snapshotStore = db.createObjectStore(
+                    STORES.QUESTION_SNAPSHOTS,
+                    { keyPath: ['sessionId', 'id'] }
+                );
+                snapshotStore.createIndex('sessionId', 'sessionId', { unique: false });
             }
 
             if (!db.objectStoreNames.contains(STORES.SETTINGS)) {
@@ -335,11 +347,11 @@ export async function saveExamQuestions(sessionId, questions) {
 
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(
-            STORES.QUESTIONS,
+            STORES.QUESTION_SNAPSHOTS,
             'readwrite'
         );
 
-        const store = transaction.objectStore(STORES.QUESTIONS);
+        const store = transaction.objectStore(STORES.QUESTION_SNAPSHOTS);
         const index = store.index('sessionId');
         const existingKeysRequest = index.getAllKeys(sessionId);
 
@@ -387,7 +399,7 @@ export async function saveExamQuestions(sessionId, questions) {
  * Mengambil daftar soal dari sesi tertentu.
  */
 export async function getExamQuestions(sessionId) {
-    return getDataBySession(STORES.QUESTIONS, sessionId);
+    return getDataBySession(STORES.QUESTION_SNAPSHOTS, sessionId);
 }
 
 /**
@@ -545,6 +557,7 @@ export async function clearExamSession(sessionId) {
             [
                 STORES.SESSIONS,
                 STORES.QUESTIONS,
+                STORES.QUESTION_SNAPSHOTS,
                 STORES.ANSWERS
             ],
             'readwrite'
@@ -555,6 +568,7 @@ export async function clearExamSession(sessionId) {
 
         for (const storeName of [
             STORES.QUESTIONS,
+            STORES.QUESTION_SNAPSHOTS,
             STORES.ANSWERS
         ]) {
             const store = transaction.objectStore(storeName);
