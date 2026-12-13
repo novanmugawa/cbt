@@ -60,7 +60,9 @@ jobs:
         run: npm run build
 
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: # Runner Ubuntu GitHub-hosted sudah menyediakan dependensi sistem browser.
+          # Hindari apt-get --with-deps karena repo Microsoft eksternal dapat 403.
+          npx playwright install chromium
 
       - name: Run browser smoke tests
         run: npm run test:e2e
