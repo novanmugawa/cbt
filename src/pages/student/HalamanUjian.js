@@ -78,7 +78,9 @@ function getDeadline(session, durationMinutes) {
         }
     }
 
-    return Date.now() + durationMinutes * 60 * 1000;
+    throw new Error(
+        'Server tidak mengirim batas waktu ujian yang valid. Ujian tidak dapat dimulai agar waktu peserta tidak salah.'
+    );
 }
 
 function getAnswerCount(questions, answers) {
@@ -278,6 +280,7 @@ export async function renderHalamanUjian(
     let heartbeatInterval = null;
     let monitorStarted = false;
     let examRuntimeStarted = false;
+    let heartbeatInFlight = false;
     let fullscreenWasActive = isFullscreen();
     let removeFullscreenListener = null;
 
@@ -830,8 +833,12 @@ export async function renderHalamanUjian(
     }
 
     async function sendHeartbeat() {
+        if (heartbeatInFlight || isSubmitting || !examRuntimeStarted) return;
+
+        heartbeatInFlight = true;
+
         try {
-            await onHeartbeat({
+            const status = await onHeartbeat({
                 sessionId,
                 currentQuestion: currentIndex + 1,
                 answeredCount: getAnswerCount(normalizedQuestions, answers),
@@ -839,8 +846,17 @@ export async function renderHalamanUjian(
                 online: navigator.onLine,
                 timestamp: new Date().toISOString()
             });
+
+            // Server adalah sumber kebenaran batas waktu. Jika server menyatakan
+            // waktu habis, kirim jawaban lokal tanpa menunggu jam perangkat.
+            if (status?.shouldSubmit && !isSubmitting) {
+                isExpired = true;
+                await confirmSubmit();
+            }
         } catch (error) {
             console.error('Heartbeat gagal:', error);
+        } finally {
+            heartbeatInFlight = false;
         }
     }
 
