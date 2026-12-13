@@ -315,8 +315,23 @@ export async function renderHalamanUjian(
         localSessionRecord = {
             sessionId,
             ...session,
+            profileId: student.profile_id || session.profile_id || null,
             examId: exam.id || session.exam_id || null,
             examTitle: exam.title || null,
+            examSnapshot: {
+                id: exam.id || session.exam_id || null,
+                title: exam.title || 'Ujian ASTS',
+                duration_minutes: exam.duration_minutes || exam.duration || 0,
+                fullscreen_required: Boolean(exam.fullscreen_required),
+                heartbeat_seconds: exam.heartbeat_seconds || 20,
+                max_violations: exam.max_violations || 3
+            },
+            studentSnapshot: {
+                id: student.id || null,
+                profile_id: student.profile_id || null,
+                full_name: student.full_name || student.name || 'Peserta',
+                username: student.username || ''
+            },
             deadlineAt: session.deadline_at || null,
             currentQuestionIndex: currentIndex
         };
