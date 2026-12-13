@@ -336,6 +336,31 @@ export async function getExamSession(sessionId) {
 }
 
 /**
+ * Menemukan sesi ujian lokal yang dapat dipulihkan oleh pemilik akun.
+ * Hanya dipakai untuk pemulihan tampilan offline; server tetap wajib
+ * memvalidasi sesi saat pengumpulan jawaban akhir.
+ */
+export async function getRecoverableExamSession(profileId) {
+    if (!profileId) return null;
+
+    const sessions = await getAllData(STORES.SESSIONS);
+    const candidates = sessions
+        .filter((session) =>
+            session.profileId === profileId &&
+            session.status === 'started' &&
+            session.sessionId &&
+            session.examSnapshot &&
+            session.deadline_at &&
+            Number.isFinite(Date.parse(session.deadline_at))
+        )
+        .sort((a, b) =>
+            String(b.savedAt || '').localeCompare(String(a.savedAt || ''))
+        );
+
+    return candidates[0] || null;
+}
+
+/**
  * Menyimpan daftar soal untuk sesi tertentu.
  */
 export async function saveExamQuestions(sessionId, questions) {
