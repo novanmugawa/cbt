@@ -52,7 +52,8 @@ function jsonResponse(
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
 
-  if (req.method === "OPTIONS") return handleCors(req);
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   if (req.method !== "POST") {
     return jsonResponse(
