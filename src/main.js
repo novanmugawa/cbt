@@ -76,7 +76,7 @@ import { renderLoginPetugas } from './pages/auth/LoginPetugas.js';
 import { renderKonfirmasiUjian } from './pages/auth/KonfirmasiUjian.js';
 import { renderPetunjukUjian } from './pages/student/PetunjukUjian.js';
 import { renderDashboardSiswa } from './pages/student/DashboardSiswa.js';
-import { renderHalamanUjian } from './pages/student/HalamanUjian.js';
+import { renderHalamanUjian, destroyHalamanUjian } from './pages/student/HalamanUjian.js';
 import { renderHasilUjian } from './pages/student/HasilUjian.js';
 
 const app = document.getElementById('app');
@@ -330,6 +330,9 @@ async function startSelectedExam({ exam }) {
         questions: started.questions,
         onSubmit: async ({ sessionId, answers }) => {
             const result = await submitExam({ sessionId, answers });
+            // Hentikan timer, heartbeat, dan listener halaman ujian setelah server
+            // mengonfirmasi pengiriman agar tidak ada aktivitas sesi yang tertinggal.
+            destroyHalamanUjian();
             notify('Jawaban berhasil dikumpulkan.', 'success');
             activeSession = null;
             activeExam = null;
