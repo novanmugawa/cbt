@@ -12,6 +12,7 @@ import { APP_CONFIG } from './config/app-config.js';
 import {
     login,
     logout,
+    getSession,
     getMyProfile
 } from './services/authService.js';
 import {
@@ -880,20 +881,66 @@ async function handleLogout() {
     notify('Anda berhasil keluar.', 'success');
 }
 
-function initializeApp() {
+async function initializeApp() {
     try {
         if (!app || !pageContainer) {
             throw new Error('Elemen utama aplikasi tidak ditemukan.');
         }
 
         console.info(`${APP_CONFIG.name} v${APP_CONFIG.version} dimuat.`);
+
+        // Supabase menyimpan sesi autentikasi secara persisten.
+        // Pulihkan identitas pengguna sebelum menentukan halaman awal.
+        const session = await getSession();
+
+        if (!session?.user) {
+            showHome();
+            return;
+        }
+
+        const profile = await getMyProfile();
+
+        if (!profile?.is_active) {
+            await logout();
+            showHome();
+            notify('Akun tidak aktif. Silakan hubungi administrator.', 'error');
+            return;
+        }
+
+        currentProfile = profile;
+
+        if (profile.role === 'student') {
+            // Data siswa lengkap (ID siswa, kelas, dan jurusan) dimuat
+            // melalui endpoint peserta yang memvalidasi JWT di server.
+            currentStudent = {
+                id: profile.id,
+                full_name: profile.full_name || profile.username || 'Peserta',
+                username: profile.username || ''
+            };
+            await loadStudentDashboard();
+            return;
+        }
+
+        if (['admin', 'teacher', 'proctor'].includes(profile.role)) {
+            await loadStaffDashboard();
+            return;
+        }
+
+        await logout();
         showHome();
+        notify('Peran akun tidak dikenali. Silakan hubungi administrator.', 'error');
     } catch (error) {
         console.error('Application initialization error:', error);
-        notify(error.message || 'Aplikasi gagal dimuat.', 'error');
+        showHome();
+        notify(
+            error.message || 'Sesi login tidak dapat dipulihkan. Silakan login kembali.',
+            'error'
+        );
     } finally {
         if (loadingScreen) loadingScreen.style.display = 'none';
     }
 }
 
-document.addEventListener('DOMContentLoaded', initializeApp);
+document.addEventListener('DOMContentLoaded', () => {
+    void initializeApp();
+});
