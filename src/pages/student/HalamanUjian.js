@@ -281,6 +281,7 @@ export async function renderHalamanUjian(
     let monitorStarted = false;
     let examRuntimeStarted = false;
     let heartbeatInFlight = false;
+    let serverClockOffsetMs = 0;
     let fullscreenWasActive = isFullscreen();
     let removeFullscreenListener = null;
 
@@ -847,6 +848,14 @@ export async function renderHalamanUjian(
                 timestamp: new Date().toISOString()
             });
 
+            // Sinkronkan jam perangkat dengan waktu server agar perubahan jam
+            // komputer peserta tidak menggeser countdown lokal.
+            const serverTimeMs = Date.parse(status?.serverTime || '');
+            if (Number.isFinite(serverTimeMs)) {
+                serverClockOffsetMs = serverTimeMs - Date.now();
+                updateTimer();
+            }
+
             // Server adalah sumber kebenaran batas waktu. Jika server menyatakan
             // waktu habis, kirim jawaban lokal tanpa menunggu jam perangkat.
             if (status?.shouldSubmit && !isSubmitting) {
@@ -863,7 +872,7 @@ export async function renderHalamanUjian(
     function updateTimer() {
         const remaining = Math.max(
             0,
-            Math.ceil((deadline - Date.now()) / 1000)
+            Math.ceil((deadline - (Date.now() + serverClockOffsetMs)) / 1000)
         );
 
         timerElement.textContent = formatRemainingTime(remaining);
