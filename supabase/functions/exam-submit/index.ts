@@ -535,3 +535,17 @@ Deno.serve(async (req: Request) => {
       200,
       origin,
     );
+
+      } catch (error) {
+    console.error("Exam submission error:", error);
+
+    return response(
+      {
+        success: false,
+        message: "Terjadi kesalahan saat mengirim jawaban.",
+      },
+      500,
+      origin,
+    );
+  }
+});
