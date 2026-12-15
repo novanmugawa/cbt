@@ -28,7 +28,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.72.7
 
       - name: Validate required secrets
         env:
