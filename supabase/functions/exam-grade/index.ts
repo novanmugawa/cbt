@@ -306,232 +306,48 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 8. Pastikan jawaban peserta tersedia
-    const { data: answer, error: answerError } =
-      await supabaseAdmin
-        .from("exam_answers")
-        .select("id, answer_data")
-        .eq("session_id", sessionId)
-        .eq("question_id", questionId)
-        .maybeSingle();
+    // 8. Koreksi, hitung ulang rekap, dan audit dalam satu transaksi database
+    const { data: gradeResult, error: gradeError } =
+      await supabaseAdmin.rpc("grade_essay_atomic", {
+        p_session_id: sessionId,
+        p_question_id: questionId,
+        p_awarded_points: awardedPoints,
+        p_feedback: feedback || null,
+        p_actor_profile_id: userId,
+      });
 
-    if (answerError) {
-      console.error("Answer query:", answerError);
+    if (gradeError) {
+      console.error("Atomic essay grading:", gradeError);
+
+      const statusByCode: Record<string, number> = {
+        "42501": 403,
+        "P0002": 404,
+        "22023": 400,
+        "55000": 409,
+      };
+
+      const status = statusByCode[gradeError.code ?? ""] ?? 500;
+      const messages: Record<number, string> = {
+        400: "Data koreksi tidak valid atau nilai melebihi batas.",
+        403: "Akun tidak memiliki kewenangan untuk mengoreksi jawaban ini.",
+        404: "Sesi, soal, atau jawaban peserta tidak ditemukan.",
+        409: "Koreksi hanya dapat dilakukan setelah ujian selesai.",
+        500: "Gagal menyimpan koreksi dan memperbarui rekap nilai.",
+      };
+
       return errorResponse(
-        "Gagal mengambil jawaban peserta.",
-        500,
+        messages[status],
+        status,
         origin,
       );
     }
 
-    if (!answer) {
-      return errorResponse(
-        "Jawaban esai peserta belum tersedia.",
-        404,
-        origin,
-      );
-    }
-
-    // 9. Simpan hasil koreksi
-    const { error: updateAnswerError } =
-      await supabaseAdmin
-        .from("exam_answers")
-        .update({
-          awarded_points: awardedPoints,
-          graded_by: userId,
-          graded_at: new Date().toISOString(),
-          teacher_feedback: feedback || null,
-        })
-        .eq("id", answer.id);
-
-    if (updateAnswerError) {
-      console.error("Update answer:", updateAnswerError);
-      return errorResponse(
-        "Gagal menyimpan hasil koreksi.",
-        500,
-        origin,
-      );
-    }
-
-    // 10. Ambil seluruh soal yang diberikan pada sesi ini
-    const { data: questionOrders, error: allOrdersError } =
-      await supabaseAdmin
-        .from("exam_question_orders")
-        .select("question_id")
-        .eq("session_id", sessionId);
-
-    if (allOrdersError) {
-      console.error("All question orders:", allOrdersError);
-      return errorResponse(
-        "Koreksi tersimpan, tetapi perhitungan nilai gagal.",
-        500,
-        origin,
-      );
-    }
-
-    const questionIds = (questionOrders ?? []).map(
-      (item) => item.question_id,
-    );
-
-    if (questionIds.length === 0) {
-      return errorResponse(
-        "Daftar soal sesi ujian kosong.",
-        500,
-        origin,
-      );
-    }
-
-    // 11. Ambil tipe dan poin maksimal seluruh soal
-    const { data: allQuestions, error: allQuestionsError } =
-      await supabaseAdmin
-        .from("questions")
-        .select("id, question_type, points")
-        .in("id", questionIds);
-
-    if (allQuestionsError) {
-      console.error("All questions:", allQuestionsError);
-      return errorResponse(
-        "Gagal menghitung nilai maksimal.",
-        500,
-        origin,
-      );
-    }
-
-    // 12. Ambil seluruh jawaban final peserta
-    const { data: allAnswers, error: allAnswersError } =
-      await supabaseAdmin
-        .from("exam_answers")
-        .select(
-          "question_id, awarded_points, graded_at",
-        )
-        .eq("session_id", sessionId);
-
-    if (allAnswersError) {
-      console.error("All answers:", allAnswersError);
-      return errorResponse(
-        "Koreksi tersimpan, tetapi perhitungan nilai gagal.",
-        500,
-        origin,
-      );
-    }
-
-    const questionMap = new Map(
-      (allQuestions ?? []).map((item) => [
-        item.id,
-        item,
-      ]),
-    );
-
-    const answerMap = new Map(
-      (allAnswers ?? []).map((item) => [
-        item.question_id,
-        item,
-      ]),
-    );
-
-    let mcqScore = 0;
-    let essayScore = 0;
-    let maxScore = 0;
-    let essayCount = 0;
-    let gradedEssayCount = 0;
-
-    for (const id of questionIds) {
-      const item = questionMap.get(id);
-
-      if (!item) continue;
-
-      const points = Number(item.points ?? 0);
-      maxScore += points;
-
-      const participantAnswer = answerMap.get(id);
-
-      if (item.question_type === "mcq") {
-        mcqScore += Number(
-          participantAnswer?.awarded_points ?? 0,
-        );
-      }
-
-      if (item.question_type === "essay" && participantAnswer) {
-        // Hanya jawaban esai yang benar-benar dikirim yang masuk antrean koreksi.
-        // Soal esai kosong/tidak dijawab tidak boleh membuat hasil tertahan selamanya.
-        essayCount++;
-
-        if (
-          participantAnswer.graded_at &&
-          participantAnswer.awarded_points !== null
-        ) {
-          gradedEssayCount++;
-        }
-
-        essayScore += Number(participantAnswer.awarded_points ?? 0);
-      }
-    }
-
-    const totalScore = mcqScore + essayScore;
-
-    const essayGraded =
-      essayCount === 0 ||
-      gradedEssayCount === essayCount;
-
-    // 13. Simpan / perbarui rekap hasil ujian
-    const { error: resultError } =
-      await supabaseAdmin
-        .from("exam_results")
-        .upsert(
-          {
-            session_id: sessionId,
-            mcq_score: mcqScore,
-            essay_score: essayScore,
-            total_score: totalScore,
-            max_score: maxScore,
-            essay_graded: essayGraded,
-            finalized_at: essayGraded
-              ? new Date().toISOString()
-              : null,
-            updated_at: new Date().toISOString(),
-          },
-          {
-            onConflict: "session_id",
-          },
-        );
-
-    if (resultError) {
-      console.error("Update result:", resultError);
-      return errorResponse(
-        "Koreksi tersimpan, tetapi rekap nilai gagal diperbarui. Silakan lakukan koreksi ulang untuk sinkronisasi.",
-        500,
-        origin,
-      );
-    }
-
-    // 14. Catat aktivitas koreksi
-    const { error: auditError } =
-      await supabaseAdmin
-        .from("audit_logs")
-        .insert({
-          actor_profile_id: userId,
-          action: "grade_essay",
-          entity_table: "exam_answers",
-          entity_id: answer.id,
-          details: {
-            session_id: sessionId,
-            exam_id: session.exam_id,
-            question_id: questionId,
-            student_id: session.student_id,
-            awarded_points: awardedPoints,
-            maximum_points: maximumPoints,
-          },
-        });
-
-    if (auditError) {
-      // Nilai sudah tersimpan; kegagalan audit dicatat di log server.
-      console.error("Audit log insert:", auditError);
-    }
+    const result = gradeResult as Record<string, unknown>;
 
     return jsonResponse(
       {
         success: true,
-        message: "Koreksi esai berhasil disimpan.",
+        message: "Koreksi esai dan rekap nilai berhasil disimpan.",
         data: {
           sessionId,
           questionId,
@@ -539,13 +355,13 @@ Deno.serve(async (req: Request) => {
           maximumPoints,
           feedback,
           result: {
-            mcqScore,
-            essayScore,
-            totalScore,
-            maxScore,
-            essayGraded,
-            gradedEssayCount,
-            essayCount,
+            mcqScore: Number(result.mcq_score ?? 0),
+            essayScore: Number(result.essay_score ?? 0),
+            totalScore: Number(result.total_score ?? 0),
+            maxScore: Number(result.max_score ?? 0),
+            essayGraded: Boolean(result.essay_graded),
+            gradedEssayCount: Number(result.graded_essay_count ?? 0),
+            essayCount: Number(result.essay_count ?? 0),
           },
         },
         timestamp: new Date().toISOString(),
@@ -553,6 +369,7 @@ Deno.serve(async (req: Request) => {
       200,
       origin,
     );
+
   } catch (error) {
     console.error("Exam grading error:", error);
 
