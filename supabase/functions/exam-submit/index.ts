@@ -412,31 +412,38 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+
     // ---------------------------------------------------------
     // 8. SUBMIT ALL ANSWERS IN ONE DATABASE TRANSACTION
     // ---------------------------------------------------------
-    const now = new Date();
+
+    // Validasi deadline tetap dilakukan, tetapi keputusan apakah
+    // ujian sudah berakhir sepenuhnya ditentukan oleh database.
     const deadline = session.deadline_at
       ? new Date(session.deadline_at)
       : null;
 
     if (!deadline || Number.isNaN(deadline.getTime())) {
       return response(
-        { success: false, message: "Batas waktu sesi tidak valid. Hubungi proktor." },
+        {
+          success: false,
+          message: "Batas waktu sesi tidak valid. Hubungi proktor.",
+        },
         500,
         origin,
       );
     }
 
-    const isExpired = now.getTime() >= deadline.getTime();
-    const submitType = isExpired ? "auto" : "manual";
-
+    // Kirim sebagai manual. Fungsi SQL akan menentukan status akhir:
+    // submitted atau auto_submitted berdasarkan jam database.
+    // Jawaban lokal dari IndexedDB tetap dapat diproses meskipun
+    // dikirim setelah deadline.
     const { data: submitResult, error: submitError } =
       await supabaseAdmin.rpc("submit_exam_answers_atomic", {
         p_session_id: session.id,
         p_actor_profile_id: auth.user.id,
         p_answers: rpcAnswers,
-        p_submit_type: submitType,
+        p_submit_type: "manual",
       });
 
     if (submitError || !submitResult?.success) {
@@ -445,7 +452,9 @@ Deno.serve(async (req: Request) => {
       return response(
         {
           success: false,
-          message: submitError?.message?.includes("Waktu asesmen telah berakhir")
+          message: submitError?.message?.includes(
+            "Waktu asesmen telah berakhir",
+          )
             ? "Waktu ujian telah berakhir. Silakan kirim ulang jawaban agar diproses sebagai pengumpulan otomatis."
             : "Jawaban belum berhasil dikirim. Silakan coba kembali.",
         },
@@ -454,7 +463,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Ambil waktu submit yang ditetapkan database, bukan jam perangkat.
+    // Ambil waktu dan status pengumpulan yang ditetapkan database.
     const { data: completedSession, error: completedSessionError } =
       await supabaseAdmin
         .from("exam_sessions")
@@ -463,43 +472,61 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
 
     if (completedSessionError) {
-      console.error("Submitted session lookup:", completedSessionError);
+      console.error(
+        "Submitted session lookup:",
+        completedSessionError,
+      );
     }
 
-    const submittedAt = completedSession?.submitted_at ?? new Date().toISOString();
-    const publicResult = resultVisible ? {
-      sessionId: session.id,
-      status: submitResult.status,
-      mcqScore: submitResult.mcqScore,
-      essayScore: submitResult.essayScore,
-      totalScore: submitResult.totalScore,
-      maxScore: submitResult.maxScore,
-      essayGraded: submitResult.essayGraded,
-      questionCount: submitResult.questionCount,
-    } : null;
-    const safeRpcResult = resultVisible ? submitResult : {
-      success: true,
-      status: submitResult.status,
-      essayGraded: submitResult.essayGraded,
-      questionCount: submitResult.questionCount,
-      resultAvailable: false,
-    };
+    const submittedAt =
+      completedSession?.submitted_at ??
+      new Date().toISOString();
 
-    // Nilai hanya dikirim ke peserta jika admin mengizinkan hasil langsung.
+    // Status database menjadi sumber kebenaran.
+    const finalStatus =
+      completedSession?.status ?? submitResult.status;
+
+    const publicResult = resultVisible
+      ? {
+        sessionId: session.id,
+        status: finalStatus,
+        mcqScore: submitResult.mcqScore,
+        essayScore: submitResult.essayScore,
+        totalScore: submitResult.totalScore,
+        maxScore: submitResult.maxScore,
+        essayGraded: submitResult.essayGraded,
+        questionCount: submitResult.questionCount,
+      }
+      : null;
+
+    const safeRpcResult = resultVisible
+      ? {
+        ...submitResult,
+        status: finalStatus,
+      }
+      : {
+        success: true,
+        status: finalStatus,
+        essayGraded: submitResult.essayGraded,
+        questionCount: submitResult.questionCount,
+        resultAvailable: false,
+      };
+
+    // Nilai hanya dikirim jika admin mengizinkan hasil langsung.
     return response(
       {
         success: true,
         submitted: true,
         submittedAt,
         sessionId: session.id,
-        message: isExpired
+        message: finalStatus === "auto_submitted"
           ? "Waktu ujian berakhir. Jawaban yang diterima telah diproses."
           : "Jawaban berhasil dikirim.",
         resultAvailable: resultVisible,
         result: publicResult,
         data: {
           sessionId: session.id,
-          status: submitResult.status,
+          status: finalStatus,
           submittedAt,
           answerCount: rpcAnswers.length,
           result: safeRpcResult,
@@ -508,16 +535,3 @@ Deno.serve(async (req: Request) => {
       200,
       origin,
     );
-  } catch (error) {
-    console.error("Exam submit error:", error);
-
-    return response(
-      {
-        success: false,
-        message: "Terjadi kesalahan saat mengirim jawaban.",
-      },
-      500,
-      origin,
-    );
-  }
-});
