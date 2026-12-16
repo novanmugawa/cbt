@@ -367,7 +367,7 @@ export function renderLoginPetugas(target, options = {}) {
             return;
         }
 
-        if (!isSupabaseConfigured()) {
+        if (!isSupabaseConfigured) {
             notifyError(
                 'Koneksi Supabase belum dikonfigurasi.'
             );
