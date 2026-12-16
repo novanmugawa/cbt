@@ -47,7 +47,8 @@ export function renderLoginSiswa(target, options = {}) {
 
     const {
         onSuccess = null,
-        onBack = null
+        onBack = null,
+        onSwitch = null
     } = options;
 
     container.replaceChildren();
@@ -61,7 +62,7 @@ export function renderLoginSiswa(target, options = {}) {
     const logoWrapper = createElement('div', 'student-login-logo');
 
     const logo = document.createElement('img');
-    logo.src = '/logo.svg';
+    logo.src = '/logo-sekolah.png';
     logo.alt = 'Logo CBT ASTS';
     logo.onerror = () => {
         logo.remove();
@@ -82,6 +83,23 @@ export function renderLoginSiswa(target, options = {}) {
         'student-login-subtitle',
         'Silakan masuk menggunakan akun peserta asesmen Anda.'
     );
+
+    // Pemilih jenis akun
+    const modeSwitch = createElement('div', 'login-mode-switch');
+    modeSwitch.setAttribute('role', 'group');
+    modeSwitch.setAttribute('aria-label', 'Pilih jenis login');
+    const studentMode = document.createElement('button');
+    studentMode.type = 'button';
+    studentMode.className = 'login-mode-option is-active';
+    studentMode.textContent = 'Peserta';
+    studentMode.setAttribute('aria-pressed', 'true');
+    const staffMode = document.createElement('button');
+    staffMode.type = 'button';
+    staffMode.className = 'login-mode-option';
+    staffMode.textContent = 'Petugas';
+    staffMode.setAttribute('aria-pressed', 'false');
+    staffMode.addEventListener('click', () => { if (typeof onSwitch === 'function') onSwitch('staff'); });
+    modeSwitch.append(studentMode, staffMode);
 
     // Form
     const form = document.createElement('form');
@@ -219,6 +237,7 @@ export function renderLoginSiswa(target, options = {}) {
         logoWrapper,
         heading,
         subtitle,
+        modeSwitch,
         form,
         backButton,
         footer
