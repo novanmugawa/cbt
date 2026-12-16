@@ -114,7 +114,7 @@ function setPage(content) {
     if (content instanceof Node) pageContainer.appendChild(content);
 }
 
-function showHome() {
+function showWelcome() {
     currentStudent = null;
     currentProfile = null;
 
@@ -162,7 +162,7 @@ function showHome() {
 
 function showStudentLogin() {
     renderLoginSiswa(pageContainer, {
-        onBack: showHome,
+        onBack: showWelcome,
         onSwitch: (mode) => mode === 'staff' ? showStaffLogin() : null,
         onSuccess: handleStudentLogin
     });
@@ -170,10 +170,15 @@ function showStudentLogin() {
 
 function showStaffLogin() {
     renderLoginPetugas(pageContainer, {
-        onBack: showHome,
+        onBack: showWelcome,
         onSwitch: (mode) => mode === 'student' ? showStudentLogin() : null,
         onSuccess: handleStaffLogin
     });
+}
+
+function showHome() {
+    // Halaman awal langsung menampilkan login Peserta dengan switch ke Petugas.
+    showStudentLogin();
 }
 
 async function handleStudentLogin(result) {
