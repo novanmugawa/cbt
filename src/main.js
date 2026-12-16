@@ -163,6 +163,7 @@ function showHome() {
 function showStudentLogin() {
     renderLoginSiswa(pageContainer, {
         onBack: showHome,
+        onSwitch: (mode) => mode === 'staff' ? showStaffLogin() : null,
         onSuccess: handleStudentLogin
     });
 }
@@ -170,6 +171,7 @@ function showStudentLogin() {
 function showStaffLogin() {
     renderLoginPetugas(pageContainer, {
         onBack: showHome,
+        onSwitch: (mode) => mode === 'student' ? showStudentLogin() : null,
         onSuccess: handleStaffLogin
     });
 }
