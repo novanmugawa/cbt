@@ -1,3 +1,4 @@
+// Deployment trigger: dedicated admin-manage-teacher Edge Function.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
