@@ -13,6 +13,28 @@ const clean = (value: unknown, max: number): string | null => {
 const isUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 
+/**
+ * profiles.username harus berupa identifier, bukan alamat email.
+ * Buat username stabil, huruf/angka saja, dan unik untuk setiap email.
+ * Email asli tetap disimpan di Supabase Auth sebagai kredensial login.
+ */
+async function usernameForEmail(email: string): Promise<string> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const localPart = normalizedEmail.split("@")[0]
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8) || "guru";
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(normalizedEmail),
+  );
+  const suffix = Array.from(new Uint8Array(digest))
+    .slice(0, 8)
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  // Awalan huruf + karakter alfanumerik, panjang 17 karakter.
+  return `g${localPart}${suffix}`;
+}
+
 async function validateSubjects(db: any, ids: string[]) {
   if (!ids.length) return true;
   const { data, error } = await db.from("subjects").select("id")
@@ -83,8 +105,9 @@ Deno.serve(async (req: Request) => {
         return withCors(errorResponse("Nama, email valid, dan password 8–72 karakter wajib diisi.", 400), origin);
       }
 
+      const username = await usernameForEmail(email);
       const { data: duplicate, error: duplicateError } = await db.from("profiles")
-        .select("id").eq("username", email).maybeSingle();
+        .select("id").eq("username", username).maybeSingle();
       if (duplicateError) {
         console.error("Teacher duplicate lookup:", duplicateError);
         return withCors(errorResponse("Gagal memeriksa email guru.", 500), origin);
@@ -95,7 +118,7 @@ Deno.serve(async (req: Request) => {
         email,
         password,
         email_confirm: true,
-        user_metadata: { username: email, full_name: fullName, role: "teacher" },
+        user_metadata: { username, full_name: fullName, role: "teacher" },
       });
       if (authError || !created.user) {
         console.error("Teacher Auth create failed:", authError);
@@ -104,7 +127,7 @@ Deno.serve(async (req: Request) => {
 
       const profileId = created.user.id;
       const { error: profileError } = await db.from("profiles").update({
-        username: email,
+        username,
         full_name: fullName,
         role: "teacher",
         is_active: data.is_active !== false,
@@ -175,9 +198,10 @@ Deno.serve(async (req: Request) => {
         return withCors(errorResponse("Nama lengkap dan email harus valid.", 400), origin);
       }
 
-      if (email !== current.username) {
+      const username = await usernameForEmail(email);
+      if (username !== current.username) {
         const { data: duplicate, error: duplicateError } = await db.from("profiles")
-          .select("id").eq("username", email).neq("id", profileId).maybeSingle();
+          .select("id").eq("username", username).neq("id", profileId).maybeSingle();
         if (duplicateError) return withCors(errorResponse("Gagal memeriksa email guru.", 500), origin);
         if (duplicate) return withCors(errorResponse("Email/username sudah digunakan.", 409), origin);
 
@@ -198,7 +222,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const { error: profileError } = await db.from("profiles").update({
-        username: email,
+        username,
         full_name: fullName,
         is_active: data.is_active !== false,
       }).eq("id", profileId);
