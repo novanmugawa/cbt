@@ -19,8 +19,8 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL_RAW = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_URL = typeof SUPABASE_URL_RAW === 'string'
     ? SUPABASE_URL_RAW.trim()
-        .replace(/\\/rest\\/v1\\/?$/i, '')
-        .replace(/\\/+$/, '')
+        .replace(/\/rest\/v1\/?$/i, '')
+        .replace(/\/+$/, '')
     : '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
