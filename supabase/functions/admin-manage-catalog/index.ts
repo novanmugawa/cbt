@@ -1,6 +1,8 @@
+// Deployment trigger: dedicated admin-manage-catalog Edge Function.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
+
 import { authenticateRequest } from "../_shared/auth.ts";
 
 type Resource = "class" | "subject";
