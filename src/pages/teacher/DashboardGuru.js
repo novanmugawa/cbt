@@ -273,6 +273,17 @@ export function renderDashboardGuru(target, {
                     </span>
                     <b>→</b>
                 </button>
+
+                <button class="cbt-guru-quick-card"
+                    data-action="navigate"
+                    data-page="bank-soal">
+                    <span class="cbt-guru-quick-icon blue">✎</span>
+                    <span>
+                        <strong>Bank Soal</strong>
+                        <small>Buat dan kelola soal mata pelajaran Anda</small>
+                    </span>
+                    <b>→</b>
+                </button>
             </div>
 
             <div class="cbt-guru-content-grid">
