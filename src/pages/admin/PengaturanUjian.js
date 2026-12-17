@@ -503,8 +503,6 @@ export const renderPengaturanUjian = (target, {
             const available = availabilityResult.data;
             if (settings.max_mcq_questions > available.mcq || settings.max_essay_questions > available.essay) {
                 errorBox.innerHTML = `<div class="cbt-exam-error"><strong>Jumlah soal melebihi Bank Soal.</strong><p>Tersedia: PG ${available.mcq} dan esai ${available.essay}. Sesuaikan jumlah soal sebelum menyimpan.</p></div>`;
-                latestAvailability = available;
-                renderAvailability();
                 return;
             }
         }
