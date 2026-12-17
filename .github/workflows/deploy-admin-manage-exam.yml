@@ -1,4 +1,5 @@
 name: Deploy admin-manage-exam Edge Function
+# Deploy only the exam-management Edge Function.
 
 on:
   workflow_dispatch:
