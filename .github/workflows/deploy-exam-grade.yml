@@ -7,7 +7,6 @@ on:
       - audit/fix-migrations-001-080
     paths:
       - "supabase/functions/exam-grade/**"
-      - "supabase/functions/_shared/**"
       - ".github/workflows/deploy-exam-grade.yml"
 
 permissions:
