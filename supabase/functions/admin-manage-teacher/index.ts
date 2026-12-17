@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const action = body.action as Action;
-    if (!["create", "update", "deactivate", "set_status"].includes(action)) {
+    if (!["create", "update", "deactivate", "set_status", "list"].includes(action)) {
       return withCors(errorResponse("Jenis operasi tidak valid.", 400), origin);
     }
 
@@ -83,6 +83,50 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Konfigurasi server belum lengkap.", 500), origin);
     }
     const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+
+    if (action === "list") {
+      const { data: profiles, error: profilesError } = await db.from("profiles")
+        .select(`
+          id, username, full_name, role, is_active, created_at,
+          teacher_subjects (
+            subject_id,
+            subjects (id, code, name)
+          )
+        `)
+        .eq("role", "teacher")
+        .order("created_at", { ascending: false });
+      if (profilesError) {
+        console.error("Teacher list profiles failed:", profilesError);
+        return withCors(errorResponse("Gagal mengambil daftar guru.", 500), origin);
+      }
+
+      const { data: authData, error: authListError } = await db.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      if (authListError) {
+        console.error("Teacher list auth users failed:", authListError);
+        return withCors(errorResponse("Gagal mengambil email akun guru.", 500), origin);
+      }
+
+      const emailById = new Map(
+        (authData?.users || []).map((user: any) => [user.id, user.email || ""]),
+      );
+      const teachers = (profiles || []).map((profile: any) => ({
+        id: profile.id,
+        profile_id: profile.id,
+        full_name: profile.full_name || "",
+        username: profile.username || "",
+        email: emailById.get(profile.id) || "",
+        nip: "",
+        is_active: profile.is_active !== false,
+        subjects: (profile.teacher_subjects || []).map((link: any) => {
+          const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
+          return subject ? { id: subject.id, code: subject.code, name: subject.name } : null;
+        }).filter(Boolean),
+      }));
+      return withCors(successResponse(teachers, "Daftar guru berhasil diambil."), origin);
+    }
 
     const data = body.data || {};
     const fullName = clean(data.full_name, 150);
