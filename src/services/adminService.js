@@ -801,7 +801,7 @@ export async function deleteAdminQuestion(questionId) {
     }
 
     return invokeAdminFunction('admin-manage-question', {
-        action: 'deactivate',
+        action: 'delete',
         question_id: questionId
     });
 }
