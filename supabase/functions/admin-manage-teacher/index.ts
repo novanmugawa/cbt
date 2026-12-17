@@ -4,7 +4,7 @@ import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
 import { authenticateRequest } from "../_shared/auth.ts";
 
-type Action = "create" | "update" | "deactivate" | "set_status";
+type Action = "create" | "update" | "deactivate" | "set_status" | "list";
 const clean = (value: unknown, max: number): string | null => {
   if (typeof value !== "string") return null;
   const v = value.trim();
