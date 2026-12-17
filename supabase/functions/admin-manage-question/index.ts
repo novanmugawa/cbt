@@ -3,7 +3,7 @@ import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
 import { authenticateRequest } from "../_shared/auth.ts";
 
-type Action = "create" | "update" | "deactivate" | "set_status" | "import";
+type Action = "create" | "update" | "delete" | "deactivate" | "set_status" | "import";
 const uuid = (value: unknown): value is string => typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const text = (value: unknown, max: number): string | null => {
@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
     }
     const body = await req.json();
     const action = body.action as Action;
-    if (!["create", "update", "deactivate", "set_status", "import"].includes(action)) {
+    if (!["create", "update", "delete", "deactivate", "set_status", "import"].includes(action)) {
       return withCors(errorResponse("Operasi bank soal tidak valid.", 400), origin);
     }
     const url = Deno.env.get("SUPABASE_URL");
@@ -163,6 +163,35 @@ Deno.serve(async (req: Request) => {
       return withCors(successResponse({
         total: report.length, succeeded, failed, report
       }, `Impor selesai: ${succeeded} berhasil, ${failed} gagal.`), origin);
+    }
+
+    if (action === "delete") {
+      const { data: current, error: findError } = await db.from("questions")
+        .select("id,subject_id").eq("id", questionId).maybeSingle();
+      if (findError || !current) return withCors(errorResponse("Soal tidak ditemukan.", 404), origin);
+
+      const allowed = await canManageSubject(db, auth.user.id, auth.user.role, current.subject_id);
+      if (!allowed) return withCors(errorResponse("Anda tidak berwenang menghapus soal ini.", 403), origin);
+
+      // Lindungi soal yang pernah masuk susunan sesi ujian agar riwayat dan penilaian tidak rusak.
+      const { data: used, error: usageError } = await db.from("exam_question_orders")
+        .select("session_id").eq("question_id", questionId).limit(1);
+      if (usageError) {
+        console.error("Question usage check failed:", usageError);
+        return withCors(errorResponse("Tidak dapat memastikan apakah soal pernah digunakan dalam ujian. Soal tidak dihapus.", 500), origin);
+      }
+      if (used?.length) {
+        return withCors(errorResponse("Soal tidak dapat dihapus permanen karena sudah pernah digunakan dalam sesi ujian. Nonaktifkan soal jika tidak ingin digunakan lagi.", 409), origin);
+      }
+
+      // FK question_options.question_id menggunakan ON DELETE CASCADE.
+      const { error: deleteError } = await db.from("questions").delete().eq("id", questionId);
+      if (deleteError) {
+        console.error("Question delete failed:", deleteError);
+        return withCors(errorResponse("Soal gagal dihapus. Data terkait mungkin masih digunakan.", 409), origin);
+      }
+      await writeAudit(db, auth.user.id, "delete_question", questionId, { subject_id: current.subject_id });
+      return withCors(successResponse({ question_id: questionId, deleted: true }, "Soal berhasil dihapus permanen."), origin);
     }
 
     if (action === "deactivate" || action === "set_status") {
