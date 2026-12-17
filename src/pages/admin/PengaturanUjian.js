@@ -1,4 +1,6 @@
 
+import { getAdminQuestionAvailability } from '../../services/adminService.js';
+
 const escapeHTML = value =>
     String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;',
@@ -286,6 +288,9 @@ export const renderPengaturanUjian = (target, {
                                 value="${escapeHTML(settings.max_essay_questions)}" required>
                         </label>
                     </div>
+                    <div class="cbt-exam-question-availability" aria-live="polite">
+                        Pilih mata pelajaran untuk memeriksa ketersediaan soal aktif.
+                    </div>
                 </div>
 
                 <div class="cbt-exam-section">
@@ -354,6 +359,53 @@ export const renderPengaturanUjian = (target, {
 
         form.querySelector('.cbt-exam-close').addEventListener('click', closeForm);
         form.querySelector('.cbt-exam-cancel').addEventListener('click', closeForm);
+
+        const subjectSelect = form.querySelector('[name="subject_id"]');
+        const mcqInput = form.querySelector('[name="max_mcq_questions"]');
+        const essayInput = form.querySelector('[name="max_essay_questions"]');
+        const availabilityBox = form.querySelector('.cbt-exam-question-availability');
+        let latestAvailability = null;
+
+        const renderAvailability = () => {
+            if (!latestAvailability) return;
+            const requestedMcq = Number(mcqInput.value || 0);
+            const requestedEssay = Number(essayInput.value || 0);
+            const enough = requestedMcq <= latestAvailability.mcq && requestedEssay <= latestAvailability.essay;
+            availabilityBox.innerHTML = `
+                <div class="${enough ? 'cbt-exam-success' : 'cbt-exam-error'}">
+                    <strong>${enough ? 'Jumlah soal sesuai dengan Bank Soal.' : 'Perlu penyesuaian jumlah soal.'}</strong>
+                    <p>PG tersedia: <strong>${latestAvailability.mcq}</strong> · Esai tersedia: <strong>${latestAvailability.essay}</strong></p>
+                    <p>Rekomendasi maksimal: PG <strong>${latestAvailability.mcq}</strong> dan esai <strong>${latestAvailability.essay}</strong>.</p>
+                    ${enough ? '' : '<p>Jumlah soal ujian tidak boleh melebihi soal aktif yang tersedia.</p>'}
+                </div>
+            `;
+        };
+
+        const loadAvailability = async (adjust = false) => {
+            const subjectId = subjectSelect.value;
+            latestAvailability = null;
+            if (!subjectId) {
+                availabilityBox.textContent = 'Pilih mata pelajaran untuk memeriksa ketersediaan soal aktif.';
+                return;
+            }
+            availabilityBox.textContent = 'Memeriksa jumlah soal di Bank Soal...';
+            const result = await getAdminQuestionAvailability(subjectId);
+            if (!result.success || !result.data) {
+                availabilityBox.textContent = result.message || 'Ketersediaan soal belum dapat diperiksa.';
+                return;
+            }
+            latestAvailability = result.data;
+            if (adjust) {
+                mcqInput.value = Math.min(Number(mcqInput.value || 0), latestAvailability.mcq);
+                essayInput.value = Math.min(Number(essayInput.value || 0), latestAvailability.essay);
+            }
+            renderAvailability();
+        };
+
+        subjectSelect.addEventListener('change', () => loadAvailability(true));
+        mcqInput.addEventListener('input', renderAvailability);
+        essayInput.addEventListener('input', renderAvailability);
+        loadAvailability(false);
 
         form.querySelectorAll('input[name="class_ids"]').forEach(input => {
             input.addEventListener('change', () => {
@@ -441,6 +493,21 @@ export const renderPengaturanUjian = (target, {
 
         const errors = validateSettings(settings);
         const errorBox = form.querySelector('.cbt-exam-form-errors');
+
+        if (settings.subject_id) {
+            const availabilityResult = await getAdminQuestionAvailability(settings.subject_id);
+            if (!availabilityResult.success || !availabilityResult.data) {
+                errorBox.innerHTML = '<div class="cbt-exam-error">Jumlah soal di Bank Soal belum dapat diverifikasi. Coba lagi sebelum menyimpan.</div>';
+                return;
+            }
+            const available = availabilityResult.data;
+            if (settings.max_mcq_questions > available.mcq || settings.max_essay_questions > available.essay) {
+                errorBox.innerHTML = `<div class="cbt-exam-error"><strong>Jumlah soal melebihi Bank Soal.</strong><p>Tersedia: PG ${available.mcq} dan esai ${available.essay}. Sesuaikan jumlah soal sebelum menyimpan.</p></div>`;
+                latestAvailability = available;
+                renderAvailability();
+                return;
+            }
+        }
 
         if (errors.length) {
             errorBox.innerHTML = `
