@@ -459,7 +459,7 @@ export async function getAdminQuestions(filters = {}) {
                 id, subject_id, question_type, question_text, question_media,
                 points, essay_rubric, is_active, created_at,
                 subjects (name),
-                question_options (
+                question_options!question_options_question_id_fkey (
                     id, option_label, option_text, option_media, is_correct, sort_order
                 )
             `);
