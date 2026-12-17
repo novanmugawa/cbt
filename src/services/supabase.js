@@ -14,7 +14,14 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Mengambil konfigurasi dari environment variables
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// URL proyek harus berupa root project, bukan endpoint REST (/rest/v1).
+// Normalisasi ini mencegah URL Edge Function menjadi /rest/v1/functions/v1/...
+const SUPABASE_URL_RAW = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_URL = typeof SUPABASE_URL_RAW === 'string'
+    ? SUPABASE_URL_RAW.trim()
+        .replace(/\\/rest\\/v1\\/?$/i, '')
+        .replace(/\\/+$/, '')
+    : '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 // Memeriksa konfigurasi Supabase
