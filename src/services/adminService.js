@@ -447,6 +447,28 @@ export async function getAdminExams(filters = {}) {
 }
 
 /**
+ * Menghitung soal aktif per mata pelajaran untuk validasi konfigurasi ujian.
+ */
+export async function getAdminQuestionAvailability(subjectId) {
+    try {
+        if (!subjectId) return { success: false, message: 'Mata pelajaran belum dipilih.', data: null };
+        const client = getClient();
+        const [mcqResult, essayResult] = await Promise.all([
+            client.from('questions').select('id', { count: 'exact', head: true })
+                .eq('subject_id', subjectId).eq('question_type', 'mcq').eq('is_active', true),
+            client.from('questions').select('id', { count: 'exact', head: true })
+                .eq('subject_id', subjectId).eq('question_type', 'essay').eq('is_active', true)
+        ]);
+        if (mcqResult.error) throw mcqResult.error;
+        if (essayResult.error) throw essayResult.error;
+        return { success: true, data: { mcq: mcqResult.count || 0, essay: essayResult.count || 0 } };
+    } catch (error) {
+        console.error('getAdminQuestionAvailability:', error);
+        return { success: false, message: errorMessage(error), data: null };
+    }
+}
+
+/**
  * Mengambil bank soal.
  * Kunci jawaban tidak dikirim dalam fungsi daftar ini.
  */
