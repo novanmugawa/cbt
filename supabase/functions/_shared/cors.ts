@@ -10,7 +10,9 @@
 const DEFAULT_ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
-    'https://cbt-asts.pages.dev'
+    'https://cbt-asts.pages.dev',
+    'https://cbt-fbpro--preview-dhzvitj3.web.app',
+    'https://cbt-fbpro.web.app'
 ];
 
 /**
@@ -21,9 +23,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
 function getAllowedOrigins(): string[] {
     const configuredOrigins = Deno.env.get('ALLOWED_ORIGINS');
 
-    const origins = configuredOrigins
-        ? configuredOrigins.split(',')
-        : DEFAULT_ALLOWED_ORIGINS;
+    // Gabungkan origin tambahan dari environment dengan origin resmi.
+    // Dengan demikian, ALLOWED_ORIGINS tidak menghapus domain Firebase.
+    const origins = [
+        ...DEFAULT_ALLOWED_ORIGINS,
+        ...(configuredOrigins ? configuredOrigins.split(',') : [])
+    ];
 
     return [...new Set(
         origins
