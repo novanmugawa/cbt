@@ -509,9 +509,24 @@ async function invokeAdminFunction(functionName, payload = {}) {
     try {
         const client = getClient();
 
+        // Ambil access token dari sesi login aktif dan kirim secara eksplisit.
+        // Ini mencegah Edge Function menerima request tanpa header Authorization.
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) {
+            throw new Error('Sesi login tidak ditemukan. Silakan login kembali sebagai Admin.');
+        }
+
         const { data, error } = await client.functions.invoke(
             functionName,
-            { body: payload }
+            {
+                body: payload,
+                headers: {
+                    Authorization: `Bearer ${accessToken}`
+                }
+            }
         );
 
         if (error) throw error;
