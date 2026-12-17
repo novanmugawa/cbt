@@ -316,45 +316,15 @@ export async function getAdminClasses(filters = {}) {
  * Satu guru dapat memiliki lebih dari satu mata pelajaran.
  */
 export async function getAdminTeachers() {
-    try {
-        const client = getClient();
-        const { data, error } = await client
-            .from('profiles')
-            .select(`
-                id,
-                username,
-                full_name,
-                role,
-                is_active,
-                created_at,
-                teacher_subjects (
-                    subject_id,
-                    subjects (id, code, name)
-                )
-            `)
-            .eq('role', 'teacher')
-            .order('created_at', { ascending: false });
-        if (error) throw error;
-        const teachers = (data || []).map(profile => ({
-            id: profile.id,
-            profile_id: profile.id,
-            full_name: profile.full_name || '',
-            username: profile.username || '',
-            email: profile.username || '',
-            nip: '',
-            is_active: profile.is_active !== false,
-            subjects: (profile.teacher_subjects || []).map(link => {
-                const subject = Array.isArray(link.subjects) ? link.subjects[0] : link.subjects;
-                return subject ? { id: subject.id, code: subject.code, name: subject.name } : null;
-            }).filter(Boolean)
-        }));
-        return { success: true, data: teachers };
-    } catch (error) {
-        console.error('getAdminTeachers:', error);
-        return { success: false, message: errorMessage(error), data: [] };
-    }
+    const result = await invokeAdminFunction('admin-manage-teacher', {
+        action: 'list'
+    });
+    return {
+        success: result.success,
+        data: Array.isArray(result.data) ? result.data : [],
+        message: result.message || ''
+    };
 }
-
 /**
  * Mengambil mata pelajaran.
  */
