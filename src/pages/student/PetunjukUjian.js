@@ -87,8 +87,8 @@ function normalizeExam(exam = {}) {
             exam.mapel ||
             '-',
         duration: Number(exam.duration_minutes || exam.duration || 0),
-        startAt: exam.start_at || exam.start_time || exam.exam_start,
-        endAt: exam.end_at || exam.end_time || exam.exam_end,
+        startAt: exam.starts_at || exam.start_at || exam.start_time || exam.exam_start || null,
+        endAt: exam.ends_at || exam.end_at || exam.end_time || exam.exam_end || null,
         description: exam.description || exam.instructions || '',
         tokenRequired: Boolean(exam.require_token || exam.token_required)
     };
@@ -253,8 +253,16 @@ export function renderPetunjukUjian(target, {
 
                         ${examination.tokenRequired ? `
                             <div class="cbt-instructions-token-notice">
-                                <span>🔐</span>
-                                Ujian ini memerlukan token. Masukkan token sesuai arahan pengawas.
+                                <label for="cbt-exam-token"><span>🔐</span> Token Ujian</label>
+                                <input
+                                    type="password"
+                                    id="cbt-exam-token"
+                                    class="cbt-instructions-token-input"
+                                    autocomplete="off"
+                                    maxlength="100"
+                                    placeholder="Masukkan token dari pengawas"
+                                    required>
+                                <small>Token diperlukan untuk memulai ujian ini.</small>
                             </div>
                         ` : ''}
                     </section>
@@ -368,9 +376,17 @@ export function renderPetunjukUjian(target, {
         startButton.innerHTML = '<span>Menyiapkan ujian...</span>';
 
         try {
+            const tokenInput = container.querySelector('#cbt-exam-token');
+            const token = tokenInput ? tokenInput.value.trim() : '';
+
+            if (examination.tokenRequired && !token) {
+                throw new Error('Token ujian wajib diisi.');
+            }
+
             await onStart({
                 student,
                 exam,
+                token,
                 agreed: true
             });
         } catch (error) {
