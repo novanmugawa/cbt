@@ -77,6 +77,8 @@ async function callFunction(functionName, payload = {}) {
 export async function getStudentDashboardData() {
     const data = await callFunction(FUNCTIONS.LIST);
 
+    console.log('[CBT DEBUG] Data ujian dari server:', data.exams);
+
     return {
         exams: Array.isArray(data.exams) ? data.exams : [],
         results: Array.isArray(data.results) ? data.results : [],
