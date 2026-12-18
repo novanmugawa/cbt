@@ -22,7 +22,7 @@ DECLARE
   v_exam public.exams%ROWTYPE;
   v_session public.exam_sessions%ROWTYPE;
   v_assignment public.exam_assignments%ROWTYPE;
-  v_now TIMESTAMPTZ := clock_timestamp();
+  v_now TIMESTAMPTZ;
   v_deadline TIMESTAMPTZ;
   v_mcq_count INTEGER;
   v_essay_count INTEGER;
@@ -88,13 +88,6 @@ BEGIN
     );
   END IF;
 
-  IF v_exam.starts_at IS NOT NULL AND v_now < v_exam.starts_at THEN
-    RETURN jsonb_build_object(
-      'success', false,
-      'message', 'Ujian belum memasuki waktu mulai.'
-    );
-  END IF;
-
   IF v_exam.duration_minutes IS NULL
      OR v_exam.duration_minutes < 1
      OR v_exam.duration_minutes > 600 THEN
@@ -125,6 +118,17 @@ BEGIN
   WHERE exam_id = p_exam_id
     AND student_id = p_student_id
   FOR UPDATE;
+
+  -- Capture authoritative database time only after all relevant row locks
+  -- are acquired, so lock contention cannot make schedule/deadline checks stale.
+  v_now := clock_timestamp();
+
+  IF v_exam.starts_at IS NOT NULL AND v_now < v_exam.starts_at THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'message', 'Ujian belum memasuki waktu mulai.'
+    );
+  END IF;
 
   IF FOUND THEN
     IF v_session.status::TEXT <> 'started' THEN
