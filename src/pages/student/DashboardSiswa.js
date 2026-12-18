@@ -222,7 +222,11 @@ function renderExamCard(exam) {
                 </div>
                 <div>
                     <span>🕘</span>
-                    <small>${escapeHTML(formatTime(exam.startAt))}</small>
+                    <small>Mulai: ${escapeHTML(formatTime(exam.startAt))}</small>
+                </div>
+                <div>
+                    <span>🏁</span>
+                    <small>Batas: ${escapeHTML(formatTime(exam.endAt))}</small>
                 </div>
                 <div>
                     <span>⏱</span>
