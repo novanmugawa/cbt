@@ -92,9 +92,18 @@ function normalizeExam(exam = {}) {
             exam.duration ??
             0
         ),
-        startAt: exam.start_at || exam.start_time || null,
-        endAt: exam.end_at || exam.end_time || null,
-        description: exam.description || '',
+        // Terima nama kolom dari respons Supabase (starts_at/ends_at)
+        // sekaligus alias lama agar kompatibel dengan data sebelumnya.
+        startAt: exam.starts_at || exam.start_at || exam.start_time || exam.exam_start || null,
+        endAt: exam.ends_at || exam.end_at || exam.end_time || exam.exam_end || null,
+        // Teruskan juga format asli agar halaman petunjuk dan exam-start
+        // menerima jadwal serta kewajiban token yang sama.
+        starts_at: exam.starts_at || exam.start_at || exam.start_time || exam.exam_start || null,
+        ends_at: exam.ends_at || exam.end_at || exam.end_time || exam.exam_end || null,
+        require_token: Boolean(exam.require_token || exam.token_required),
+        token_required: Boolean(exam.require_token || exam.token_required),
+        description: exam.description || exam.instructions || '',
+        instructions: exam.instructions || exam.description || '',
         status: exam.status || 'available'
     };
 }
