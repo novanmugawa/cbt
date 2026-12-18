@@ -385,7 +385,7 @@ export async function renderHalamanUjian(
             <div
                 id="exam-fullscreen-gate"
                 hidden
-                style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.96);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;"
+                style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.96);display:none;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;"
             >
                 <div style="max-width:520px;">
                     <h2>Mode layar penuh diperlukan</h2>
@@ -834,9 +834,11 @@ export async function renderHalamanUjian(
         if (fullscreenWasActive && !active) {
             recordViolation('fullscreen_exit');
             fullscreenGate.hidden = false;
+            fullscreenGate.style.display = 'flex';
             fullscreenError.textContent = 'Anda keluar dari layar penuh. Aktifkan kembali untuk melanjutkan ujian.';
         } else if (active) {
             fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
             fullscreenError.textContent = '';
         }
 
@@ -851,6 +853,7 @@ export async function renderHalamanUjian(
             }
             fullscreenWasActive = true;
             fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
             fullscreenError.textContent = '';
             await startExamRuntime();
         } catch (error) {
@@ -1105,7 +1108,10 @@ export async function renderHalamanUjian(
 
         if (!isFullscreen()) {
             fullscreenGate.hidden = false;
+            fullscreenGate.style.display = 'flex';
         } else {
+            fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
             await startExamRuntime();
         }
     } else {
