@@ -307,6 +307,15 @@ export function renderPetunjukUjian(target, {
                         </label>
                     </section>
 
+                    <div
+                        id="cbt-instructions-feedback"
+                        class="cbt-instructions-feedback"
+                        role="alert"
+                        aria-live="assertive"
+                        hidden
+                        style="margin:16px 0;padding:12px 14px;border:1px solid #fca5a5;border-radius:10px;background:#fef2f2;color:#991b1b;"
+                    ></div>
+
                     <div class="cbt-instructions-actions">
                         <button type="button"
                             class="cbt-instructions-button cbt-instructions-button-secondary"
@@ -359,9 +368,21 @@ export function renderPetunjukUjian(target, {
 
     const agreement = container.querySelector('#cbt-instructions-agreement');
     const startButton = container.querySelector('[data-action="start"]');
+    const feedback = container.querySelector('#cbt-instructions-feedback');
+    const tokenInput = container.querySelector('#cbt-exam-token');
+
+    function showFeedback(message) {
+        feedback.textContent = message;
+        feedback.hidden = !message;
+    }
 
     function handleAgreementChange() {
         startButton.disabled = !agreement.checked || isStarting;
+        if (agreement.checked) showFeedback('');
+    }
+
+    function handleTokenInput() {
+        if (tokenInput?.value.trim()) showFeedback('');
     }
 
     function handleBack() {
@@ -376,13 +397,15 @@ export function renderPetunjukUjian(target, {
         startButton.innerHTML = '<span>Menyiapkan ujian...</span>';
 
         try {
-            const tokenInput = container.querySelector('#cbt-exam-token');
             const token = tokenInput ? tokenInput.value.trim() : '';
 
             if (examination.tokenRequired && !token) {
+                showFeedback('Token ujian wajib diisi. Silakan masukkan token dari pengawas.');
+                tokenInput?.focus();
                 throw new Error('Token ujian wajib diisi.');
             }
 
+            showFeedback('');
             await onStart({
                 student,
                 exam,
@@ -396,11 +419,13 @@ export function renderPetunjukUjian(target, {
             startButton.disabled = !agreement.checked;
             startButton.innerHTML = '<span>Mulai Ujian</span><span aria-hidden="true">→</span>';
 
+            showFeedback(error?.message || 'Ujian belum dapat dibuka. Silakan coba lagi atau hubungi proktor.');
             throw error;
         }
     }
 
     agreement.addEventListener('change', handleAgreementChange);
+    tokenInput?.addEventListener('input', handleTokenInput);
 
     container.querySelectorAll('[data-action="back"]').forEach(button => {
         button.addEventListener('click', handleBack);
@@ -411,6 +436,7 @@ export function renderPetunjukUjian(target, {
     const instance = {
         destroy() {
             agreement.removeEventListener('change', handleAgreementChange);
+            tokenInput?.removeEventListener('input', handleTokenInput);
 
             container.querySelectorAll('[data-action="back"]').forEach(button => {
                 button.removeEventListener('click', handleBack);
