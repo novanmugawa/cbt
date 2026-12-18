@@ -303,16 +303,13 @@ async function openExamConfirmation(examSummary) {
     });
 }
 
-async function startSelectedExam({ exam }) {
-    let token = '';
-
+async function startSelectedExam({ exam, token = '' }) {
     const hasActiveSession =
         String(exam.session_status || '').toLowerCase() === 'started';
 
-    if (!hasActiveSession &&
-        (exam.require_token || exam.token_required || exam.token_hash)) {
-        token = window.prompt('Masukkan token ujian dari pengawas:') || '';
-        if (!token.trim()) throw new Error('Token ujian wajib diisi.');
+    const tokenRequired = Boolean(exam.require_token || exam.token_required || exam.token_hash);
+    if (!hasActiveSession && tokenRequired && !String(token).trim()) {
+        throw new Error('Token ujian wajib diisi. Masukkan token dari pengawas.');
     }
 
     const started = await startExam({
