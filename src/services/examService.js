@@ -37,8 +37,55 @@ async function callFunction(functionName, payload = {}) {
     );
 
     if (error) {
+        let serverMessage = '';
+        const response = error.context;
+
+        // Supabase FunctionsHttpError menyimpan respons HTTP asli
+        // pada error.context. Baca body agar pesan validasi server
+        // (misalnya token salah) dapat ditampilkan kepada peserta.
+        if (response && typeof response.clone === 'function') {
+            try {
+                const body = await response.clone().json();
+                serverMessage = body?.message ||
+                    body?.error ||
+                    body?.data?.message ||
+                    '';
+            } catch {
+                try {
+                    const rawBody = await response.clone().text();
+                    if (rawBody) {
+                        const body = JSON.parse(rawBody);
+                        serverMessage = body?.message ||
+                            body?.error ||
+                            body?.data?.message ||
+                            '';
+                    }
+                } catch {
+                    // Gunakan pesan aman di bawah jika body bukan JSON.
+                }
+            }
+        }
+
+        const combinedMessage = String(serverMessage || error.message || '');
+        const normalizedMessage = combinedMessage.toLowerCase();
+        if (
+            normalizedMessage.includes('token') &&
+            (normalizedMessage.includes('tidak sesuai') ||
+                normalizedMessage.includes('salah') ||
+                normalizedMessage.includes('invalid'))
+        ) {
+            throw new Error('Token ujian salah. Periksa kembali token dari pengawas.');
+        }
+        if (normalizedMessage.includes('token') &&
+            normalizedMessage.includes('wajib')) {
+            throw new Error('Token ujian wajib diisi. Masukkan token dari pengawas.');
+        }
+
         throw new Error(
-            error.message || `Gagal menjalankan ${functionName}.`
+            serverMessage ||
+            (functionName === FUNCTIONS.START
+                ? 'Ujian belum dapat dimulai. Periksa token, jadwal, dan penugasan ujian, lalu coba kembali.'
+                : error.message || `Gagal menjalankan ${functionName}.`)
         );
     }
 
