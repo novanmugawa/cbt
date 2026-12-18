@@ -29,7 +29,7 @@ DECLARE
   v_essay_count INTEGER := 0;
   v_graded_essay_count INTEGER := 0;
   v_essay_graded BOOLEAN := FALSE;
-  v_now TIMESTAMPTZ := clock_timestamp();
+  v_now TIMESTAMPTZ;
 BEGIN
   IF p_session_id IS NULL
      OR p_question_id IS NULL
@@ -136,6 +136,10 @@ BEGIN
     RAISE EXCEPTION 'Jawaban esai peserta belum tersedia.'
       USING ERRCODE = 'P0002';
   END IF;
+
+  -- Capture authoritative database time only after both session and answer
+  -- row locks are acquired, keeping grading timestamps accurate under contention.
+  v_now := clock_timestamp();
 
   UPDATE public.exam_answers
      SET awarded_points = p_awarded_points,
