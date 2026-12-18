@@ -300,8 +300,12 @@ export const renderPengaturanUjian = (target, {
                             Token Ujian
                             <input name="token" maxlength="20"
                                 value="${escapeHTML(settings.token)}"
-                                placeholder="Contoh: ASTS26">
-                            <small>Biarkan kosong jika ujian tidak menggunakan token.</small>
+                                placeholder="${selectedExamId ? 'Kosongkan untuk mempertahankan token lama' : 'Contoh: ASTS26'}">
+                            <small>
+                                ${selectedExamId
+                                    ? 'Token lama tidak dapat ditampilkan kembali karena tersimpan sebagai hash. Biarkan kolom ini kosong untuk mempertahankan token lama. Isi token baru hanya jika ingin menggantinya.'
+                                    : 'Kosongkan jika ujian tidak memerlukan token. Jika diisi, peserta wajib memasukkan token ini sebelum memulai ujian.'}
+                            </small>
                         </label>
 
                         <label class="cbt-exam-field">
