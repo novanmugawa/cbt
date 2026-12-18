@@ -14,6 +14,17 @@ import {
 let examCleanup = null;
 let activeExamController = null;
 
+/** Escape teks sebelum dimasukkan ke template HTML. */
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    })[character]);
+}
+
 function normalizeQuestion(question, index) {
     const options = Array.isArray(question.options)
         ? question.options
