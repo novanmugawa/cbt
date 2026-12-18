@@ -133,12 +133,47 @@ Deno.serve(async (req: Request) => {
         }, "Ujian sudah memiliki riwayat sesi, sehingga diarsipkan dan tidak dihapus."), origin);
       }
 
-      const { error } = await db.from("exams").delete().eq("id", examId);
-      if (error) {
-        console.error("Delete exam failed:", error);
-        return withCors(errorResponse("Ujian tidak dapat dihapus karena masih memiliki relasi data.", 409), origin);
+      // Simpan penugasan terlebih dahulu agar dapat dipulihkan bila penghapusan ujian gagal.
+      const { data: assignmentRows, error: assignmentReadError } = await db
+        .from("exam_assignments")
+        .select("student_id,is_eligible")
+        .eq("exam_id", examId);
+      if (assignmentReadError) throw assignmentReadError;
+
+      // Ujian tanpa sesi boleh dihapus; hapus relasi penugasan yang menghalangi foreign key.
+      const { error: assignmentDeleteError } = await db
+        .from("exam_assignments")
+        .delete()
+        .eq("exam_id", examId);
+      if (assignmentDeleteError) {
+        console.error("Delete exam assignments failed:", assignmentDeleteError);
+        return withCors(errorResponse("Penugasan peserta gagal dibersihkan. Ujian belum dihapus.", 409), origin);
       }
-      await writeAudit(db, auth.user.id, "delete_exam", examId, {});
+
+      const { error: examDeleteError } = await db.from("exams").delete().eq("id", examId);
+      if (examDeleteError) {
+        console.error("Delete exam failed:", examDeleteError);
+
+        // Pulihkan penugasan agar data tetap utuh jika masih ada relasi lain.
+        const restoreRows = (assignmentRows || []).map((row: any) => ({
+          exam_id: examId,
+          student_id: row.student_id,
+          is_eligible: row.is_eligible,
+        }));
+        if (restoreRows.length > 0) {
+          const { error: restoreError } = await db.from("exam_assignments").insert(restoreRows);
+          if (restoreError) console.error("Restore exam assignments failed:", restoreError);
+        }
+
+        return withCors(errorResponse(
+          "Ujian belum dapat dihapus karena masih memiliki relasi data lain. Penugasan peserta telah dipulihkan bila diperlukan.",
+          409,
+        ), origin);
+      }
+
+      await writeAudit(db, auth.user.id, "delete_exam", examId, {
+        removed_assignment_count: (assignmentRows || []).length,
+      });
       return withCors(successResponse({ exam_id: examId, deleted: true }, "Ujian berhasil dihapus."), origin);
     }
 
