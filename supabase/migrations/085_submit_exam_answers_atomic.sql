@@ -36,7 +36,7 @@ DECLARE
   v_essay_count INTEGER := 0;
   v_pending_essay_count INTEGER := 0;
   v_essay_graded BOOLEAN := FALSE;
-  v_now TIMESTAMPTZ := clock_timestamp();
+  v_now TIMESTAMPTZ;
   v_final_status public.session_status;
   v_existing public.exam_results%ROWTYPE;
 BEGIN
@@ -93,6 +93,10 @@ BEGIN
     RAISE EXCEPTION 'Sesi ujian tidak ditemukan.'
       USING ERRCODE = 'P0002';
   END IF;
+
+  -- Capture authoritative database time only after the session row lock
+  -- is acquired, so lock contention cannot make the deadline check stale.
+  v_now := clock_timestamp();
 
   SELECT *
   INTO v_student
