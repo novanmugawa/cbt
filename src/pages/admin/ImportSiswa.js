@@ -1,4 +1,3 @@
-import { readSheet } from 'read-excel-file/browser';
 
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
@@ -134,7 +133,7 @@ export function renderImportSiswa(target, options = {}) {
             if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
             const sheetRows = extension === 'csv'
                 ? parseCsvRows(await file.text())
-                : await readSheet(file);
+                : await (await import('read-excel-file/browser')).readSheet(file);
             if (!sheetRows.length) throw new Error('Data lembar kerja tidak ditemukan.');
             const headers = sheetRows[0].map(normalizeHeader);
             const sourceRows = sheetRows.slice(1)
