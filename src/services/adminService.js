@@ -404,6 +404,10 @@ export async function getAdminExams(filters = {}) {
             query = query.eq('subject_id', filters.subjectId);
         }
 
+        if (filters.excludeArchived === true) {
+            query = query.neq('status', 'archived');
+        }
+
         if (filters.active === true) {
             query = query.in('status', ['published', 'active']);
         } else if (filters.active === false) {
