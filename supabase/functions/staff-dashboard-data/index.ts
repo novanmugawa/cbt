@@ -117,17 +117,17 @@ Deno.serve(async (req: Request) => {
         countRows(client, "classes"),
         countRows(client, "subjects"),
         countRows(client, "questions"),
-        countRows(client, "exams"),
+        countRowsIn(client, "exams", "status", ["draft", "published", "active", "closed"]),
         countRows(client, "exams", [["status", "active"]]),
         countUpcomingExams(client, now),
-        countRowsIn(client, "exams", "status", ["closed", "archived"]),
+        countRowsIn(client, "exams", "status", ["closed"]),
         countRows(client, "exam_sessions"),
         countRows(client, "exam_sessions", [["status", "started"]]),
         countRowsIn(client, "exam_sessions", "status", ["submitted", "auto_submitted"]),
         countRows(client, "exam_violations"),
         countRows(client, "exam_results"),
         countPendingEssays(client),
-        client.from("exams").select("id,title,status,starts_at,ends_at").order("created_at", { ascending: false }).limit(6),
+        client.from("exams").select("id,title,status,starts_at,ends_at").neq("status", "archived").order("created_at", { ascending: false }).limit(6),
       ]);
 
       if (recentExamsResult.error) throw recentExamsResult.error;
