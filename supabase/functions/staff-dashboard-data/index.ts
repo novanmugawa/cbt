@@ -1,0 +1,429 @@
+/**
+ * Deployment trigger: dedicated staff-dashboard-data Edge Function.
+ * CBT ASTS - Staff Dashboard Data
+ * Data dashboard untuk Admin, Guru, dan Proktor.
+ *
+ * Semua role diverifikasi ulang di server. Service-role key hanya
+ * digunakan di Edge Function dan tidak pernah dikirim ke browser.
+ */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { authenticateRequest } from "../_shared/auth.ts";
+import { getCorsHeaders, handleCors } from "../_shared/cors.ts";
+import { successResponse, errorResponse } from "../_shared/response.ts";
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL");
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+function getAdminClient() {
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error("Konfigurasi database server belum lengkap.");
+  }
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function countRows(client: any, table: string, filters: Array<[string, unknown]> = []) {
+  let query = client.from(table).select("id", { count: "exact", head: true });
+  for (const [column, value] of filters) query = query.eq(column, value);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countRowsIn(client: any, table: string, column: string, values: string[]) {
+  const { count, error } = await client
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .in(column, values);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countUpcomingExams(client: any, nowIso: string) {
+  const { count, error } = await client
+    .from("exams")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "published")
+    .not("starts_at", "is", null)
+    .gt("starts_at", nowIso);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countPendingEssays(client: any, examIds?: string[]) {
+  let query = client
+    .from("exam_answers")
+    .select("id,exam_sessions!inner(exam_id),questions!inner(question_type)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("questions.question_type", "essay")
+    .is("graded_at", null);
+
+  if (examIds?.length) query = query.in("exam_sessions.exam_id", examIds);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+function json(response: Response, origin: string | null) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(getCorsHeaders(origin))) {
+    headers.set(key, String(value));
+  }
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
+  if (req.method !== "POST") {
+    return json(errorResponse("Metode tidak diizinkan.", 405, "METHOD_NOT_ALLOWED"), origin);
+  }
+
+  try {
+    const auth = await authenticateRequest(req);
+    if (!auth.success || !auth.user) {
+      return json(errorResponse(auth.error || "Sesi login tidak valid.", auth.status || 401, "UNAUTHORIZED"), origin);
+    }
+
+    const role = auth.user.role;
+    if (!["admin", "teacher", "proctor"].includes(role)) {
+      return json(errorResponse("Akun peserta tidak dapat mengakses dashboard petugas.", 403, "FORBIDDEN"), origin);
+    }
+
+    const client = getAdminClient();
+    const now = new Date().toISOString();
+
+    if (role === "admin") {
+      const [
+        totalStudents, activeStudents, totalTeachers, totalProctors,
+        totalClasses, totalSubjects, totalQuestions, totalExams,
+        activeExams, upcomingExams, completedExams, totalSessions,
+        activeSessions, submittedSessions, totalViolations, totalResults,
+        pendingEssayGrading, recentExamsResult
+      ] = await Promise.all([
+        countRows(client, "students"),
+        countRows(client, "students", [["is_active", true]]),
+        countRows(client, "profiles", [["role", "teacher"], ["is_active", true]]),
+        countRows(client, "profiles", [["role", "proctor"], ["is_active", true]]),
+        countRows(client, "classes"),
+        countRows(client, "subjects"),
+        countRows(client, "questions"),
+        countRows(client, "exams"),
+        countRows(client, "exams", [["status", "active"]]),
+        countUpcomingExams(client, now),
+        countRowsIn(client, "exams", "status", ["closed", "archived"]),
+        countRows(client, "exam_sessions"),
+        countRows(client, "exam_sessions", [["status", "started"]]),
+        countRowsIn(client, "exam_sessions", "status", ["submitted", "auto_submitted"]),
+        countRows(client, "exam_violations"),
+        countRows(client, "exam_results"),
+        countPendingEssays(client),
+        client.from("exams").select("id,title,status,starts_at,ends_at").order("created_at", { ascending: false }).limit(6),
+      ]);
+
+      if (recentExamsResult.error) throw recentExamsResult.error;
+
+      return json(successResponse({
+        stats: {
+          totalStudents, activeStudents,
+          inactiveStudents: Math.max(0, totalStudents - activeStudents),
+          totalTeachers, totalProctors, totalClasses, totalSubjects,
+          totalQuestions, totalExams, activeExams, upcomingExams,
+          completedExams, totalSessions, activeSessions,
+          submittedSessions, disconnectedSessions: 0,
+          totalViolations, totalResults, averageScore: 0,
+          passedStudents: 0, failedStudents: 0, pendingEssayGrading,
+        },
+        activities: [],
+        recent_exams: recentExamsResult.data || [],
+        recent_results: [],
+        updated_at: now,
+      }, "Data dashboard admin berhasil diambil."), origin);
+    }
+
+    if (role === "teacher") {
+      const { data: assignments, error: assignmentError } = await client
+        .from("teacher_subjects")
+        .select("subject_id,subjects(id,code,name)")
+        .eq("teacher_profile_id", auth.user.id);
+      if (assignmentError) throw assignmentError;
+
+      const subjectIds = [...new Set((assignments || []).map((row: {subject_id: string}) => row.subject_id))];
+      const subjects = (assignments || []).map((row: any) => row.subjects).filter(Boolean);
+
+      if (subjectIds.length === 0) {
+        const emptySummary = {
+          totalParticipants: 0, totalSubmitted: 0, totalGraded: 0,
+          pendingGrading: 0, averageScore: 0, highestScore: 0,
+          lowestScore: 0, passed: 0, notPassed: 0, passingGrade: 75,
+          distribution: [], classSummary: [],
+        };
+        return json(successResponse({
+          stats: { totalExams: 0, totalParticipants: 0, pendingEssayGrading: 0, completedExams: 0 },
+          subjects: [], assigned_exams: [], pending_essays: [],
+          recent_results: [], score_summary: emptySummary,
+          activities: [], updated_at: now,
+        }, "Belum ada mata pelajaran yang ditugaskan."), origin);
+      }
+
+      const { data: exams, error: examsError } = await client
+        .from("exams")
+        .select("id,title,status,starts_at,ends_at,subject_id,subjects(name)")
+        .in("subject_id", subjectIds)
+        .order("starts_at", { ascending: false, nullsFirst: false })
+        .limit(100);
+      if (examsError) throw examsError;
+
+      const examIds = (exams || []).map((exam: {id: string}) => exam.id);
+      let totalParticipants = 0;
+      let pendingEssays: Array<Record<string, unknown>> = [];
+      let resultRows: Array<Record<string, any>> = [];
+      let completedExams = (exams || []).filter((exam: {status: string}) =>
+        ["closed", "archived"].includes(exam.status)
+      ).length;
+
+      if (examIds.length > 0) {
+        const { count, error: participantError } = await client
+          .from("exam_sessions")
+          .select("id", { count: "exact", head: true })
+          .in("exam_id", examIds);
+        if (participantError) throw participantError;
+        totalParticipants = count || 0;
+
+        const { data: essays, error: essayError } = await client
+          .from("exam_answers")
+          .select("id,session_id,question_id,answer_data,awarded_points,graded_at,teacher_feedback,exam_sessions!inner(exam_id,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subjects(name))),questions!inner(question_type,question_text,points,essay_rubric)")
+          .in("exam_sessions.exam_id", examIds)
+          .eq("questions.question_type", "essay")
+          .is("graded_at", null)
+          .limit(500);
+        if (essayError) throw essayError;
+
+        pendingEssays = (essays || []).map((row: any) => {
+          const session = row.exam_sessions || {};
+          const student = session.students || {};
+          const profile = student.profiles || {};
+          const klass = student.classes || {};
+          const exam = session.exams || {};
+          const question = row.questions || {};
+          const rubric = question.essay_rubric;
+          return {
+            id: row.id,
+            answer_id: row.id,
+            session_id: row.session_id,
+            question_id: row.question_id,
+            student_name: profile.full_name || "Peserta",
+            student_nis: student.student_number || "",
+            class_id: klass.id || null,
+            class_name: klass.name || "",
+            exam_id: session.exam_id,
+            exam_title: exam.title || "",
+            subject_name: exam.subjects?.name || "",
+            question_text: question.question_text || "",
+            answer_text: row.answer_data?.text || "",
+            essay_rubric: typeof rubric === "string" ? rubric : (rubric?.description || JSON.stringify(rubric || {})),
+            max_points: Number(question.points || 0),
+            score: row.awarded_points,
+            feedback: row.teacher_feedback || "",
+            grading_status: row.graded_at ? "graded" : "pending",
+          };
+        });
+
+        const { data: results, error: resultsError } = await client
+          .from("exam_results")
+          .select("session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,exam_sessions!inner(exam_id,status,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subject_id,subjects(name)))")
+          .in("exam_sessions.exam_id", examIds)
+          .in("exam_sessions.status", ["submitted", "auto_submitted"])
+          .order("finalized_at", { ascending: false, nullsFirst: false })
+          .limit(1000);
+        if (resultsError) throw resultsError;
+        resultRows = (results || []) as Array<Record<string, any>>;
+      }
+
+      const recentResults = resultRows.map((row: any) => {
+        const session = row.exam_sessions || {};
+        const student = session.students || {};
+        const profile = student.profiles || {};
+        const klass = student.classes || {};
+        const exam = session.exams || {};
+        const percentage = Number(row.max_score) > 0
+          ? Number(((Number(row.total_score || 0) / Number(row.max_score)) * 100).toFixed(2))
+          : 0;
+        return {
+          id: row.session_id,
+          session_id: row.session_id,
+          student_name: profile.full_name || "Peserta",
+          student_nis: student.student_number || "",
+          class_name: klass.name || "",
+          class_id: klass.id || null,
+          exam_id: session.exam_id,
+          exam_title: exam.title || "",
+          subject_id: exam.subject_id || null,
+          subject_name: exam.subjects?.name || "",
+          mcq_score: Number(row.mcq_score || 0),
+          essay_score: Number(row.essay_score || 0),
+          final_score: Number(row.total_score || 0),
+          total_score: Number(row.total_score || 0),
+          max_score: Number(row.max_score || 0),
+          score_percentage: percentage,
+          essay_graded: row.essay_graded === true,
+          status: row.essay_graded ? "graded" : "submitted",
+          submitted_at: session.submitted_at || null,
+        };
+      });
+
+      const percentages = recentResults.map((row: any) => Number(row.score_percentage || 0));
+      const totalSubmitted = recentResults.length;
+      const totalGraded = recentResults.filter((row: any) => row.essay_graded).length;
+      const pendingGrading = Math.max(0, totalSubmitted - totalGraded);
+      const passingGrade = 75;
+      const passed = percentages.filter((score: number) => score >= passingGrade).length;
+      const distribution = [
+        { label: "0–59", count: percentages.filter((score: number) => score < 60).length },
+        { label: "60–74", count: percentages.filter((score: number) => score >= 60 && score < 75).length },
+        { label: "75–84", count: percentages.filter((score: number) => score >= 75 && score < 85).length },
+        { label: "85–100", count: percentages.filter((score: number) => score >= 85).length },
+      ];
+      const scoreSummary = {
+        totalParticipants,
+        totalSubmitted,
+        totalGraded,
+        pendingGrading,
+        averageScore: totalSubmitted ? Number((percentages.reduce((sum: number, score: number) => sum + score, 0) / totalSubmitted).toFixed(2)) : 0,
+        highestScore: percentages.length ? Math.max(...percentages) : 0,
+        lowestScore: percentages.length ? Math.min(...percentages) : 0,
+        passed,
+        notPassed: Math.max(0, totalSubmitted - passed),
+        passingGrade,
+        distribution,
+        classSummary: [],
+      };
+
+      return json(successResponse({
+        stats: {
+          totalExams: exams?.length || 0,
+          totalParticipants,
+          pendingEssayGrading: pendingEssays.length,
+          completedExams,
+        },
+        subjects,
+        assigned_exams: (exams || []).map((exam: any) => ({
+          id: exam.id,
+          title: exam.title,
+          exam_title: exam.title,
+          subject_id: exam.subject_id,
+          subject_name: exam.subjects?.name || "",
+          status: exam.status,
+          start_time: exam.starts_at,
+          starts_at: exam.starts_at,
+          ends_at: exam.ends_at,
+        })),
+        pending_essays: pendingEssays,
+        recent_results: recentResults,
+        score_summary: scoreSummary,
+        activities: [],
+        updated_at: now,
+      }, "Data dashboard guru berhasil diambil."), origin);
+    }
+
+    // Proktor hanya melihat peserta yang berada di ruang tugasnya.
+    const { data: roomAssignments, error: roomError } = await client
+      .from("room_proctors")
+      .select("room_id")
+      .eq("proctor_profile_id", auth.user.id);
+    if (roomError) throw roomError;
+
+    const roomIds = [...new Set((roomAssignments || []).map((row: {room_id: string}) => row.room_id))];
+    if (roomIds.length === 0) {
+      return json(successResponse({
+        stats: { totalParticipants: 0, activeParticipants: 0, completedParticipants: 0, disconnectedParticipants: 0, waitingParticipants: 0, totalViolations: 0 },
+        participants: [], activities: [], updated_at: now,
+      }, "Akun proktor belum ditugaskan ke ruang ujian."), origin);
+    }
+
+    const { data: students, error: studentsError } = await client
+      .from("students")
+      .select("id,student_number,profiles(full_name),classes(name)")
+      .in("room_id", roomIds)
+      .eq("is_active", true);
+    if (studentsError) throw studentsError;
+
+    const studentIds = (students || []).map((student: {id: string}) => student.id);
+    if (studentIds.length === 0) {
+      return json(successResponse({
+        stats: { totalParticipants: 0, activeParticipants: 0, completedParticipants: 0, disconnectedParticipants: 0, waitingParticipants: 0, totalViolations: 0 },
+        participants: [], activities: [], updated_at: now,
+      }), origin);
+    }
+
+    const { data: sessions, error: sessionsError } = await client
+      .from("exam_sessions")
+      .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,exams(title,subjects(name))")
+      .in("student_id", studentIds)
+      .order("updated_at", { ascending: false })
+      .limit(300);
+    if (sessionsError) throw sessionsError;
+
+    const { data: heartbeats, error: heartbeatError } = await client
+      .from("session_heartbeats")
+      .select("session_id,last_seen_at,connection_state")
+      .in("session_id", (sessions || []).map((session: {id: string}) => session.id));
+    if (heartbeatError) throw heartbeatError;
+
+    const heartbeatMap = new Map((heartbeats || []).map((item: any) => [item.session_id, item]));
+    const studentMap = new Map((students || []).map((student: any) => [student.id, student]));
+    const participants = (sessions || []).map((session: any) => {
+      const student: any = studentMap.get(session.student_id) || {};
+      const heartbeat: any = heartbeatMap.get(session.id) || {};
+      const seenAt = heartbeat.last_seen_at || session.last_heartbeat_at;
+      const online = Boolean(seenAt && Date.now() - new Date(seenAt).getTime() <= 60000);
+      return {
+        student_id: session.student_id,
+        session_id: session.id,
+        student_name: student.profiles?.full_name || "",
+        nis: student.student_number || "",
+        class_name: student.classes?.name || "",
+        exam_title: session.exams?.title || "",
+        subject_name: session.exams?.subjects?.name || "",
+        status: session.status,
+        connection_status: online ? "online" : "offline",
+        progress: 0,
+        answered_questions: 0,
+        total_questions: 0,
+        violation_count: session.violation_count || 0,
+        last_seen: seenAt || null,
+      };
+    });
+
+    const activeParticipants = participants.filter((p: any) => p.status === "started").length;
+    const completedParticipants = participants.filter((p: any) => p.status === "submitted" || p.status === "auto_submitted").length;
+    const disconnectedParticipants = participants.filter((p: any) => p.connection_status === "offline" && p.status === "started").length;
+    const totalViolations = participants.reduce((sum: number, p: any) => sum + p.violation_count, 0);
+
+    return json(successResponse({
+      stats: {
+        totalParticipants: studentIds.length,
+        activeParticipants,
+        completedParticipants,
+        disconnectedParticipants,
+        waitingParticipants: Math.max(0, studentIds.length - participants.length),
+        totalViolations,
+      },
+      participants,
+      activities: [],
+      updated_at: now,
+    }, "Data dashboard proktor berhasil diambil."), origin);
+  } catch (error) {
+    console.error("[staff-dashboard-data]", error);
+    return json(errorResponse("Gagal memuat data dashboard petugas.", 500, "DASHBOARD_LOAD_FAILED"), origin);
+  }
+});

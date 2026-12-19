@@ -14,11 +14,12 @@
  */
 
 const DB_NAME = 'CBT_ASTS_DATABASE';
-const DB_VERSION = 1;
+const DB_VERSION = 4;
 
 const STORES = {
     SESSIONS: 'exam_sessions',
     QUESTIONS: 'exam_questions',
+    QUESTION_SNAPSHOTS: 'exam_question_snapshots',
     ANSWERS: 'exam_answers',
     SETTINGS: 'exam_settings'
 };
@@ -64,6 +65,11 @@ export function openDatabase() {
                     }
                 );
 
+            }
+
+            // Pastikan index tersedia juga pada database lama.
+            const questionStore = request.transaction.objectStore(STORES.QUESTIONS);
+            if (!questionStore.indexNames.contains('sessionId')) {
                 questionStore.createIndex(
                     'sessionId',
                     'sessionId',
@@ -79,17 +85,35 @@ export function openDatabase() {
                     }
                 );
 
-                answerStore.createIndex(
-                    'sessionId',
-                    'sessionId',
-                    { unique: false }
-                );
+            }
 
+            // Tambahkan index yang belum ada tanpa menghapus jawaban lama.
+            const answerStore = request.transaction.objectStore(STORES.ANSWERS);
+            if (!answerStore.indexNames.contains('sessionId')) {
+                answerStore.createIndex(
+                    'sessionId',
+                    'sessionId',
+                    { unique: false }
+                );
+            }
+
+            if (!answerStore.indexNames.contains('questionId')) {
                 answerStore.createIndex(
                     'questionId',
                     'questionId',
                     { unique: false }
                 );
+            }
+
+            // Snapshot soal memakai composite key agar ID soal yang sama
+            // pada sesi berbeda tidak saling menimpa. Store lama dipertahankan
+            // agar upgrade tidak menghapus data lokal peserta.
+            if (!db.objectStoreNames.contains(STORES.QUESTION_SNAPSHOTS)) {
+                const snapshotStore = db.createObjectStore(
+                    STORES.QUESTION_SNAPSHOTS,
+                    { keyPath: ['sessionId', 'id'] }
+                );
+                snapshotStore.createIndex('sessionId', 'sessionId', { unique: false });
             }
 
             if (!db.objectStoreNames.contains(STORES.SETTINGS)) {
@@ -143,13 +167,25 @@ async function putData(storeName, value) {
 
         const store = transaction.objectStore(storeName);
         const request = store.put(value);
+        let savedKey;
 
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+            savedKey = request.result;
+        };
 
         request.onerror = () => {
             reject(
                 request.error ||
                 new Error('Gagal menyimpan data lokal.')
+            );
+        };
+
+        transaction.oncomplete = () => resolve(savedKey);
+
+        transaction.onerror = () => {
+            reject(
+                transaction.error ||
+                new Error('Gagal menyelesaikan transaksi penyimpanan lokal.')
             );
         };
 
@@ -300,6 +336,31 @@ export async function getExamSession(sessionId) {
 }
 
 /**
+ * Menemukan sesi ujian lokal yang dapat dipulihkan oleh pemilik akun.
+ * Hanya dipakai untuk pemulihan tampilan offline; server tetap wajib
+ * memvalidasi sesi saat pengumpulan jawaban akhir.
+ */
+export async function getRecoverableExamSession(profileId) {
+    if (!profileId) return null;
+
+    const sessions = await getAllData(STORES.SESSIONS);
+    const candidates = sessions
+        .filter((session) =>
+            session.profileId === profileId &&
+            session.status === 'started' &&
+            session.sessionId &&
+            session.examSnapshot &&
+            session.deadline_at &&
+            Number.isFinite(Date.parse(session.deadline_at))
+        )
+        .sort((a, b) =>
+            String(b.savedAt || '').localeCompare(String(a.savedAt || ''))
+        );
+
+    return candidates[0] || null;
+}
+
+/**
  * Menyimpan daftar soal untuk sesi tertentu.
  */
 export async function saveExamQuestions(sessionId, questions) {
@@ -311,21 +372,35 @@ export async function saveExamQuestions(sessionId, questions) {
 
     return new Promise((resolve, reject) => {
         const transaction = db.transaction(
-            STORES.QUESTIONS,
+            STORES.QUESTION_SNAPSHOTS,
             'readwrite'
         );
 
-        const store = transaction.objectStore(STORES.QUESTIONS);
+        const store = transaction.objectStore(STORES.QUESTION_SNAPSHOTS);
+        const index = store.index('sessionId');
+        const existingKeysRequest = index.getAllKeys(sessionId);
 
-        for (const question of questions) {
-            if (!question.id) continue;
+        existingKeysRequest.onsuccess = () => {
+            // Hapus snapshot soal lama untuk sesi ini agar tidak ada
+            // soal sisa jika daftar soal berubah saat sesi dipulihkan.
+            for (const key of existingKeysRequest.result || []) {
+                store.delete(key);
+            }
 
-            store.put({
-                ...question,
-                sessionId,
-                savedAt: new Date().toISOString()
-            });
-        }
+            for (const question of questions) {
+                if (!question.id) continue;
+
+                store.put({
+                    ...question,
+                    sessionId,
+                    savedAt: new Date().toISOString()
+                });
+            }
+        };
+
+        existingKeysRequest.onerror = () => {
+            transaction.abort();
+        };
 
         transaction.oncomplete = () => resolve(true);
 
@@ -349,7 +424,7 @@ export async function saveExamQuestions(sessionId, questions) {
  * Mengambil daftar soal dari sesi tertentu.
  */
 export async function getExamQuestions(sessionId) {
-    return getDataBySession(STORES.QUESTIONS, sessionId);
+    return getDataBySession(STORES.QUESTION_SNAPSHOTS, sessionId);
 }
 
 /**
@@ -507,6 +582,7 @@ export async function clearExamSession(sessionId) {
             [
                 STORES.SESSIONS,
                 STORES.QUESTIONS,
+                STORES.QUESTION_SNAPSHOTS,
                 STORES.ANSWERS
             ],
             'readwrite'
@@ -517,6 +593,7 @@ export async function clearExamSession(sessionId) {
 
         for (const storeName of [
             STORES.QUESTIONS,
+            STORES.QUESTION_SNAPSHOTS,
             STORES.ANSWERS
         ]) {
             const store = transaction.objectStore(storeName);

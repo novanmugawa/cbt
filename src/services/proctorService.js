@@ -64,28 +64,26 @@ function normalizeSession(session) {
     const questionOrders = session.exam_question_orders || [];
     const answers = session.exam_answers || [];
 
-    const totalQuestions = Number(
-        session.total_questions ??
-        questionOrders.length ??
-        0
-    );
+    const totalQuestions = questionOrders.length;
 
     const answeredQuestions = answers.filter(answer => {
-        const value = answer.answer;
-
-        return value !== null &&
-            value !== undefined &&
-            String(value).trim() !== '';
+        const value = answer.answer_data;
+        if (value === null || value === undefined) return false;
+        if (typeof value === 'string') return value.trim().length > 0;
+        if (Array.isArray(value)) return value.length > 0;
+        if (typeof value === 'object') return Object.keys(value).length > 0;
+        return true;
     }).length;
 
-    const lastSeen = session.last_seen || session.last_heartbeat_at || null;
+    const lastSeen = session.last_heartbeat_at || null;
 
     const statusMap = {
-        in_progress: 'active',
+        started: 'active',
         submitted: 'completed',
-        completed: 'completed',
-        not_started: 'waiting',
-        expired: 'completed'
+        auto_submitted: 'completed',
+        expired: 'completed',
+        locked: 'locked',
+        cancelled: 'cancelled'
     };
 
     const status = statusMap[session.status] || session.status || 'unknown';
@@ -95,7 +93,7 @@ function normalizeSession(session) {
         session_id: session.id,
         student_id: student.id || session.student_id,
         student_name: profile.full_name || student.full_name || '-',
-        nis: student.nis || '',
+        nis: student.student_number || '',
         class_id: classData.id || student.class_id || null,
         class_name: classData.name || '-',
         major: classData.major || '',
@@ -129,6 +127,10 @@ function normalizeSession(session) {
 async function fetchSessions(filters = {}) {
     const client = getClient();
 
+    // Belum ada sesi database untuk peserta yang belum memulai ujian.
+    // Jangan salah menampilkan sesi aktif sebagai peserta menunggu.
+    if (filters.status === 'waiting') return [];
+
     let query = client
         .from('exam_sessions')
         .select(`
@@ -139,14 +141,11 @@ async function fetchSessions(filters = {}) {
             started_at,
             deadline_at,
             submitted_at,
-            last_seen,
             last_heartbeat_at,
-            total_questions,
             violation_count,
             students!inner (
                 id,
-                nis,
-                full_name,
+                student_number,
                 class_id,
                 profiles (
                     full_name
@@ -171,7 +170,7 @@ async function fetchSessions(filters = {}) {
             ),
             exam_answers (
                 question_id,
-                answer
+                answer_data
             )
         `);
 
@@ -188,16 +187,15 @@ async function fetchSessions(filters = {}) {
     }
 
     if (filters.status) {
-        const statusMap = {
-            active: 'in_progress',
-            completed: 'submitted',
-            waiting: 'not_started'
-        };
-
-        query = query.eq(
-            'status',
-            statusMap[filters.status] || filters.status
-        );
+        if (filters.status === 'active') {
+            query = query.eq('status', 'started');
+        } else if (filters.status === 'completed') {
+            query = query.in('status', ['submitted', 'auto_submitted', 'expired']);
+        } else if (['started', 'submitted', 'auto_submitted', 'locked', 'expired', 'cancelled'].includes(filters.status)) {
+            query = query.eq('status', filters.status);
+        } else {
+            query = query.eq('status', filters.status);
+        }
     }
 
     if (filters.limit) {
@@ -281,11 +279,13 @@ export async function getProctorParticipantDetail(sessionId) {
             .select(`
                 id,
                 violation_type,
-                description,
-                created_at
+                details,
+                occurrence_number,
+                action_taken,
+                occurred_at
             `)
             .eq('session_id', sessionId)
-            .order('created_at', { ascending: false })
+            .order('occurred_at', { ascending: false })
             .limit(100);
 
         if (violationError) throw violationError;
@@ -300,10 +300,12 @@ export async function getProctorParticipantDetail(sessionId) {
                 violations: violations || [],
                 answers: (session.exam_answers || []).map(answer => ({
                     question_id: answer.question_id,
-                    question_type: answer.question_type || 'unknown',
-                    is_answered: answer.answer !== null &&
-                        answer.answer !== undefined &&
-                        String(answer.answer).trim() !== ''
+                    question_type: 'unknown',
+                    is_answered: answer.answer_data !== null &&
+                        answer.answer_data !== undefined &&
+                        (typeof answer.answer_data === 'object'
+                            ? Object.keys(answer.answer_data).length > 0
+                            : String(answer.answer_data).trim() !== '')
                 }))
             }
         };
@@ -385,11 +387,11 @@ export async function getProctorRecentActivities(limit = 10) {
                 id,
                 session_id,
                 violation_type,
-                description,
-                created_at,
+                details,
+                occurred_at,
                 exam_sessions (
                     students (
-                        nis,
+                        student_number,
                         profiles (
                             full_name
                         )
@@ -399,7 +401,7 @@ export async function getProctorRecentActivities(limit = 10) {
                     )
                 )
             `)
-            .order('created_at', { ascending: false })
+            .order('occurred_at', { ascending: false })
             .limit(Math.min(Math.max(Number(limit) || 10, 1), 100));
 
         if (error) throw error;
@@ -414,11 +416,11 @@ export async function getProctorRecentActivities(limit = 10) {
                 id: item.id,
                 session_id: item.session_id,
                 student_name: profile.full_name || '-',
-                nis: student.nis || '',
+                nis: student.student_number || '',
                 exam_title: exam.title || '-',
                 violation_type: item.violation_type,
-                description: item.description || '',
-                created_at: item.created_at
+                description: item.details?.description || '',
+                created_at: item.occurred_at
             };
         });
 

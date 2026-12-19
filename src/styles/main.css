@@ -16102,3 +16102,41 @@ button.is-loading {
         width: 100%;
     }
 }
+
+
+/* Login role switch: Peserta / Petugas */
+.login-mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    width: 100%;
+    margin: 22px 0 24px;
+    padding: 5px;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    background: #f1f5f9;
+}
+.login-mode-option {
+    min-height: 43px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.login-mode-option:hover { color: #1d4ed8; }
+.login-mode-option.is-active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
+}
+.login-mode-option:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .3);
+    outline-offset: 2px;
+}
+@media (max-width: 576px) {
+    .login-mode-switch { margin: 18px 0 21px; }
+}

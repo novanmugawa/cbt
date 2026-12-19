@@ -13,6 +13,47 @@ import { getSupabase } from './supabase.js';
 const RESULT_TABLE = 'exam_results';
 const SESSION_TABLE = 'exam_sessions';
 
+async function getStudentExamList(payload = {}) {
+    const supabase = getSupabase();
+    const { data, error } = await supabase.functions.invoke('exam-list', {
+        body: payload
+    });
+
+    if (error) {
+        throw new Error(error.message || 'Gagal mengambil hasil ujian peserta.');
+    }
+    if (data?.success === false) {
+        throw new Error(data.message || 'Hasil ujian tidak dapat diambil.');
+    }
+
+    return data?.data ?? data ?? {};
+}
+
+function normalizeStudentResult(item) {
+    const result = {
+        id: item.session_id,
+        session_id: item.session_id,
+        exam_id: item.exam_id,
+        status: item.status || 'submitted',
+        submitted_at: item.submitted_at || null,
+        exams: {
+            id: item.exam_id,
+            title: item.exam_title || '-',
+            subjects: { name: item.subject_name || '-' }
+        },
+        exam_results: [{
+            session_id: item.session_id,
+            mcq_score: item.mcq_score ?? null,
+            essay_score: item.essay_score ?? null,
+            total_score: item.total_score ?? null,
+            max_score: item.max_score ?? null,
+            essay_graded: item.essay_graded === true,
+            finalized_at: item.finalized_at || null
+        }]
+    };
+    return result;
+}
+
 /**
  * Mengambil hasil ujian berdasarkan ID sesi.
  */
@@ -22,6 +63,25 @@ export async function getResultBySession(sessionId) {
     }
 
     const supabase = getSupabase();
+    const { data: authData } = await supabase.auth.getUser();
+
+    if (authData?.user) {
+        const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', authData.user.id)
+            .maybeSingle();
+
+        if (profile?.role === 'student') {
+            const payload = await getStudentExamList({ resultSessionId: sessionId });
+            const result = payload.result;
+            if (!result) return null;
+            return {
+                id: result.session_id,
+                ...result
+            };
+        }
+    }
 
     const { data, error } = await supabase
         .from(RESULT_TABLE)
@@ -41,9 +101,7 @@ export async function getResultBySession(sessionId) {
         .maybeSingle();
 
     if (error) {
-        throw new Error(
-            error.message || 'Gagal mengambil hasil ujian.'
-        );
+        throw new Error(error.message || 'Gagal mengambil hasil ujian.');
     }
 
     return data;
@@ -59,77 +117,21 @@ export async function getMyExamResults({
     limit = 20
 } = {}) {
     const supabase = getSupabase();
-
     const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.min(
-        100,
-        Math.max(1, Number(limit) || 20)
-    );
-
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
     const from = (safePage - 1) * safeLimit;
-    const to = from + safeLimit - 1;
-
-    const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-    if (authError || !authData.user) {
-        throw new Error('Silakan login terlebih dahulu.');
-    }
-
-    const { data: student, error: studentError } =
-        await supabase
-            .from('students')
-            .select('id')
-            .eq('profile_id', authData.user.id)
-            .single();
-
-    if (studentError || !student) {
-        throw new Error('Data peserta tidak ditemukan.');
-    }
-
-    const { data, error, count } = await supabase
-        .from(SESSION_TABLE)
-        .select(`
-            id,
-            exam_id,
-            status,
-            started_at,
-            submitted_at,
-            exams (
-                id,
-                title,
-                subject_id,
-                subjects (
-                    name
-                )
-            ),
-            exam_results (
-                id,
-                mcq_score,
-                essay_score,
-                total_score,
-                max_score,
-                essay_graded,
-                finalized_at
-            )
-        `, { count: 'exact' })
-        .eq('student_id', student.id)
-        .in('status', ['submitted', 'auto_submitted'])
-        .order('submitted_at', { ascending: false })
-        .range(from, to);
-
-    if (error) {
-        throw new Error(
-            error.message || 'Gagal mengambil riwayat hasil ujian.'
-        );
-    }
+    const payload = await getStudentExamList({});
+    const allResults = Array.isArray(payload.results) ? payload.results : [];
+    const results = allResults
+        .slice(from, from + safeLimit)
+        .map(normalizeStudentResult);
 
     return {
-        results: data || [],
-        total: count || 0,
+        results,
+        total: allResults.length,
         page: safePage,
         limit: safeLimit,
-        totalPages: Math.ceil((count || 0) / safeLimit)
+        totalPages: Math.ceil(allResults.length / safeLimit)
     };
 }
 
@@ -147,12 +149,17 @@ export async function getMyResultSummary() {
     let completed = 0;
     let pendingGrading = 0;
     let graded = 0;
+    let hiddenResults = 0;
     let totalScore = 0;
 
     for (const item of results) {
         const result = item.exam_results?.[0];
 
         if (!result) continue;
+        if (item.status === 'hidden') {
+            hiddenResults++;
+            continue;
+        }
 
         completed++;
 
@@ -166,9 +173,10 @@ export async function getMyResultSummary() {
     }
 
     return {
-        totalExams: completed,
+        totalExams: results.length,
         graded,
         pendingGrading,
+        hiddenResults,
         averageScore: completed
             ? Number((totalScore / completed).toFixed(2))
             : 0
@@ -209,11 +217,9 @@ export async function getExamResults(examId, {
             started_at,
             submitted_at,
             students (
-                nis,
-                full_name,
-                classes (
-                    name
-                )
+                student_number,
+                profiles (full_name),
+                classes (name)
             ),
             exam_results (
                 id,
@@ -236,8 +242,21 @@ export async function getExamResults(examId, {
         );
     }
 
+    const results = (data || []).map(item => {
+        const student = Array.isArray(item.students) ? item.students[0] : item.students;
+        const profile = Array.isArray(student?.profiles) ? student.profiles[0] : student?.profiles;
+        return {
+            ...item,
+            students: student ? {
+                ...student,
+                nis: student.student_number || '',
+                full_name: profile?.full_name || '-'
+            } : null
+        };
+    });
+
     return {
-        results: data || [],
+        results,
         total: count || 0,
         page: safePage,
         limit: safeLimit,

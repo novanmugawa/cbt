@@ -49,6 +49,7 @@ export function renderBankSoal(target, {
     onUpdate = async () => {},
     onDelete = async () => {},
     onToggleStatus = async () => {},
+    onImport = () => {},
     onRefresh = async () => {},
     onBack = () => {}
 } = {}) {
@@ -291,9 +292,14 @@ export function renderBankSoal(target, {
                         <h2>Bank Soal</h2>
                         <p>Kelola soal pilihan ganda dan esai untuk ujian ASTS.</p>
                     </div>
-                    <button type="button" class="cbt-question-btn primary" data-action="add">
-                        + Tambah Soal
-                    </button>
+                    <div class="cbt-question-heading-actions">
+                        <button type="button" class="cbt-question-btn" data-action="import">
+                            Import Soal
+                        </button>
+                        <button type="button" class="cbt-question-btn primary" data-action="add">
+                            + Tambah Soal
+                        </button>
+                    </div>
                 </div>
 
                 <div class="cbt-question-stat-grid">
@@ -468,6 +474,7 @@ export function renderBankSoal(target, {
         const id = button.dataset.id;
 
         if (action === 'back') return onBack();
+        if (action === 'import') return onImport();
         if (action === 'add') return renderModal();
         if (action === 'close-modal') return closeModal();
 
@@ -577,6 +584,7 @@ export function renderBankSoal(target, {
         },
         destroy: () => {
             target.removeEventListener('click', handleClick);
+            target.removeEventListener('click', handleOverlayClick);
             target.removeEventListener('input', handleInput);
             target.removeEventListener('change', handleChange);
             target.removeEventListener('submit', handleSubmitEvent);

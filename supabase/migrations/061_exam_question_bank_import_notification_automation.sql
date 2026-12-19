@@ -113,7 +113,7 @@ BEGIN
         title,
         message,
         severity,
-        metadata,
+        notification_data,
         event_key,
         created_at
     )

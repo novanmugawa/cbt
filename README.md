@@ -321,19 +321,24 @@ Simpan informasi berikut secara aman:
 - Service role key untuk server.
 - Password database.
 
-### 2. Siapkan database
+### 2. Siapkan database — WAJIB audit sebelum migrasi
 
-Jalankan file migration SQL secara berurutan melalui SQL Editor Supabase.
+**Jangan menjalankan seluruh migration 001–086 secara massal pada database Supabase CBT ASTS yang sudah ada.** Database proyek ini sebelumnya telah memiliki tabel, enum, fungsi, trigger, dan kebijakan yang dibuat sebagian secara manual. Struktur aktualnya berbeda dari asumsi beberapa migration awal.
 
-Urutan migration mengikuti nama file:
+Status audit saat ini:
+- Migration 001–080 belum diterapkan ke database proyek yang sudah ada.
+- Migration 081–086 juga masih berupa file repository dan belum diterapkan.
+- Database yang sudah ada harus direkonsiliasi berdasarkan struktur aktual; jangan menghapus tabel, membuat ulang database, atau menjalankan `supabase db push` tanpa rencana migrasi yang telah diverifikasi.
+- File `supabase/diagnostics/verify_reconciliation_081_086.sql` merupakan pemeriksaan baca-saja untuk memeriksa objek yang diperlukan setelah proses rekonsiliasi. File ini bukan migration.
 
-```text
-001_initial_schema.sql
-002_auth_accounts.sql
-003_security_policies.sql
-```
+Sebelum mengubah database:
+1. Buat backup database dan pastikan backup dapat dipulihkan.
+2. Bandingkan tabel, kolom, tipe enum, constraint, indeks, trigger, fungsi, RLS, dan grants aktual dengan kebutuhan aplikasi.
+3. Uji SQL pada database staging yang terpisah.
+4. Jalankan hanya perubahan yang telah ditinjau dan terbukti kompatibel.
+5. Verifikasi hasilnya sebelum deployment Edge Functions.
 
-**Penting:** Periksa isi setiap migration sebelum menjalankannya. Migration awal mungkin tidak dapat dijalankan berulang kali pada database yang sudah memiliki tabel.
+Untuk database Supabase baru yang benar-benar kosong, tetap validasi seluruh rangkaian migration pada PostgreSQL/Supabase staging terlebih dahulu. Jangan menganggap keberhasilan build frontend sebagai bukti migration database valid.
 
 ### 3. Konfigurasi Edge Functions
 

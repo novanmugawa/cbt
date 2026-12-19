@@ -7,9 +7,9 @@ CREATE TABLE IF NOT EXISTS
 public.exam_question_notification_delivery_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    queue_id UUID NOT NULL
+    queue_id UUID
         REFERENCES public.exam_question_notification_delivery_queue(id)
-        ON DELETE CASCADE,
+        ON DELETE SET NULL,
 
     attempt_number INTEGER NOT NULL CHECK (attempt_number > 0),
 

@@ -99,6 +99,11 @@ function normalizeResultData(data = {}) {
         data.essay_score ??
         null;
 
+    const maxScore =
+        result.max_score ??
+        data.max_score ??
+        null;
+
     const finalScore =
         result.final_score ??
         result.total_score ??
@@ -161,6 +166,7 @@ function normalizeResultData(data = {}) {
             objectiveScore,
             essayScore,
             finalScore,
+            maxScore,
             startedAt:
                 result.started_at ||
                 data.started_at ||
@@ -412,7 +418,7 @@ export function renderHasilUjian(target, {
                                 <strong>Nilai Akhir</strong>
                                 <small>
                                     ${canShowFinalScore
-                                        ? 'Seluruh penilaian telah selesai'
+                                        ? (result.maxScore !== null ? `Nilai maksimum: ${formatScore(result.maxScore)}` : 'Seluruh penilaian telah selesai')
                                         : 'Nilai akhir belum dapat ditampilkan'}
                                 </small>
                             </div>
