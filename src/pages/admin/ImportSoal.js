@@ -1,8 +1,4 @@
 
-import { readSheet } from 'read-excel-file/browser';
-import * as mammothModule from 'mammoth/mammoth.browser';
-
-const mammoth = mammothModule.default || mammothModule;
 
 const escapeHTML = (value = '') =>
     String(value).replace(/[&<>"']/g, char => ({
@@ -160,6 +156,7 @@ const parseExcel = async (file, subjects) => {
         return rowsToQuestions(parseCsvRows(await file.text()), subjects);
     }
 
+    const { readSheet } = await import('read-excel-file/browser');
     const rows = await readSheet(file);
     return rowsToQuestions(
         rows.map(row => row.map(cell => cellToText(cell))),
@@ -491,6 +488,8 @@ export const renderImportSoal = (target, {
                 importedQuestions = await parseExcel(file, subjects);
             } else if (extension === 'docx') {
                 const arrayBuffer = await file.arrayBuffer();
+                const mammothModule = await import('mammoth/mammoth.browser');
+                const mammoth = mammothModule.default || mammothModule;
                 const result = await mammoth.extractRawText({ arrayBuffer });
                 importedQuestions = parseTextQuestions(result.value, subjects);
             } else if (extension === 'txt') {
