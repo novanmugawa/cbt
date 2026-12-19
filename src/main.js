@@ -743,7 +743,7 @@ async function handleStaffNavigation(page, params = {}) {
         }
         if (page === 'pengaturan-ujian') {
             const [exams, subjects, classes] = await Promise.all([
-                getAdminExams({ limit: 200 }),
+                getAdminExams({ limit: 200, excludeArchived: true }),
                 getAdminSubjects({ limit: 200, active: true }),
                 getAdminClasses({ limit: 500, active: true })
             ]);
@@ -771,7 +771,7 @@ async function handleStaffNavigation(page, params = {}) {
                     return response;
                 },
                 onRefresh: async () => {
-                    const response = await getAdminExams({ limit: 200 });
+                    const response = await getAdminExams({ limit: 200, excludeArchived: true });
                     if (!response.success) throw new Error(response.message || 'Gagal memuat ulang daftar ujian.');
                     return response.data || [];
                 },
