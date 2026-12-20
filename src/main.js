@@ -55,7 +55,7 @@ import {
 } from './services/proctorService.js';
 import { getViolations } from './services/violationService.js';
 
-import { renderDataSiswa } from './pages/admin/DataSiswa.js';
+import { renderDataSiswa, destroyDataSiswa } from './pages/admin/DataSiswa.js';
 import { renderImportSiswa } from './pages/admin/ImportSiswa.js';
 import { renderImportSoal } from './pages/admin/ImportSoal.js';
 import { renderDataGuru } from './pages/admin/DataGuru.js';
@@ -512,6 +512,8 @@ function staffActionNotice() {
 }
 
 async function handleStaffNavigation(page, params = {}) {
+    // Lepaskan listener modul Data Siswa sebelum mengganti halaman.
+    destroyDataSiswa();
     if (bankSoalCleanup) {
         bankSoalCleanup.destroy?.();
         bankSoalCleanup = null;
