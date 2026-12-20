@@ -199,7 +199,7 @@ function renderQuestionContent(question, answer) {
     `;
 }
 
-function renderQuestionNavigation(questions, answers, currentIndex) {
+function renderQuestionNavigation(questions, answers, currentIndex, doubtfulQuestions = new Set()) {
     return questions.map((question, index) => {
         const answer = answers[question.id];
         const answered = Array.isArray(answer)
@@ -215,12 +215,14 @@ function renderQuestionNavigation(questions, answers, currentIndex) {
                     exam-nav-number
                     ${answered ? 'answered' : 'unanswered'}
                     ${current ? 'current' : ''}
+                    ${doubtfulQuestions.has(question.id) ? 'doubtful' : ''}
                 "
                 data-question-index="${index}"
                 aria-label="Soal nomor ${index + 1}"
                 aria-current="${current ? 'true' : 'false'}"
             >
-                ${index + 1}
+                <span>${index + 1}</span>
+                ${doubtfulQuestions.has(question.id) ? '<span class="exam-nav-flag" aria-hidden="true">⚑</span>' : ''}
             </button>
         `;
     }).join('');
@@ -282,6 +284,7 @@ export async function renderHalamanUjian(
     let localSessionRecord = null;
     let navigationSaveQueue = Promise.resolve();
     let answers = {};
+    const doubtfulQuestions = new Set();
     let isSubmitting = false;
     let isExpired = false;
     let violationCount = Number(session.violation_count || 0);
@@ -370,6 +373,7 @@ export async function renderHalamanUjian(
 
             if (validQuestion && record.syncStatus !== 'submitted') {
                 answers[record.questionId] = record.answerData ?? record.answer ?? '';
+                if (record.isDoubtful) doubtfulQuestions.add(record.questionId);
             }
         });
     } catch (error) {
@@ -454,6 +458,15 @@ export async function renderHalamanUjian(
                             class="cbt-navigation-button secondary"
                         >
                             ← Sebelumnya
+                        </button>
+
+                        <button
+                            type="button"
+                            id="exam-mark-doubtful"
+                            class="cbt-navigation-button doubtful"
+                            aria-pressed="false"
+                        >
+                            ⚑ Ragu-ragu
                         </button>
 
                         <button
@@ -641,14 +654,20 @@ export async function renderHalamanUjian(
         navigation.innerHTML = renderQuestionNavigation(
             normalizedQuestions,
             answers,
-            currentIndex
+            currentIndex,
+            doubtfulQuestions
         );
     }
 
     function updateNavigationButtons() {
         $('#exam-previous').disabled = currentIndex === 0;
-        $('#exam-next').disabled =
-            currentIndex === normalizedQuestions.length - 1;
+        $('#exam-next').disabled = currentIndex === normalizedQuestions.length - 1;
+        const question = normalizedQuestions[currentIndex];
+        const marked = doubtfulQuestions.has(question.id);
+        const button = $('#exam-mark-doubtful');
+        button.classList.toggle('active', marked);
+        button.setAttribute('aria-pressed', String(marked));
+        button.textContent = marked ? '⚑ Ditandai ragu-ragu' : '⚑ Tandai ragu-ragu';
     }
 
     function renderCurrentQuestion() {
@@ -670,7 +689,7 @@ export async function renderHalamanUjian(
         updateProgress();
     }
 
-    function queueAnswerSave(questionId, answer) {
+    function queueAnswerSave(questionId, answer, isDoubtful = doubtfulQuestions.has(questionId)) {
         setSaveStatus('Menyimpan jawaban...', 'saving');
 
         const task = saveQueue.then(() =>
@@ -678,7 +697,7 @@ export async function renderHalamanUjian(
                 sessionId,
                 questionId,
                 answerData: answer,
-                isDoubtful: false
+                isDoubtful
             })
         );
 
@@ -1051,6 +1070,16 @@ export async function renderHalamanUjian(
         clearCurrentAnswer();
     }
 
+    function handleMarkDoubtful() {
+        const question = normalizedQuestions[currentIndex];
+        if (!question) return;
+        if (doubtfulQuestions.has(question.id)) doubtfulQuestions.delete(question.id);
+        else doubtfulQuestions.add(question.id);
+        queueAnswerSave(question.id, answers[question.id] ?? '', doubtfulQuestions.has(question.id));
+        updateNavigationButtons();
+        updateProgress();
+    }
+
     function handleSubmitButton() {
         showSubmitDialog(false);
     }
@@ -1081,6 +1110,7 @@ export async function renderHalamanUjian(
     $('#exam-previous').addEventListener('click', handlePrevious);
     $('#exam-next').addEventListener('click', handleNext);
     $('#exam-clear-answer').addEventListener('click', handleClear);
+    $('#exam-mark-doubtful').addEventListener('click', handleMarkDoubtful);
     $('#exam-submit-button').addEventListener('click', handleSubmitButton);
 
     $('#exam-dialog-cancel').addEventListener('click', handleDialogCancel);
@@ -1129,6 +1159,7 @@ export async function renderHalamanUjian(
         $('#exam-previous')?.removeEventListener('click', handlePrevious);
         $('#exam-next')?.removeEventListener('click', handleNext);
         $('#exam-clear-answer')?.removeEventListener('click', handleClear);
+        $('#exam-mark-doubtful')?.removeEventListener('click', handleMarkDoubtful);
         $('#exam-submit-button')?.removeEventListener('click', handleSubmitButton);
 
         $('#exam-dialog-cancel')?.removeEventListener('click', handleDialogCancel);
