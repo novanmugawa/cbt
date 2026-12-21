@@ -16141,90 +16141,101 @@ button.is-loading {
     .login-mode-switch { margin: 18px 0 21px; }
 }
 
-/* CBT ASTS: navigasi ringkas dan pilihan jawaban tanpa label huruf */
+/* CBT ASTS: tombol mengikuti ukuran teks, opsi jawaban fleksibel */
 .cbt-exam-page .cbt-question-actions {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 9px 12px;
     margin-top: 16px;
 }
-.cbt-exam-page .cbt-navigation-button {
+.cbt-exam-page .cbt-question-actions .cbt-navigation-button {
     display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    max-width: 100%;
+    min-height: 34px;
     align-items: center;
     justify-content: center;
-    min-width: 0;
-    min-height: 36px;
-    padding: 7px 10px;
-    border: 1px solid transparent;
+    padding: 7px 12px;
+    border: 1px solid currentColor;
     border-radius: 8px;
     font-size: 12px;
     font-weight: 650;
-    line-height: 1.2;
+    line-height: 1.25;
     white-space: nowrap;
-    cursor: pointer;
-    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    box-sizing: border-box;
 }
-.cbt-exam-page .cbt-navigation-button:not(:disabled):hover {
-    box-shadow: 0 2px 7px rgba(15,23,42,.10);
-}
-.cbt-exam-page .cbt-navigation-button:focus-visible {
-    outline: 2px solid rgba(37,99,235,.35);
-    outline-offset: 2px;
-}
-.cbt-exam-page #exam-previous {
+.cbt-exam-page .cbt-question-actions #exam-previous {
     color: #1e3a8a;
     background: #eff6ff;
     border-color: #bfdbfe;
 }
-.cbt-exam-page #exam-next {
-    color: #fff;
-    background: #1d4ed8;
-    border-color: #1d4ed8;
-}
-.cbt-exam-page #exam-next:not(:disabled):hover { background: #1e40af; }
-.cbt-exam-page .cbt-navigation-button:disabled {
-    opacity: .42;
-    cursor: not-allowed;
-    box-shadow: none;
-}
-.cbt-exam-page #exam-clear-answer {
-    color: #475569;
-    background: #f8fafc;
-    border-color: #cbd5e1;
-}
-.cbt-exam-page #exam-mark-doubtful {
+.cbt-exam-page .cbt-question-actions #exam-mark-doubtful {
     color: #92400e;
     background: #fffbeb;
     border-color: #fcd34d;
 }
-.cbt-exam-page #exam-mark-doubtful.active {
+.cbt-exam-page .cbt-question-actions #exam-mark-doubtful.active {
     color: #fff;
     background: #b45309;
     border-color: #92400e;
 }
-.cbt-exam-page .exam-nav-number.doubtful {
-    outline: 2px solid #d97706;
-    outline-offset: 1px;
-    position: relative;
+.cbt-exam-page .cbt-question-actions #exam-clear-answer {
+    color: #475569;
+    background: #f8fafc;
+    border-color: #cbd5e1;
 }
-.cbt-exam-page .exam-nav-flag {
-    position: absolute;
-    top: -7px;
-    right: -5px;
-    color: #b45309;
-    font-size: 13px;
-    line-height: 1;
-    text-shadow: 0 1px 2px #fff;
+.cbt-exam-page .cbt-question-actions #exam-next {
+    color: #fff;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+.cbt-exam-page .cbt-question-actions .cbt-navigation-button:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+}
+.cbt-exam-page .exam-options {
+    align-items: flex-start;
+    gap: 9px;
+}
+.cbt-exam-page .exam-option {
+    display: inline-flex;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 0;
+    padding: 10px 13px;
+    box-sizing: border-box;
+}
+.cbt-exam-page .exam-option-content {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-top: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.cbt-exam-page .exam-option-media {
+    max-width: 100%;
+    height: auto;
 }
 @media (max-width: 640px) {
     .cbt-exam-page .cbt-question-actions {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: flex-start;
         gap: 8px;
     }
-    .cbt-exam-page .cbt-navigation-button {
-        min-height: 35px;
-        padding: 7px 8px;
+    .cbt-exam-page .cbt-question-actions .cbt-navigation-button {
+        min-height: 33px;
+        padding: 6px 9px;
         font-size: 11px;
+    }
+    .cbt-exam-page .exam-option {
+        padding: 9px 11px;
     }
 }
