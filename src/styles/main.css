@@ -16102,3 +16102,217 @@ button.is-loading {
         width: 100%;
     }
 }
+
+
+/* Login role switch: Peserta / Petugas */
+.login-mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    width: 100%;
+    margin: 22px 0 24px;
+    padding: 5px;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    background: #f1f5f9;
+}
+.login-mode-option {
+    min-height: 43px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.login-mode-option:hover { color: #1d4ed8; }
+.login-mode-option.is-active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
+}
+.login-mode-option:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .3);
+    outline-offset: 2px;
+}
+@media (max-width: 576px) {
+    .login-mode-switch { margin: 18px 0 21px; }
+}
+
+/* CBT ASTS: tombol mengikuti ukuran teks, opsi jawaban fleksibel */
+.cbt-exam-page .cbt-question-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px 12px;
+    margin-top: 16px;
+}
+.cbt-exam-page .cbt-question-actions .cbt-navigation-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    max-width: 100%;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 12px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+.cbt-exam-page .cbt-question-actions #exam-previous {
+    color: #1e3a8a;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+.cbt-exam-page .cbt-question-actions #exam-mark-doubtful {
+    color: #92400e;
+    background: #fffbeb;
+    border-color: #fcd34d;
+}
+.cbt-exam-page .cbt-question-actions #exam-mark-doubtful.active {
+    color: #fff;
+    background: #b45309;
+    border-color: #92400e;
+}
+.cbt-exam-page .cbt-question-actions #exam-clear-answer {
+    color: #475569;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+.cbt-exam-page .cbt-question-actions #exam-next {
+    color: #fff;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+.cbt-exam-page .cbt-question-actions .cbt-navigation-button:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+}
+.cbt-exam-page .exam-options {
+    align-items: flex-start;
+    gap: 9px;
+}
+.cbt-exam-page .exam-option {
+    display: inline-flex;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 0;
+    padding: 10px 13px;
+    box-sizing: border-box;
+}
+.cbt-exam-page .exam-option-content {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-top: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.cbt-exam-page .exam-option-media {
+    max-width: 100%;
+    height: auto;
+}
+@media (max-width: 640px) {
+    .cbt-exam-page .cbt-question-actions {
+        justify-content: flex-start;
+        gap: 8px;
+    }
+    .cbt-exam-page .cbt-question-actions .cbt-navigation-button {
+        min-height: 33px;
+        padding: 6px 9px;
+        font-size: 11px;
+    }
+    .cbt-exam-page .exam-option {
+        padding: 9px 11px;
+    }
+}
+
+
+/* CBT ASTS: penyempurnaan pilihan, status ragu-ragu, dan token */
+.cbt-exam-page .exam-options {
+    align-items: flex-start;
+}
+.cbt-exam-page .exam-option {
+    display: inline-flex;
+    width: max-content;
+    min-width: min(100%, 220px);
+    max-width: 100%;
+    flex: 0 1 auto;
+    align-items: center;
+    padding: 12px 16px;
+    border-radius: 10px;
+}
+.cbt-exam-page .exam-option-content {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.cbt-exam-page .exam-nav-number.doubtful:not(.current),
+.cbt-question-navigation-component .exam-nav-number.doubtful:not(.current) {
+    border-color: #f59e0b;
+    color: #9a4d00;
+    background: #ffedd5;
+}
+.cbt-question-navigation-component .legend-box.doubtful {
+    border-color: #f59e0b;
+    background: #f59e0b;
+}
+.cbt-question-navigation-component .cbt-navigation-legend .legend-box.doubtful {
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, .16);
+}
+.cbt-instructions-token-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 16px;
+}
+.cbt-instructions-token-notice label {
+    font-size: 14px;
+    font-weight: 750;
+}
+.cbt-instructions-token-notice .cbt-instructions-token-input {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 12px 16px;
+    border: 2px solid #e7b44e;
+    border-radius: 10px;
+    background: #fff;
+    color: #26364d;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    outline: none;
+}
+.cbt-instructions-token-notice .cbt-instructions-token-input:focus {
+    border-color: #d97706;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, .14);
+}
+.cbt-instructions-token-notice small {
+    font-size: 12px;
+}
+@media (max-width: 640px) {
+    .cbt-exam-page .exam-option {
+        min-width: min(100%, 190px);
+        padding: 11px 13px;
+    }
+    .cbt-instructions-token-notice .cbt-instructions-token-input {
+        min-height: 54px;
+        font-size: 18px;
+    }
+}

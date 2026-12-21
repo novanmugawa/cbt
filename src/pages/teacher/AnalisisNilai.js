@@ -28,7 +28,7 @@
  * }
  */
 
-import * as XLSX from 'xlsx';
+
 
 const escapeHTML = value =>
     String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -281,7 +281,7 @@ export function renderAnalisisNilai(target, {
                         </button>
                         <button data-action="export"
                             class="cbt-analysis-export">
-                            ↓ Ekspor Excel
+                            ↓ Ekspor CSV (Excel)
                         </button>
                     </div>
                 </header>
@@ -511,29 +511,27 @@ export function renderAnalisisNilai(target, {
             };
         });
 
-        const worksheet = XLSX.utils.json_to_sheet(rows);
-        worksheet['!cols'] = [
-            { wch: 6 },
-            { wch: 28 },
-            { wch: 15 },
-            { wch: 15 },
-            { wch: 28 },
-            { wch: 25 },
-            { wch: 20 },
-            { wch: 15 },
-            { wch: 15 },
-            { wch: 12 },
-            { wch: 18 },
-            { wch: 22 }
-        ];
-
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Nilai');
-
-        XLSX.writeFile(
-            workbook,
-            `Rekap-Nilai-CBT-ASTS-${new Date().toISOString().slice(0, 10)}.xlsx`
-        );
+        const headers = Object.keys(rows[0]);
+        const csvCell = value => {
+            let text = String(value ?? '');
+            // Cegah formula injection ketika CSV dibuka menggunakan aplikasi spreadsheet.
+            if (/^[=+@]/.test(text) || /^-/.test(text)) text = "'" + text;
+            return /[",\r\n]/.test(text)
+                ? '"' + text.replace(/"/g, '""') + '"'
+                : text;
+        };
+        const csv = [headers, ...rows.map(row => headers.map(header => row[header]))]
+            .map(row => row.map(csvCell).join(','))
+            .join('\r\n');
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Rekap-Nilai-CBT-ASTS-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     };
 
     const clickHandler = event => {

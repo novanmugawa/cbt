@@ -156,13 +156,13 @@ BEGIN
         RAISE EXCEPTION 'Data error tidak ditemukan';
     END IF;
 
-    IF v_error.resolution_status = 'resolved' THEN
+    IF v_error.resolution_status = 'corrected' THEN
         RAISE EXCEPTION 'Error sudah diselesaikan';
     END IF;
 
     UPDATE public.exam_question_import_errors
     SET
-        resolution_status = 'resolved',
+        resolution_status = 'corrected',
         resolved_by = p_actor_profile_id,
         resolved_at = NOW(),
         resolution_note = TRIM(p_resolution_note)
@@ -171,7 +171,7 @@ BEGIN
     RETURN jsonb_build_object(
         'success', TRUE,
         'error_id', p_error_id,
-        'resolution_status', 'resolved',
+        'resolution_status', 'corrected',
         'resolved_by', p_actor_profile_id,
         'resolved_at', NOW()
     );
@@ -244,7 +244,7 @@ SELECT
     ) AS unresolved_errors,
 
     COUNT(*) FILTER (
-        WHERE resolution_status = 'resolved'
+        WHERE resolution_status = 'corrected'
     ) AS resolved_errors,
 
     COUNT(*) FILTER (

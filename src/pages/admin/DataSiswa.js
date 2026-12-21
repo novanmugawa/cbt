@@ -100,15 +100,6 @@ const siswaRenderModal = (student = null, classes = []) => {
                         ${siswaFormField('Nama Lengkap', 'full_name', student?.full_name || '', 'text', true)}
 
                         <div class="cbt-student-form-group">
-                            <label for="student-gender">Jenis Kelamin</label>
-                            <select id="student-gender" name="gender">
-                                <option value="">Pilih jenis kelamin</option>
-                                <option value="L" ${student?.gender === 'L' ? 'selected' : ''}>Laki-laki</option>
-                                <option value="P" ${student?.gender === 'P' ? 'selected' : ''}>Perempuan</option>
-                            </select>
-                        </div>
-
-                        <div class="cbt-student-form-group">
                             <label for="student-class_id">Kelas <span class="required">*</span></label>
                             <select id="student-class_id" name="class_id" required>
                                 <option value="">Pilih kelas</option>
@@ -119,16 +110,6 @@ const siswaRenderModal = (student = null, classes = []) => {
                                     </option>
                                 `).join('')}
                             </select>
-                        </div>
-
-                        ${siswaFormField('Program Keahlian', 'major', student?.major || '')}
-                        ${siswaFormField('Email', 'email', student?.email || '', 'email')}
-                        ${siswaFormField('Nomor HP', 'phone', student?.phone || '', 'tel')}
-
-                        <div class="cbt-student-form-group full">
-                            <label for="student-address">Alamat</label>
-                            <textarea id="student-address" name="address"
-                                rows="3">${siswaEscape(student?.address || '')}</textarea>
                         </div>
 
                         ${!editing ? `
@@ -553,7 +534,7 @@ export function renderDataSiswa(target, options = {}) {
             if (!student) return;
 
             const confirmed = window.confirm(
-                `Apakah Anda yakin ingin menghapus data siswa "${student.full_name}"?`
+                `Akun ${student.full_name} akan dinonaktifkan agar riwayat ujian tetap tersimpan. Lanjutkan?`
             );
 
             if (!confirmed) return;

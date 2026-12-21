@@ -12,9 +12,9 @@ import { supabase, isSupabaseConfigured } from './supabase.js';
  */
 
 const IMPORT_FUNCTIONS = {
-    STUDENTS: 'import-students',
+    STUDENTS: 'admin-manage-student',
     QUESTIONS: 'import-questions',
-    TEACHERS: 'import-teachers'
+    TEACHERS: 'admin-manage-teacher'
 };
 
 const MAX_IMPORT_ROWS = 5000;
@@ -80,12 +80,18 @@ async function callImportFunction(functionName, payload) {
     }
 
     if (data.success === false) {
-        throw new Error(
-            data.message || 'Proses impor gagal.'
-        );
+        throw new Error(data.message || 'Proses impor gagal.');
     }
 
-    return data;
+    const payload = data.data && typeof data.data === 'object'
+        ? data.data
+        : data;
+
+    return {
+        ...payload,
+        success: data.success ?? payload.success ?? true,
+        message: data.message || payload.message || ''
+    };
 }
 
 /**
@@ -250,6 +256,7 @@ export function validateTeacherImport(rows) {
                 row.nama_lengkap
             ),
             email: cleanText(row.email).toLowerCase(),
+            password: cleanText(row.password),
             phone: cleanText(row.phone || row.telepon),
             is_active: normalizeBoolean(row.is_active)
         };
@@ -446,103 +453,258 @@ export function validateQuestionImport(rows) {
  * - mendeteksi NIS/username yang sudah digunakan;
  * - mengembalikan laporan per baris.
  */
-export async function importStudents(rows, options = {}) {
-    const validation = validateStudentImport(rows);
+async function resolveClassId(student) {
+    if (student.class_id) return student.class_id;
+    if (!student.class_name) return null;
 
-    if (validation.validCount === 0) {
-        throw new Error(
-            'Tidak ada data peserta valid untuk diimpor.'
-        );
+    const { data, error } = await supabase
+        .from('classes')
+        .select('id')
+        .ilike('name', student.class_name)
+        .maybeSingle();
+
+    if (error) throw new Error(error.message || `Gagal mencari kelas ${student.class_name}.`);
+    return data?.id || null;
+}
+
+async function resolveSubjectId(question) {
+    if (question.subject_id) return question.subject_id;
+
+    let query = supabase.from('subjects').select('id');
+    if (question.subject_code) {
+        query = query.eq('code', question.subject_code);
+    } else if (question.subject_name) {
+        query = query.ilike('name', question.subject_name);
+    } else {
+        return null;
     }
 
-    const result = await callImportFunction(
-        IMPORT_FUNCTIONS.STUDENTS,
-        {
-            students: validation.valid,
-            skip_existing: options.skipExisting !== false,
-            create_accounts: options.createAccounts !== false,
-            default_password: options.defaultPassword || null
+    const { data, error } = await query.maybeSingle();
+    if (error) throw new Error(error.message || 'Gagal mencari mata pelajaran.');
+    return data?.id || null;
+}
+
+function chunks(items, size) {
+    const output = [];
+    for (let index = 0; index < items.length; index += size) {
+        output.push(items.slice(index, index + size));
+    }
+    return output;
+}
+
+/**
+ * Impor peserta melalui endpoint administrasi yang sesuai skema aktif.
+ * Endpoint menerima maksimum 100 peserta per permintaan.
+ */
+export async function importStudents(rows, options = {}) {
+    ensureSupabase();
+    const validation = validateStudentImport(rows);
+    if (validation.validCount === 0) {
+        throw new Error('Tidak ada data peserta valid untuk diimpor.');
+    }
+
+    const prepared = [];
+    for (let index = 0; index < validation.valid.length; index++) {
+        const student = validation.valid[index];
+        const classId = await resolveClassId(student);
+        const password = student.password || options.defaultPassword || '';
+
+        if (!classId) {
+            throw new Error(`Kelas untuk peserta ${student.nis || student.full_name} tidak ditemukan. Isi class_id atau nama kelas yang cocok.`);
         }
-    );
+        if (password.length < 8 || password.length > 72) {
+            throw new Error(`Password peserta ${student.nis || student.full_name} wajib 8–72 karakter atau isi defaultPassword.`);
+        }
+
+        prepared.push({
+            nis: student.nis,
+            full_name: student.full_name,
+            class_id: classId,
+            password,
+            row_number: index + 2
+        });
+    }
+
+    const allResults = [];
+    for (const batch of chunks(prepared, 100)) {
+        const result = await callImportFunction(IMPORT_FUNCTIONS.STUDENTS, {
+            action: 'import',
+            students: batch
+        });
+        allResults.push(...(Array.isArray(result.results) ? result.results : []));
+    }
+
+    const imported = allResults.filter(item => item.success).length;
+    const failed = allResults.length - imported;
+    const details = allResults.map(item => ({
+        row: item.row_number,
+        identity: item.nis,
+        status: item.success ? 'success' : 'failed',
+        message: item.message || ''
+    }));
 
     return {
-        ...result,
+        success: true,
         validation,
-        imported: Number(result.imported || 0),
-        skipped: Number(result.skipped || 0),
-        failed: Number(result.failed || 0),
-        details: Array.isArray(result.details)
-            ? result.details
-            : []
+        imported,
+        skipped: 0,
+        failed: failed + validation.errorCount,
+        details: [
+            ...details,
+            ...validation.errors.map(item => ({
+                row: item.row,
+                identity: item.identity,
+                status: 'failed',
+                message: (item.errors || []).join('; ')
+            }))
+        ],
+        message: `${imported} peserta berhasil dibuat; ${failed + validation.errorCount} baris gagal.`
     };
 }
 
 /**
- * Mengimpor guru.
+ * Impor guru menggunakan endpoint pengelolaan guru yang tersedia.
+ * NIP tidak disimpan karena skema database aktif belum memiliki kolom NIP.
  */
 export async function importTeachers(rows, options = {}) {
+    ensureSupabase();
     const validation = validateTeacherImport(rows);
-
     if (validation.validCount === 0) {
-        throw new Error(
-            'Tidak ada data guru valid untuk diimpor.'
-        );
+        throw new Error('Tidak ada data guru valid untuk diimpor.');
     }
 
-    const result = await callImportFunction(
-        IMPORT_FUNCTIONS.TEACHERS,
-        {
-            teachers: validation.valid,
-            skip_existing: options.skipExisting !== false,
-            create_accounts: options.createAccounts !== false
+    const details = [];
+    for (let index = 0; index < validation.valid.length; index++) {
+        const teacher = validation.valid[index];
+        const password = teacher.password || options.defaultPassword || '';
+        if (password.length < 8 || password.length > 72) {
+            details.push({
+                row: index + 2,
+                identity: teacher.email,
+                status: 'failed',
+                message: 'Password guru wajib 8–72 karakter atau isi defaultPassword.'
+            });
+            continue;
         }
-    );
 
+        try {
+            const result = await callImportFunction(IMPORT_FUNCTIONS.TEACHERS, {
+                action: 'create',
+                data: {
+                    full_name: teacher.full_name,
+                    email: teacher.email,
+                    password,
+                    subject_ids: Array.isArray(options.subjectIds) ? options.subjectIds : [],
+                    is_active: teacher.is_active !== false
+                }
+            });
+            details.push({
+                row: index + 2,
+                identity: teacher.email,
+                status: 'success',
+                message: result.message || 'Akun guru berhasil dibuat. NIP tidak disimpan pada skema database saat ini.'
+            });
+        } catch (error) {
+            details.push({
+                row: index + 2,
+                identity: teacher.email,
+                status: 'failed',
+                message: error.message || 'Gagal membuat akun guru.'
+            });
+        }
+    }
+
+    const imported = details.filter(item => item.status === 'success').length;
+    const failed = details.length - imported + validation.errorCount;
     return {
-        ...result,
+        success: true,
         validation,
-        imported: Number(result.imported || 0),
-        skipped: Number(result.skipped || 0),
-        failed: Number(result.failed || 0),
-        details: Array.isArray(result.details)
-            ? result.details
-            : []
+        imported,
+        skipped: 0,
+        failed,
+        details: [
+            ...details,
+            ...validation.errors.map(item => ({
+                row: item.row,
+                identity: item.identity,
+                status: 'failed',
+                message: (item.errors || []).join('; ')
+            }))
+        ],
+        message: `${imported} guru berhasil dibuat; ${failed} baris gagal.`
     };
 }
 
 /**
- * Mengimpor bank soal.
- *
- * Kunci jawaban hanya dikirim ke backend tepercaya.
- * Jangan tampilkan is_correct pada antarmuka peserta.
+ * Impor bank soal dengan pengelompokan per mata pelajaran.
+ * Endpoint menerima maksimum 500 soal per permintaan.
  */
 export async function importQuestions(rows, options = {}) {
+    ensureSupabase();
     const validation = validateQuestionImport(rows);
-
     if (validation.validCount === 0) {
-        throw new Error(
-            'Tidak ada soal valid untuk diimpor.'
-        );
+        throw new Error('Tidak ada soal valid untuk diimpor.');
     }
 
-    const result = await callImportFunction(
-        IMPORT_FUNCTIONS.QUESTIONS,
-        {
-            questions: validation.valid,
-            skip_existing: options.skipExisting !== false,
-            update_existing: options.updateExisting === true
+    const groups = new Map();
+    for (const question of validation.valid) {
+        const subjectId = await resolveSubjectId(question);
+        if (!subjectId) {
+            throw new Error(`Mata pelajaran untuk soal "${question.question_text.slice(0, 50)}" tidak ditemukan. Gunakan subject_id atau kode/nama yang cocok.`);
         }
-    );
 
+        if (!groups.has(subjectId)) groups.set(subjectId, []);
+        groups.get(subjectId).push({
+            type: question.question_type,
+            text: question.question_text,
+            media: question.question_media || null,
+            points: question.points,
+            rubric: question.essay_rubric || null,
+            options: (question.options || []).map(option => ({
+                label: option.option_label,
+                text: option.option_text,
+                media: option.option_media || null,
+                isCorrect: option.is_correct === true
+            }))
+        });
+    }
+
+    let imported = 0;
+    const details = [];
+    for (const [subjectId, questions] of groups.entries()) {
+        for (const batch of chunks(questions, 500)) {
+            const result = await callImportFunction(IMPORT_FUNCTIONS.QUESTIONS, {
+                subjectId,
+                questions: batch
+            });
+            const count = Number(result.importedCount || 0);
+            imported += count;
+            details.push({
+                row: '',
+                identity: subjectId,
+                status: 'success',
+                message: result.message || `${count} soal berhasil diimpor.`
+            });
+        }
+    }
+
+    const failed = validation.errorCount;
     return {
-        ...result,
+        success: true,
         validation,
-        imported: Number(result.imported || 0),
-        skipped: Number(result.skipped || 0),
-        failed: Number(result.failed || 0),
-        details: Array.isArray(result.details)
-            ? result.details
-            : []
+        imported,
+        skipped: 0,
+        failed,
+        details: [
+            ...details,
+            ...validation.errors.map(item => ({
+                row: item.row,
+                identity: item.identity,
+                status: 'failed',
+                message: (item.errors || []).join('; ')
+            }))
+        ],
+        message: `${imported} soal berhasil diimpor; ${failed} baris tidak valid.`
     };
 }
 

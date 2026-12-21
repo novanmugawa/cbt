@@ -70,7 +70,7 @@ TO service_role;
 
 COMMENT ON FUNCTION
 public.cleanup_old_notification_delivery_data(INTEGER, INTEGER)
-IS 'Deletes old terminal delivery queue rows in batches. Related attempt logs are removed through cascading foreign keys. Pending and processing rows are retained.';
+IS 'Deletes old terminal delivery queue rows in batches. Delivery attempt audit rows are retained; queue_id is set to NULL when the queue row is purged. Pending and processing rows are retained.';
 
 -- =========================================================
 -- END OF MIGRATION 073

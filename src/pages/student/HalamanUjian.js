@@ -1,111 +1,28 @@
+import { enterFullscreen, isFullscreen, isFullscreenSupported, onFullscreenChange } from '../../utils/fullscreen.js';
+import {
+    saveExamSession,
+    getExamSession,
+    saveExamQuestions,
+    getExamQuestions,
+    saveAnswer,
+    getAllAnswers,
+    markAnswersAsSubmitted,
+    clearExamSession
+} from '../../database/indexedDB.js';
+
 
 let examCleanup = null;
 let activeExamController = null;
 
-const DATABASE_NAME = 'CBT_ASTS_DATABASE';
-const DATABASE_VERSION = 1;
-
-function escapeHTML(value = '') {
-    return String(value).replace(/[&<>"']/g, (char) => ({
+/** Escape teks sebelum dimasukkan ke template HTML. */
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;',
         '<': '&lt;',
         '>': '&gt;',
         '"': '&quot;',
         "'": '&#039;'
-    })[char]);
-}
-
-function openExamDatabase() {
-    return new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) {
-            reject(new Error('Browser tidak mendukung IndexedDB.'));
-            return;
-        }
-
-        const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(
-            request.error || new Error('Gagal membuka database lokal.')
-        );
-        request.onblocked = () => reject(
-            new Error('Database lokal sedang digunakan oleh tab lain.')
-        );
-    });
-}
-
-/**
- * Menyimpan jawaban ke IndexedDB.
- * Jawaban tidak dikirim ke Supabase pada setiap perubahan.
- */
-async function saveLocalAnswer(sessionId, questionId, answer) {
-    const db = await openExamDatabase();
-
-    try {
-        if (!db.objectStoreNames.contains('exam_answers')) {
-            throw new Error('Object store exam_answers belum tersedia.');
-        }
-
-        return await new Promise((resolve, reject) => {
-            const transaction = db.transaction('exam_answers', 'readwrite');
-            const store = transaction.objectStore('exam_answers');
-
-            const record = {
-                id: `${sessionId}_${questionId}`,
-                sessionId,
-                questionId,
-                answer,
-                updatedAt: new Date().toISOString(),
-                submitted: false
-            };
-
-            store.put(record);
-
-            transaction.oncomplete = () => resolve(true);
-            transaction.onerror = () => reject(
-                transaction.error || new Error('Gagal menyimpan jawaban.')
-            );
-            transaction.onabort = () => reject(
-                transaction.error || new Error('Penyimpanan dibatalkan.')
-            );
-        });
-    } finally {
-        db.close();
-    }
-}
-
-async function loadLocalAnswers(sessionId) {
-    const db = await openExamDatabase();
-
-    try {
-        if (!db.objectStoreNames.contains('exam_answers')) return [];
-
-        return await new Promise((resolve, reject) => {
-            const transaction = db.transaction('exam_answers', 'readonly');
-            const store = transaction.objectStore('exam_answers');
-
-            let request;
-
-            if (store.indexNames.contains('sessionId')) {
-                request = store.index('sessionId').getAll(sessionId);
-            } else {
-                request = store.getAll();
-            }
-
-            request.onsuccess = () => {
-                const records = (request.result || []).filter(
-                    (record) => record.sessionId === sessionId
-                );
-                resolve(records);
-            };
-
-            request.onerror = () => reject(
-                request.error || new Error('Gagal membaca jawaban lokal.')
-            );
-        });
-    } finally {
-        db.close();
-    }
+    })[character]);
 }
 
 function normalizeQuestion(question, index) {
@@ -173,7 +90,9 @@ function getDeadline(session, durationMinutes) {
         }
     }
 
-    return Date.now() + durationMinutes * 60 * 1000;
+    throw new Error(
+        'Server tidak mengirim batas waktu ujian yang valid. Ujian tidak dapat dimulai agar waktu peserta tidak salah.'
+    );
 }
 
 function getAnswerCount(questions, answers) {
@@ -260,9 +179,6 @@ function renderQuestionContent(question, answer) {
                     value="${escapeHTML(option.id)}"
                     ${selected ? 'checked' : ''}
                 >
-                <span class="exam-option-label">
-                    ${escapeHTML(option.label)}
-                </span>
                 <span class="exam-option-content">
                     ${escapeHTML(option.text)}
                     ${renderOptionMedia(option.media)}
@@ -280,7 +196,7 @@ function renderQuestionContent(question, answer) {
     `;
 }
 
-function renderQuestionNavigation(questions, answers, currentIndex) {
+function renderQuestionNavigation(questions, answers, currentIndex, doubtfulQuestions = new Set()) {
     return questions.map((question, index) => {
         const answer = answers[question.id];
         const answered = Array.isArray(answer)
@@ -296,12 +212,14 @@ function renderQuestionNavigation(questions, answers, currentIndex) {
                     exam-nav-number
                     ${answered ? 'answered' : 'unanswered'}
                     ${current ? 'current' : ''}
+                    ${doubtfulQuestions.has(question.id) ? 'doubtful' : ''}
                 "
                 data-question-index="${index}"
                 aria-label="Soal nomor ${index + 1}"
                 aria-current="${current ? 'true' : 'false'}"
             >
-                ${index + 1}
+                <span>${index + 1}</span>
+                ${doubtfulQuestions.has(question.id) ? '<span class="exam-nav-flag" aria-hidden="true">⚑</span>' : ''}
             </button>
         `;
     }).join('');
@@ -360,22 +278,31 @@ export async function renderHalamanUjian(
     const deadline = getDeadline(session, durationMinutes);
 
     let currentIndex = 0;
+    let localSessionRecord = null;
+    let navigationSaveQueue = Promise.resolve();
     let answers = {};
+    const doubtfulQuestions = new Set();
     let isSubmitting = false;
     let isExpired = false;
-    let violationCount = 0;
+    let violationCount = Number(session.violation_count || 0);
     let lastViolationAt = 0;
     let saveQueue = Promise.resolve();
+    const saveFailures = new Map();
     let timerInterval = null;
     let heartbeatInterval = null;
     let monitorStarted = false;
+    let examRuntimeStarted = false;
+    let heartbeatInFlight = false;
+    let serverClockOffsetMs = 0;
+    let fullscreenWasActive = isFullscreen();
+    let removeFullscreenListener = null;
 
     const maxViolations = Number(
         exam.max_violations ?? session.max_violations ?? 3
     );
 
     const violationLimit = Number.isFinite(maxViolations) &&
-        maxViolations >= 0
+        maxViolations >= 1
         ? maxViolations
         : 3;
 
@@ -388,23 +315,88 @@ export async function renderHalamanUjian(
     );
 
     try {
-        const savedRecords = await loadLocalAnswers(sessionId);
+        const storedSession = await getExamSession(sessionId);
+        const savedIndex = Number(storedSession?.currentQuestionIndex);
+        currentIndex = Number.isInteger(savedIndex) &&
+            savedIndex >= 0 &&
+            savedIndex < normalizedQuestions.length
+            ? savedIndex
+            : 0;
+
+        violationCount = Math.max(
+            violationCount,
+            Number(storedSession?.violationCount || 0)
+        );
+
+        localSessionRecord = {
+            sessionId,
+            ...session,
+            violationCount,
+            profileId: student.profile_id || session.profile_id || null,
+            examId: exam.id || session.exam_id || null,
+            examTitle: exam.title || null,
+            examSnapshot: {
+                id: exam.id || session.exam_id || null,
+                title: exam.title || 'Ujian ASTS',
+                duration_minutes: exam.duration_minutes || exam.duration || 0,
+                fullscreen_required: Boolean(exam.fullscreen_required),
+                heartbeat_seconds: exam.heartbeat_seconds || 20,
+                max_violations: exam.max_violations || 3
+            },
+            studentSnapshot: {
+                id: student.id || null,
+                profile_id: student.profile_id || null,
+                full_name: student.full_name || student.name || 'Peserta',
+                username: student.username || ''
+            },
+            deadlineAt: session.deadline_at || null,
+            currentQuestionIndex: currentIndex
+        };
+
+        await saveExamSession(localSessionRecord);
+        await saveExamQuestions(sessionId, normalizedQuestions);
+        const storedQuestions = await getExamQuestions(sessionId);
+
+        if (storedQuestions.length !== normalizedQuestions.length) {
+            throw new Error('Daftar soal belum tersimpan lengkap di perangkat.');
+        }
+
+        const savedRecords = await getAllAnswers(sessionId);
 
         savedRecords.forEach((record) => {
             const validQuestion = normalizedQuestions.some(
                 (question) => question.id === record.questionId
             );
 
-            if (validQuestion && !record.submitted) {
-                answers[record.questionId] = record.answer;
+            if (validQuestion && record.syncStatus !== 'submitted') {
+                answers[record.questionId] = record.answerData ?? record.answer ?? '';
+                if (record.isDoubtful) doubtfulQuestions.add(record.questionId);
             }
         });
     } catch (error) {
         console.error('Tidak dapat memulihkan jawaban lokal:', error);
+        throw new Error(
+            'Penyimpanan jawaban lokal tidak dapat dibuka. Ujian dihentikan untuk mencegah jawaban hilang. Muat ulang halaman atau hubungi proktor.'
+        );
     }
 
     target.innerHTML = `
         <section class="cbt-exam-page">
+
+            <div
+                id="exam-fullscreen-gate"
+                hidden
+                style="position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.96);display:none;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;"
+            >
+                <div style="max-width:520px;">
+                    <h2>Mode layar penuh diperlukan</h2>
+                    <p>Ujian ini mewajibkan mode layar penuh. Aktifkan layar penuh sebelum mulai mengerjakan soal. Jangan keluar dari mode ini selama ujian.</p>
+                    <button type="button" id="exam-enter-fullscreen" style="padding:12px 20px;border:0;border-radius:10px;font-weight:700;cursor:pointer;">
+                        Aktifkan Layar Penuh dan Mulai
+                    </button>
+                    <p id="exam-fullscreen-error" role="alert" style="margin-top:12px;color:#fecaca;"></p>
+                </div>
+            </div>
 
             <header class="cbt-exam-header">
                 <div class="cbt-exam-brand">
@@ -467,6 +459,15 @@ export async function renderHalamanUjian(
 
                         <button
                             type="button"
+                            id="exam-mark-doubtful"
+                            class="cbt-navigation-button doubtful"
+                            aria-pressed="false"
+                        >
+                            ⚑ Ragu-ragu
+                        </button>
+
+                        <button
+                            type="button"
                             id="exam-clear-answer"
                             class="cbt-navigation-button clear"
                         >
@@ -524,6 +525,10 @@ export async function renderHalamanUjian(
                             <div>
                                 <span class="legend-box current"></span>
                                 Soal aktif
+                            </div>
+                            <div>
+                                <span class="legend-box doubtful"></span>
+                                Ragu-ragu
                             </div>
                         </div>
                     </div>
@@ -614,6 +619,9 @@ export async function renderHalamanUjian(
     const saveStatus = $('#exam-save-status');
     const connectionStatus = $('#exam-connection-status');
     const violationDisplay = $('#exam-violation-count');
+    const fullscreenGate = $('#exam-fullscreen-gate');
+    const fullscreenButton = $('#exam-enter-fullscreen');
+    const fullscreenError = $('#exam-fullscreen-error');
 
     function setSaveStatus(message, state = 'saved') {
         saveStatus.className = `exam-save-status ${state}`;
@@ -647,14 +655,20 @@ export async function renderHalamanUjian(
         navigation.innerHTML = renderQuestionNavigation(
             normalizedQuestions,
             answers,
-            currentIndex
+            currentIndex,
+            doubtfulQuestions
         );
     }
 
     function updateNavigationButtons() {
         $('#exam-previous').disabled = currentIndex === 0;
-        $('#exam-next').disabled =
-            currentIndex === normalizedQuestions.length - 1;
+        $('#exam-next').disabled = currentIndex === normalizedQuestions.length - 1;
+        const question = normalizedQuestions[currentIndex];
+        const marked = doubtfulQuestions.has(question.id);
+        const button = $('#exam-mark-doubtful');
+        button.classList.toggle('active', marked);
+        button.setAttribute('aria-pressed', String(marked));
+        button.textContent = marked ? '⚑ Ditandai ragu-ragu' : '⚑ Tandai ragu-ragu';
     }
 
     function renderCurrentQuestion() {
@@ -676,21 +690,37 @@ export async function renderHalamanUjian(
         updateProgress();
     }
 
-    function queueAnswerSave(questionId, answer) {
+    function queueAnswerSave(questionId, answer, isDoubtful = doubtfulQuestions.has(questionId)) {
         setSaveStatus('Menyimpan jawaban...', 'saving');
 
-        saveQueue = saveQueue
-            .catch(() => {})
-            .then(() => saveLocalAnswer(sessionId, questionId, answer))
-            .then(() => {
-                setSaveStatus('Jawaban tersimpan di perangkat', 'saved');
+        const task = saveQueue.then(() =>
+            saveAnswer({
+                sessionId,
+                questionId,
+                answerData: answer,
+                isDoubtful
             })
-            .catch((error) => {
-                console.error('Gagal menyimpan jawaban:', error);
-                setSaveStatus('Gagal menyimpan jawaban lokal', 'error');
-            });
+        );
 
-        return saveQueue;
+        // Antrean berikutnya tetap berjalan, tetapi kegagalan tidak disamarkan.
+        saveQueue = task.then(() => {
+            saveFailures.delete(questionId);
+            setSaveStatus(
+                saveFailures.size
+                    ? 'Ada jawaban yang belum tersimpan'
+                    : 'Jawaban tersimpan di perangkat',
+                saveFailures.size ? 'error' : 'saved'
+            );
+        }).catch((error) => {
+            saveFailures.set(questionId, error);
+            console.error('Gagal menyimpan jawaban:', error);
+            setSaveStatus('Gagal menyimpan jawaban lokal', 'error');
+        });
+
+        // Error dicatat di saveFailures dan diperiksa saat submit.
+        // Tangani rejection di sini agar event input tidak menghasilkan
+        // unhandled promise rejection.
+        return task.catch(() => false);
     }
 
     function setAnswer(questionId, answer) {
@@ -713,6 +743,18 @@ export async function renderHalamanUjian(
 
         currentIndex = index;
         renderCurrentQuestion();
+
+        // Simpan posisi terakhir secara lokal agar refresh tidak
+        // mengembalikan peserta ke soal nomor satu.
+        navigationSaveQueue = navigationSaveQueue
+            .then(() => saveExamSession({
+                ...localSessionRecord,
+                currentQuestionIndex: currentIndex
+            }))
+            .catch((error) => {
+                console.error('Gagal menyimpan posisi soal:', error);
+                setSaveStatus('Posisi soal belum tersimpan di perangkat', 'error');
+            });
     }
 
     function handleQuestionInput(event) {
@@ -745,16 +787,41 @@ export async function renderHalamanUjian(
         lastViolationAt = now;
         violationCount += 1;
 
+        if (localSessionRecord) {
+            navigationSaveQueue = navigationSaveQueue
+                .then(() => saveExamSession({
+                    ...localSessionRecord,
+                    violationCount
+                }))
+                .catch((error) => {
+                    console.error('Gagal menyimpan jumlah pelanggaran lokal:', error);
+                    setSaveStatus('Jumlah pelanggaran belum tersimpan di perangkat', 'error');
+                });
+        }
+
         violationDisplay.textContent =
             `Pelanggaran: ${violationCount}/${violationLimit}`;
 
         try {
-            onViolation({
+            Promise.resolve(onViolation({
                 sessionId,
                 reason,
                 count: violationCount,
                 limit: violationLimit,
                 occurredAt: new Date().toISOString()
+            })).then((result) => {
+                const serverResult = result?.data || result?.result || {};
+                if (serverResult.status === 'locked' || serverResult.status === 'cancelled' ||
+                    serverResult.action_taken === 'locked' || serverResult.action_taken === 'terminated') {
+                    setSaveStatus('Sesi ujian dikunci oleh sistem. Hubungi proktor.', 'error');
+                    questionCard.querySelectorAll('input, textarea, button').forEach(element => {
+                        element.disabled = true;
+                    });
+                    if (timerInterval) window.clearInterval(timerInterval);
+                    if (heartbeatInterval) window.clearInterval(heartbeatInterval);
+                }
+            }).catch((error) => {
+                console.error('Pengiriman pelanggaran gagal:', error);
             });
         } catch (error) {
             console.error('Callback pelanggaran gagal:', error);
@@ -762,7 +829,7 @@ export async function renderHalamanUjian(
 
         if (violationCount >= violationLimit) {
             setSaveStatus(
-                'Batas pelanggaran tercapai. Hubungi pengawas.',
+                'Batas pelanggaran tercapai. Sesi menunggu tindakan proktor.',
                 'error'
             );
         }
@@ -780,6 +847,52 @@ export async function renderHalamanUjian(
         }
     }
 
+    function handleFullscreenChange() {
+        if (!exam.fullscreen_required) return;
+        const active = isFullscreen();
+
+        if (fullscreenWasActive && !active) {
+            recordViolation('fullscreen_exit');
+            fullscreenGate.hidden = false;
+            fullscreenGate.style.display = 'flex';
+            fullscreenError.textContent = 'Anda keluar dari layar penuh. Aktifkan kembali untuk melanjutkan ujian.';
+        } else if (active) {
+            fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
+            fullscreenError.textContent = '';
+        }
+
+        fullscreenWasActive = active;
+    }
+
+    async function handleEnterFullscreen() {
+        try {
+            await enterFullscreen(document.documentElement);
+            if (!isFullscreen()) {
+                throw new Error('Mode layar penuh belum aktif. Silakan coba kembali.');
+            }
+            fullscreenWasActive = true;
+            fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
+            fullscreenError.textContent = '';
+            await startExamRuntime();
+        } catch (error) {
+            fullscreenError.textContent = error.message || 'Gagal mengaktifkan layar penuh.';
+        }
+    }
+
+    async function startExamRuntime() {
+        if (examRuntimeStarted) return;
+        examRuntimeStarted = true;
+
+        updateTimer();
+        timerInterval = window.setInterval(updateTimer, 1000);
+        const heartbeatSeconds = Math.min(120, Math.max(5, Number(exam.heartbeat_seconds) || 20));
+        heartbeatInterval = window.setInterval(sendHeartbeat, heartbeatSeconds * 1000);
+        monitorStarted = true;
+        await sendHeartbeat();
+    }
+
     function handleOnline() {
         updateConnectionStatus();
     }
@@ -789,8 +902,12 @@ export async function renderHalamanUjian(
     }
 
     async function sendHeartbeat() {
+        if (heartbeatInFlight || isSubmitting || !examRuntimeStarted) return;
+
+        heartbeatInFlight = true;
+
         try {
-            await onHeartbeat({
+            const status = await onHeartbeat({
                 sessionId,
                 currentQuestion: currentIndex + 1,
                 answeredCount: getAnswerCount(normalizedQuestions, answers),
@@ -798,15 +915,32 @@ export async function renderHalamanUjian(
                 online: navigator.onLine,
                 timestamp: new Date().toISOString()
             });
+
+            // Sinkronkan jam perangkat dengan waktu server agar perubahan jam
+            // komputer peserta tidak menggeser countdown lokal.
+            const serverTimeMs = Date.parse(status?.serverTime || '');
+            if (Number.isFinite(serverTimeMs)) {
+                serverClockOffsetMs = serverTimeMs - Date.now();
+                updateTimer();
+            }
+
+            // Server adalah sumber kebenaran batas waktu. Jika server menyatakan
+            // waktu habis, kirim jawaban lokal tanpa menunggu jam perangkat.
+            if (status?.shouldSubmit && !isSubmitting) {
+                isExpired = true;
+                await confirmSubmit();
+            }
         } catch (error) {
             console.error('Heartbeat gagal:', error);
+        } finally {
+            heartbeatInFlight = false;
         }
     }
 
     function updateTimer() {
         const remaining = Math.max(
             0,
-            Math.ceil((deadline - Date.now()) / 1000)
+            Math.ceil((deadline - (Date.now() + serverClockOffsetMs)) / 1000)
         );
 
         timerElement.textContent = formatRemainingTime(remaining);
@@ -817,7 +951,11 @@ export async function renderHalamanUjian(
         if (remaining <= 0 && !isExpired) {
             isExpired = true;
             setSaveStatus('Waktu ujian telah berakhir', 'error');
-            submitExam(true);
+            void submitExam(true).catch((error) => {
+                // confirmSubmit sudah menampilkan status gagal dan mempertahankan
+                // jawaban lokal. Tangani rejection agar tidak menjadi unhandled.
+                console.warn('Submit otomatis menunggu koneksi:', error);
+            });
         }
     }
 
@@ -863,7 +1001,13 @@ export async function renderHalamanUjian(
         $('#exam-submit-button').disabled = true;
 
         try {
-            await saveQueue;
+            await Promise.all([saveQueue, navigationSaveQueue]);
+
+            if (saveFailures.size > 0) {
+                throw new Error(
+                    'Ada jawaban yang belum tersimpan di perangkat. Periksa koneksi penyimpanan browser dan coba lagi.'
+                );
+            }
 
             const finalAnswers = normalizedQuestions.map((question) => ({
                 question_id: question.id,
@@ -878,7 +1022,17 @@ export async function renderHalamanUjian(
                 expired: isExpired
             });
 
-            setSaveStatus('Jawaban berhasil dikirim', 'saved');
+            await markAnswersAsSubmitted(sessionId);
+
+            // Hapus salinan lokal hanya setelah server mengonfirmasi submit.
+            // Ini mencegah jawaban peserta tertinggal di perangkat bersama.
+            try {
+                await clearExamSession(sessionId);
+                setSaveStatus('Jawaban berhasil dikirim dan data lokal dibersihkan', 'saved');
+            } catch (cleanupError) {
+                console.warn('Jawaban terkirim, tetapi pembersihan data lokal gagal:', cleanupError);
+                setSaveStatus('Jawaban terkirim; data lokal perlu dibersihkan', 'error');
+            }
 
         } catch (error) {
             console.error('Pengiriman jawaban gagal:', error);
@@ -917,6 +1071,16 @@ export async function renderHalamanUjian(
         clearCurrentAnswer();
     }
 
+    function handleMarkDoubtful() {
+        const question = normalizedQuestions[currentIndex];
+        if (!question) return;
+        if (doubtfulQuestions.has(question.id)) doubtfulQuestions.delete(question.id);
+        else doubtfulQuestions.add(question.id);
+        queueAnswerSave(question.id, answers[question.id] ?? '', doubtfulQuestions.has(question.id));
+        updateNavigationButtons();
+        updateProgress();
+    }
+
     function handleSubmitButton() {
         showSubmitDialog(false);
     }
@@ -926,7 +1090,11 @@ export async function renderHalamanUjian(
     }
 
     async function handleDialogConfirm() {
-        await confirmSubmit();
+        try {
+            await confirmSubmit();
+        } catch {
+            // confirmSubmit sudah mengatur ulang tombol dan status penyimpanan.
+        }
     }
 
     const handleBeforeUnload = (event) => {
@@ -943,6 +1111,7 @@ export async function renderHalamanUjian(
     $('#exam-previous').addEventListener('click', handlePrevious);
     $('#exam-next').addEventListener('click', handleNext);
     $('#exam-clear-answer').addEventListener('click', handleClear);
+    $('#exam-mark-doubtful').addEventListener('click', handleMarkDoubtful);
     $('#exam-submit-button').addEventListener('click', handleSubmitButton);
 
     $('#exam-dialog-cancel').addEventListener('click', handleDialogCancel);
@@ -958,12 +1127,27 @@ export async function renderHalamanUjian(
     renderCurrentQuestion();
     updateTimer();
 
-    timerInterval = window.setInterval(updateTimer, 1000);
-    heartbeatInterval = window.setInterval(sendHeartbeat, 20000);
+    if (exam.fullscreen_required) {
+        removeFullscreenListener = onFullscreenChange(handleFullscreenChange);
 
-    monitorStarted = true;
+        if (!isFullscreenSupported()) {
+            fullscreenButton.disabled = true;
+            fullscreenError.textContent = 'Browser ini tidak mendukung fullscreen. Hubungi proktor untuk bantuan.';
+        } else {
+            fullscreenButton.addEventListener('click', handleEnterFullscreen);
+        }
 
-    await sendHeartbeat();
+        if (!isFullscreen()) {
+            fullscreenGate.hidden = false;
+            fullscreenGate.style.display = 'flex';
+        } else {
+            fullscreenGate.hidden = true;
+            fullscreenGate.style.display = 'none';
+            await startExamRuntime();
+        }
+    } else {
+        await startExamRuntime();
+    }
 
     const cleanup = () => {
         if (timerInterval) window.clearInterval(timerInterval);
@@ -976,10 +1160,16 @@ export async function renderHalamanUjian(
         $('#exam-previous')?.removeEventListener('click', handlePrevious);
         $('#exam-next')?.removeEventListener('click', handleNext);
         $('#exam-clear-answer')?.removeEventListener('click', handleClear);
+        $('#exam-mark-doubtful')?.removeEventListener('click', handleMarkDoubtful);
         $('#exam-submit-button')?.removeEventListener('click', handleSubmitButton);
 
         $('#exam-dialog-cancel')?.removeEventListener('click', handleDialogCancel);
         $('#exam-dialog-confirm')?.removeEventListener('click', handleDialogConfirm);
+        fullscreenButton?.removeEventListener('click', handleEnterFullscreen);
+        if (removeFullscreenListener) {
+            removeFullscreenListener();
+            removeFullscreenListener = null;
+        }
 
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         window.removeEventListener('blur', handleWindowBlur);

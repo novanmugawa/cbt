@@ -1,4 +1,6 @@
 
+import { getAdminQuestionAvailability } from '../../services/adminService.js';
+
 const escapeHTML = value =>
     String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;',
@@ -31,7 +33,8 @@ const defaultSettings = () => ({
     end_time: '',
     duration_minutes: 90,
     token: '',
-    question_limit: 0,
+    max_mcq_questions: 50,
+    max_essay_questions: 10,
     randomize_questions: true,
     randomize_options: true,
     show_result_immediately: false,
@@ -65,16 +68,29 @@ const validateSettings = settings => {
     }
 
     if (!Number.isInteger(Number(settings.max_violations)) ||
-        Number(settings.max_violations) < 0) {
-        errors.push('Batas pelanggaran harus berupa bilangan bulat minimal 0.');
+        Number(settings.max_violations) < 1 ||
+        Number(settings.max_violations) > 10) {
+        errors.push('Batas pelanggaran harus berupa bilangan bulat 1 sampai 10.');
+    }
+
+    if (!Number.isInteger(Number(settings.max_mcq_questions)) ||
+        Number(settings.max_mcq_questions) < 0 ||
+        Number(settings.max_mcq_questions) > 50) {
+        errors.push('Jumlah soal pilihan ganda harus 0 sampai 50.');
+    }
+
+    if (!Number.isInteger(Number(settings.max_essay_questions)) ||
+        Number(settings.max_essay_questions) < 0 ||
+        Number(settings.max_essay_questions) > 10) {
+        errors.push('Jumlah soal esai harus 0 sampai 10.');
+    }
+
+    if (Number(settings.max_mcq_questions) + Number(settings.max_essay_questions) < 1) {
+        errors.push('Ujian harus memiliki minimal satu soal.');
     }
 
     if (Number(settings.heartbeat_seconds) < 5) {
         errors.push('Interval heartbeat minimal 5 detik.');
-    }
-
-    if (settings.question_limit < 0) {
-        errors.push('Jumlah soal tidak boleh negatif.');
     }
 
     if (settings.token && !/^[A-Za-z0-9-]{4,20}$/.test(settings.token)) {
@@ -129,10 +145,10 @@ export const renderPengaturanUjian = (target, {
 
     const statusLabel = status => ({
         draft: 'Draft',
-        scheduled: 'Terjadwal',
-        ongoing: 'Berlangsung',
-        completed: 'Selesai',
-        cancelled: 'Dibatalkan'
+        published: 'Terjadwal',
+        active: 'Berlangsung',
+        closed: 'Selesai',
+        archived: 'Diarsipkan'
     })[status] || status;
 
     const renderList = () => {
@@ -261,11 +277,19 @@ export const renderPengaturanUjian = (target, {
                         </label>
 
                         <label class="cbt-exam-field">
-                            Jumlah Soal
-                            <input type="number" name="question_limit" min="0"
-                                value="${escapeHTML(settings.question_limit)}">
-                            <small>Isi 0 untuk menggunakan seluruh soal yang dipilih.</small>
+                            Jumlah Soal Pilihan Ganda
+                            <input type="number" name="max_mcq_questions" min="0" max="50"
+                                value="${escapeHTML(settings.max_mcq_questions)}" required>
                         </label>
+
+                        <label class="cbt-exam-field">
+                            Jumlah Soal Esai
+                            <input type="number" name="max_essay_questions" min="0" max="10"
+                                value="${escapeHTML(settings.max_essay_questions)}" required>
+                        </label>
+                    </div>
+                    <div class="cbt-exam-question-availability" aria-live="polite">
+                        Pilih mata pelajaran untuk memeriksa ketersediaan soal aktif.
                     </div>
                 </div>
 
@@ -276,13 +300,17 @@ export const renderPengaturanUjian = (target, {
                             Token Ujian
                             <input name="token" maxlength="20"
                                 value="${escapeHTML(settings.token)}"
-                                placeholder="Contoh: ASTS26">
-                            <small>Biarkan kosong jika ujian tidak menggunakan token.</small>
+                                placeholder="${selectedExamId ? 'Kosongkan untuk mempertahankan token lama' : 'Contoh: ASTS26'}">
+                            <small>
+                                ${selectedExamId
+                                    ? 'Token lama tidak dapat ditampilkan kembali karena tersimpan sebagai hash. Biarkan kolom ini kosong untuk mempertahankan token lama. Isi token baru hanya jika ingin menggantinya.'
+                                    : 'Kosongkan jika ujian tidak memerlukan token. Jika diisi, peserta wajib memasukkan token ini sebelum memulai ujian.'}
+                            </small>
                         </label>
 
                         <label class="cbt-exam-field">
                             Maksimal Pelanggaran
-                            <input type="number" name="max_violations" min="0" max="20"
+                            <input type="number" name="max_violations" min="1" max="10"
                                 value="${escapeHTML(settings.max_violations)}">
                         </label>
 
@@ -308,10 +336,10 @@ export const renderPengaturanUjian = (target, {
                             Status
                             <select name="status">
                                 <option value="draft" ${settings.status === 'draft' ? 'selected' : ''}>Draft</option>
-                                <option value="scheduled" ${settings.status === 'scheduled' ? 'selected' : ''}>Terjadwal</option>
-                                <option value="ongoing" ${settings.status === 'ongoing' ? 'selected' : ''}>Berlangsung</option>
-                                <option value="completed" ${settings.status === 'completed' ? 'selected' : ''}>Selesai</option>
-                                <option value="cancelled" ${settings.status === 'cancelled' ? 'selected' : ''}>Dibatalkan</option>
+                                <option value="published" ${settings.status === 'published' ? 'selected' : ''}>Terjadwal</option>
+                                <option value="active" ${settings.status === 'active' ? 'selected' : ''}>Berlangsung</option>
+                                <option value="closed" ${settings.status === 'closed' ? 'selected' : ''}>Selesai</option>
+                                <option value="archived" ${settings.status === 'archived' ? 'selected' : ''}>Diarsipkan</option>
                             </select>
                         </label>
                         <label class="cbt-exam-toggle">
@@ -335,6 +363,53 @@ export const renderPengaturanUjian = (target, {
 
         form.querySelector('.cbt-exam-close').addEventListener('click', closeForm);
         form.querySelector('.cbt-exam-cancel').addEventListener('click', closeForm);
+
+        const subjectSelect = form.querySelector('[name="subject_id"]');
+        const mcqInput = form.querySelector('[name="max_mcq_questions"]');
+        const essayInput = form.querySelector('[name="max_essay_questions"]');
+        const availabilityBox = form.querySelector('.cbt-exam-question-availability');
+        let latestAvailability = null;
+
+        const renderAvailability = () => {
+            if (!latestAvailability) return;
+            const requestedMcq = Number(mcqInput.value || 0);
+            const requestedEssay = Number(essayInput.value || 0);
+            const enough = requestedMcq <= latestAvailability.mcq && requestedEssay <= latestAvailability.essay;
+            availabilityBox.innerHTML = `
+                <div class="${enough ? 'cbt-exam-success' : 'cbt-exam-error'}">
+                    <strong>${enough ? 'Jumlah soal sesuai dengan Bank Soal.' : 'Perlu penyesuaian jumlah soal.'}</strong>
+                    <p>PG tersedia: <strong>${latestAvailability.mcq}</strong> · Esai tersedia: <strong>${latestAvailability.essay}</strong></p>
+                    <p>Rekomendasi maksimal: PG <strong>${latestAvailability.mcq}</strong> dan esai <strong>${latestAvailability.essay}</strong>.</p>
+                    ${enough ? '' : '<p>Jumlah soal ujian tidak boleh melebihi soal aktif yang tersedia.</p>'}
+                </div>
+            `;
+        };
+
+        const loadAvailability = async (adjust = false) => {
+            const subjectId = subjectSelect.value;
+            latestAvailability = null;
+            if (!subjectId) {
+                availabilityBox.textContent = 'Pilih mata pelajaran untuk memeriksa ketersediaan soal aktif.';
+                return;
+            }
+            availabilityBox.textContent = 'Memeriksa jumlah soal di Bank Soal...';
+            const result = await getAdminQuestionAvailability(subjectId);
+            if (!result.success || !result.data) {
+                availabilityBox.textContent = result.message || 'Ketersediaan soal belum dapat diperiksa.';
+                return;
+            }
+            latestAvailability = result.data;
+            if (adjust) {
+                mcqInput.value = Math.min(Number(mcqInput.value || 0), latestAvailability.mcq);
+                essayInput.value = Math.min(Number(essayInput.value || 0), latestAvailability.essay);
+            }
+            renderAvailability();
+        };
+
+        subjectSelect.addEventListener('change', () => loadAvailability(true));
+        mcqInput.addEventListener('input', renderAvailability);
+        essayInput.addEventListener('input', renderAvailability);
+        loadAvailability(false);
 
         form.querySelectorAll('input[name="class_ids"]').forEach(input => {
             input.addEventListener('change', () => {
@@ -407,7 +482,8 @@ export const renderPengaturanUjian = (target, {
                 ? new Date(data.get('end_time')).toISOString()
                 : '',
             duration_minutes: Number(data.get('duration_minutes')),
-            question_limit: Number(data.get('question_limit') || 0),
+            max_mcq_questions: Number(data.get('max_mcq_questions') || 0),
+            max_essay_questions: Number(data.get('max_essay_questions') || 0),
             token: String(data.get('token') || '').trim(),
             max_violations: Number(data.get('max_violations')),
             heartbeat_seconds: Number(data.get('heartbeat_seconds')),
@@ -421,6 +497,19 @@ export const renderPengaturanUjian = (target, {
 
         const errors = validateSettings(settings);
         const errorBox = form.querySelector('.cbt-exam-form-errors');
+
+        if (settings.subject_id) {
+            const availabilityResult = await getAdminQuestionAvailability(settings.subject_id);
+            if (!availabilityResult.success || !availabilityResult.data) {
+                errorBox.innerHTML = '<div class="cbt-exam-error">Jumlah soal di Bank Soal belum dapat diverifikasi. Coba lagi sebelum menyimpan.</div>';
+                return;
+            }
+            const available = availabilityResult.data;
+            if (settings.max_mcq_questions > available.mcq || settings.max_essay_questions > available.essay) {
+                errorBox.innerHTML = `<div class="cbt-exam-error"><strong>Jumlah soal melebihi Bank Soal.</strong><p>Tersedia: PG ${available.mcq} dan esai ${available.essay}. Sesuaikan jumlah soal sebelum menyimpan.</p></div>`;
+                return;
+            }
+        }
 
         if (errors.length) {
             errorBox.innerHTML = `

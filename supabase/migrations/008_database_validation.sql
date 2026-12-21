@@ -65,8 +65,7 @@ CHECK (
 ALTER TABLE public.classes
 ADD CONSTRAINT classes_grade_level_valid
 CHECK (
-  grade_level IS NULL
-  OR grade_level BETWEEN 1 AND 12
+  LENGTH(BTRIM(grade_level)) > 0
 );
 
 

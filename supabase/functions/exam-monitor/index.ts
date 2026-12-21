@@ -65,9 +65,8 @@ function getConnectionState(
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
 
-  if (req.method === "OPTIONS") {
-    return handleCors(req);
-  }
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   if (req.method !== "POST") {
     return jsonResponse(
@@ -83,7 +82,7 @@ Deno.serve(async (req: Request) => {
     // -------------------------------------------------------
     const auth = await authenticateRequest(req);
 
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
         { success: false, message: "Sesi login tidak valid." },
         401,
@@ -91,7 +90,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const role = auth.profile.role;
+    const role = auth.user.role;
 
     if (!["admin", "proctor", "teacher"].includes(role)) {
       return jsonResponse(

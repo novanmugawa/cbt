@@ -1,48 +1,38 @@
+/**
+ * CBT ASTS - Exam Sync
+ * Heartbeat dan sinkronisasi waktu peserta.
+ *
+ * Endpoint ini TIDAK menerima atau menyimpan jawaban.
+ * Jawaban sementara tetap berada di IndexedDB sampai submit final.
+ */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateRequest } from "../_shared/auth.ts";
-import {
-  getCorsHeaders,
-  handleCors,
-} from "../_shared/cors.ts";
+import { getCorsHeaders, handleCors } from "../_shared/cors.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get(
-  "SUPABASE_SERVICE_ROLE_KEY",
-)!;
-
-const supabaseAdmin = createClient(
-  SUPABASE_URL,
-  SUPABASE_SERVICE_ROLE_KEY,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  },
-);
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
 function jsonResponse(
   data: Record<string, unknown>,
   status: number,
   origin: string | null,
 ) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      ...getCorsHeaders(origin ?? ""),
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-    },
-  });
+  const headers = new Headers(getCorsHeaders(origin));
+  headers.set("Content-Type", "application/json");
+  headers.set("Cache-Control", "no-store");
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
-
-  if (req.method === "OPTIONS") {
-    return handleCors(req);
-  }
+  const corsResponse = handleCors(req);
+  if (corsResponse) return corsResponse;
 
   if (req.method !== "POST") {
     return jsonResponse(
@@ -53,29 +43,24 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // 1. Verifikasi token login peserta
     const auth = await authenticateRequest(req);
-
-    if (!auth?.user || !auth?.profile) {
+    if (!auth.success || !auth.user) {
       return jsonResponse(
-        { success: false, message: "Sesi login tidak valid." },
-        401,
+        { success: false, message: auth.error || "Sesi login tidak valid." },
+        auth.status || 401,
         origin,
       );
     }
-
-    if (auth.profile.role !== "student") {
+    if (auth.user.role !== "student" || !auth.user.isActive) {
       return jsonResponse(
-        { success: false, message: "Akses khusus peserta ujian." },
+        { success: false, message: "Akses khusus peserta aktif." },
         403,
         origin,
       );
     }
 
-    // 2. Ambil data permintaan
     const body = await req.json().catch(() => null);
-
-    if (!body || typeof body.sessionId !== "string") {
+    if (!body || !isUuid(body.sessionId)) {
       return jsonResponse(
         { success: false, message: "ID sesi ujian tidak valid." },
         400,
@@ -83,40 +68,52 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const sessionId = body.sessionId.trim();
+    const metadata = body.metadata && typeof body.metadata === "object" &&
+        !Array.isArray(body.metadata)
+      ? body.metadata as Record<string, unknown>
+      : {};
 
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-        .test(sessionId)
-    ) {
+    const safeMetadata = {
+      platform: typeof metadata.platform === "string"
+        ? metadata.platform.slice(0, 50)
+        : "unknown",
+      browser: typeof metadata.browser === "string"
+        ? metadata.browser.slice(0, 50)
+        : "unknown",
+      online: metadata.online !== false,
+    };
+
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+      console.error("Missing Supabase server environment variables.");
       return jsonResponse(
-        { success: false, message: "Format ID sesi tidak valid." },
-        400,
+        { success: false, message: "Konfigurasi server belum lengkap." },
+        500,
         origin,
       );
     }
 
-    // Metadata dibatasi agar tidak menerima data berlebihan.
-    const metadata =
-      body.metadata && typeof body.metadata === "object"
-        ? body.metadata
-        : {};
+    const supabaseAdmin = createClient(
+      SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    );
 
-    const safeMetadata = {
-      platform: String(metadata.platform ?? "unknown").slice(0, 50),
-      browser: String(metadata.browser ?? "unknown").slice(0, 50),
-      online: metadata.online !== false,
-    };
+    // Identitas peserta berasal dari JWT terverifikasi, bukan dari body.
+    const { data: student, error: studentError } = await supabaseAdmin
+      .from("students")
+      .select("id, is_active")
+      .eq("profile_id", auth.user.id)
+      .maybeSingle();
 
-    // 3. Cari identitas siswa berdasarkan profile login
-    const { data: student, error: studentError } =
-      await supabaseAdmin
-        .from("students")
-        .select("id, profile_id, is_active")
-        .eq("profile_id", auth.user.id)
-        .maybeSingle();
-
-    if (studentError || !student || !student.is_active) {
+    if (studentError) {
+      console.error("Student lookup error:", studentError);
+      return jsonResponse(
+        { success: false, message: "Gagal memeriksa data peserta." },
+        500,
+        origin,
+      );
+    }
+    if (!student || !student.is_active) {
       return jsonResponse(
         { success: false, message: "Data peserta tidak ditemukan atau tidak aktif." },
         403,
@@ -124,36 +121,23 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 4. Ambil sesi ujian dan pastikan sesi milik peserta
-    const { data: session, error: sessionError } =
-      await supabaseAdmin
-        .from("exam_sessions")
-        .select(`
-          id,
-          exam_id,
-          student_id,
-          status,
-          started_at,
-          deadline_at,
-          submitted_at,
-          last_heartbeat_at,
-          locked_at,
-          violation_count
-        `)
-        .eq("id", sessionId)
-        .eq("student_id", student.id)
-        .maybeSingle();
+    const { data: session, error: sessionError } = await supabaseAdmin
+      .from("exam_sessions")
+      .select(
+        "id, exam_id, student_id, status, started_at, deadline_at, submitted_at, last_heartbeat_at, locked_at, violation_count",
+      )
+      .eq("id", body.sessionId)
+      .eq("student_id", student.id)
+      .maybeSingle();
 
     if (sessionError) {
       console.error("Session lookup error:", sessionError);
-
       return jsonResponse(
         { success: false, message: "Gagal memeriksa sesi ujian." },
         500,
         origin,
       );
     }
-
     if (!session) {
       return jsonResponse(
         { success: false, message: "Sesi ujian tidak ditemukan." },
@@ -162,89 +146,49 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 5. Pastikan sesi masih dapat digunakan
-    if (
-      session.status === "submitted" ||
-      session.status === "auto_submitted" ||
-      session.status === "cancelled"
-    ) {
+    // Status database aktual: started, submitted, auto_submitted,
+    // locked, expired, cancelled. Tidak ada in_progress.
+    if (session.status !== "started") {
+      const finished = ["submitted", "auto_submitted", "expired", "cancelled"]
+        .includes(session.status);
       return jsonResponse(
         {
           success: false,
-          code: "SESSION_FINISHED",
-          message: "Ujian telah selesai atau dibatalkan.",
+          code: finished ? "SESSION_FINISHED" : "SESSION_NOT_ACTIVE",
+          message: finished
+            ? "Ujian telah selesai atau dibatalkan."
+            : "Sesi terkunci. Hubungi proktor.",
           status: session.status,
         },
-        409,
+        finished ? 409 : 423,
         origin,
       );
     }
 
-    if (session.status === "locked") {
-      return jsonResponse(
-        {
-          success: false,
-          code: "SESSION_LOCKED",
-          message: "Sesi ujian terkunci. Hubungi proktor.",
-          status: session.status,
-        },
-        423,
-        origin,
-      );
-    }
+    // Ambil data ujian lebih awal. max_violations digunakan baik pada
+    // respons deadline maupun respons heartbeat normal.
+    const { data: exam, error: examError } = await supabaseAdmin
+      .from("exams")
+      .select("id, status, ends_at, max_violations")
+      .eq("id", session.exam_id)
+      .maybeSingle();
 
-    // 6. Periksa deadline menggunakan waktu server
-    const now = new Date();
-    const deadline = new Date(session.deadline_at);
-    const remainingMs = deadline.getTime() - now.getTime();
-
-    if (remainingMs <= 0) {
-      const { error: expireError } = await supabaseAdmin
-        .from("exam_sessions")
-        .update({
-          status: "expired",
-          updated_at: now.toISOString(),
-        })
-        .eq("id", session.id)
-        .eq("status", "started");
-
-      if (expireError) {
-        console.error("Expire session error:", expireError);
-      }
-
-      return jsonResponse(
-        {
-          success: false,
-          code: "TIME_EXPIRED",
-          message: "Waktu ujian telah berakhir.",
-          status: "expired",
-          remainingSeconds: 0,
-          shouldSubmit: true,
-        },
-        409,
-        origin,
-      );
-    }
-
-    // 7. Periksa status ujian
-    const { data: exam, error: examError } =
-      await supabaseAdmin
-        .from("exams")
-        .select("id, status, ends_at")
-        .eq("id", session.exam_id)
-        .maybeSingle();
-
-    if (examError || !exam) {
+    if (examError) {
       console.error("Exam lookup error:", examError);
-
+      return jsonResponse(
+        { success: false, message: "Gagal memeriksa data ujian." },
+        500,
+        origin,
+      );
+    }
+    if (!exam) {
       return jsonResponse(
         { success: false, message: "Data ujian tidak ditemukan." },
         404,
         origin,
       );
     }
-
-    if (exam.status !== "published" && exam.status !== "active") {
+    if (!["published", "active"].includes(exam.status)) {
       return jsonResponse(
         {
           success: false,
@@ -256,31 +200,91 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 8. Perbarui heartbeat sesi
+    const now = new Date();
     const nowIso = now.toISOString();
 
-    const { error: sessionUpdateError } =
+    if (!session.deadline_at) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "INVALID_DEADLINE",
+          message: "Deadline sesi belum ditetapkan.",
+        },
+        409,
+        origin,
+      );
+    }
+
+    const deadlineMs = Date.parse(session.deadline_at);
+    if (!Number.isFinite(deadlineMs)) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "INVALID_DEADLINE",
+          message: "Deadline sesi tidak valid.",
+        },
+        409,
+        origin,
+      );
+    }
+
+    const remainingMs = deadlineMs - now.getTime();
+
+    // Jangan memperbarui heartbeat untuk sesi yang sudah mencapai deadline.
+    // Klien harus mengirim jawaban lokal melalui exam-submit.
+    if (remainingMs <= 0) {
+      return jsonResponse(
+        {
+          success: true,
+          message: "Waktu ujian telah berakhir. Kirim jawaban dari IndexedDB.",
+          data: {
+            sessionId: session.id,
+            status: session.status,
+            serverTime: nowIso,
+            deadlineAt: session.deadline_at,
+            remainingSeconds: 0,
+            violationCount: session.violation_count,
+            maxViolations: exam.max_violations,
+            shouldSubmit: true,
+          },
+        },
+        200,
+        origin,
+      );
+    }
+
+    // Perbarui heartbeat sesi dengan kondisi status agar tidak menghidupkan
+    // kembali sesi yang berubah status di antara SELECT dan UPDATE.
+    const { data: updatedSession, error: sessionUpdateError } =
       await supabaseAdmin
         .from("exam_sessions")
-        .update({
-          last_heartbeat_at: nowIso,
-          updated_at: nowIso,
-        })
+        .update({ last_heartbeat_at: nowIso })
         .eq("id", session.id)
         .eq("student_id", student.id)
-        .eq("status", "started");
+        .eq("status", "started")
+        .select("id")
+        .maybeSingle();
 
     if (sessionUpdateError) {
       console.error("Session heartbeat update error:", sessionUpdateError);
-
       return jsonResponse(
         { success: false, message: "Gagal memperbarui aktivitas ujian." },
         500,
         origin,
       );
     }
+    if (!updatedSession) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "SESSION_STATE_CHANGED",
+          message: "Status sesi berubah. Heartbeat tidak diterapkan.",
+        },
+        409,
+        origin,
+      );
+    }
 
-    // 9. Simpan status koneksi peserta
     const { error: heartbeatError } = await supabaseAdmin
       .from("session_heartbeats")
       .upsert(
@@ -290,14 +294,11 @@ Deno.serve(async (req: Request) => {
           connection_state: safeMetadata.online ? "online" : "offline",
           client_metadata: safeMetadata,
         },
-        {
-          onConflict: "session_id",
-        },
+        { onConflict: "session_id" },
       );
 
     if (heartbeatError) {
       console.error("Heartbeat table update error:", heartbeatError);
-
       return jsonResponse(
         { success: false, message: "Gagal menyimpan heartbeat peserta." },
         500,
@@ -305,24 +306,18 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 10. Hitung sisa waktu berdasarkan deadline database
-    const remainingSeconds = Math.max(
-      0,
-      Math.ceil(remainingMs / 1000),
-    );
-
     return jsonResponse(
       {
         success: true,
         message: "Sinkronisasi berhasil.",
         data: {
           sessionId: session.id,
-          status: session.status,
+          status: "started",
           serverTime: nowIso,
           deadlineAt: session.deadline_at,
-          remainingSeconds,
+          remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
           violationCount: session.violation_count,
-          maxViolations: 3,
+          maxViolations: exam.max_violations,
           shouldSubmit: false,
         },
       },
@@ -331,12 +326,8 @@ Deno.serve(async (req: Request) => {
     );
   } catch (error) {
     console.error("Exam sync error:", error);
-
     return jsonResponse(
-      {
-        success: false,
-        message: "Terjadi kesalahan saat sinkronisasi ujian.",
-      },
+      { success: false, message: "Terjadi kesalahan saat sinkronisasi ujian." },
       500,
       origin,
     );

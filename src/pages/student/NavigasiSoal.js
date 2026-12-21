@@ -160,6 +160,11 @@ export function renderNavigasiSoal(
                     <span class="legend-box current"></span>
                     Soal aktif
                 </div>
+
+                <div>
+                    <span class="legend-box doubtful"></span>
+                    Ragu-ragu
+                </div>
             </div>
 
         </section>

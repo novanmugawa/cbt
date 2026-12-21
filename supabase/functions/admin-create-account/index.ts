@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     // Pastikan pemanggil sudah login.
     const auth = await authenticateRequest(req);
 
-    if (!auth || !auth.profile) {
+    if (!auth?.success || !auth.user || !auth.user.isActive) {
       return withCors(
         errorResponse("Silakan login terlebih dahulu.", 401),
         origin,
@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Hanya admin yang boleh membuat akun petugas.
-    if (auth.profile.role !== "admin") {
+    if (auth.user.role !== "admin") {
       return withCors(
         errorResponse(
           "Hanya administrator yang dapat membuat akun petugas.",
@@ -209,13 +209,13 @@ Deno.serve(async (req: Request) => {
     // Simpan profil petugas.
     const { error: profileError } = await supabase
       .from("profiles")
-      .insert({
-        id: userId,
+      .update({
         username,
         full_name: input.fullName.trim(),
         role: input.role,
         is_active: true,
-      });
+      })
+      .eq("id", userId);
 
     if (profileError) {
       console.error("Create staff profile error:", profileError);
@@ -236,7 +236,7 @@ Deno.serve(async (req: Request) => {
     const { error: auditError } = await supabase
       .from("audit_logs")
       .insert({
-        actor_profile_id: auth.profile.id,
+        actor_profile_id: auth.user.id,
         action: "create_staff_account",
         entity_table: "profiles",
         entity_id: userId,

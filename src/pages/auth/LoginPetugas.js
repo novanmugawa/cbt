@@ -73,7 +73,8 @@ export function renderLoginPetugas(target, options = {}) {
 
     const {
         onSuccess = null,
-        onBack = null
+        onBack = null,
+        onSwitch = null
     } = options;
 
     container.replaceChildren();
@@ -96,7 +97,7 @@ export function renderLoginPetugas(target, options = {}) {
 
     const logo = document.createElement('img');
 
-    logo.src = '/logo.svg';
+    logo.src = '/logo-sekolah.png';
     logo.alt = 'Logo CBT ASTS';
 
     logo.onerror = () => {
@@ -125,6 +126,23 @@ export function renderLoginPetugas(target, options = {}) {
         'staff-login-subtitle',
         'Masuk menggunakan akun resmi petugas asesmen.'
     );
+
+    // Pemilih jenis akun
+    const modeSwitch = createElement('div', 'login-mode-switch');
+    modeSwitch.setAttribute('role', 'group');
+    modeSwitch.setAttribute('aria-label', 'Pilih jenis login');
+    const studentMode = document.createElement('button');
+    studentMode.type = 'button';
+    studentMode.className = 'login-mode-option';
+    studentMode.textContent = 'Peserta';
+    studentMode.setAttribute('aria-pressed', 'false');
+    studentMode.addEventListener('click', () => { if (typeof onSwitch === 'function') onSwitch('student'); });
+    const staffMode = document.createElement('button');
+    staffMode.type = 'button';
+    staffMode.className = 'login-mode-option is-active';
+    staffMode.textContent = 'Petugas';
+    staffMode.setAttribute('aria-pressed', 'true');
+    modeSwitch.append(studentMode, staffMode);
 
     // Informasi role
     const roleInfo = createElement(
@@ -310,6 +328,7 @@ export function renderLoginPetugas(target, options = {}) {
         badge,
         heading,
         subtitle,
+        modeSwitch,
         roleInfo,
         form,
         backButton,
@@ -348,7 +367,7 @@ export function renderLoginPetugas(target, options = {}) {
             return;
         }
 
-        if (!isSupabaseConfigured()) {
+        if (!isSupabaseConfigured) {
             notifyError(
                 'Koneksi Supabase belum dikonfigurasi.'
             );

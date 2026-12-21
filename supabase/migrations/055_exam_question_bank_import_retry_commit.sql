@@ -128,7 +128,7 @@ BEGIN
                     'message',
                     'Sebagian item masih gagal diproses'
                 )
-            ELSE NULL
+            ELSE '[]'::JSONB
         END
     WHERE id = p_retry_id;
 

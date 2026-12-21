@@ -164,14 +164,14 @@ Deno.serve(async (req: Request) => {
 
     const auth = await authenticateRequest(req);
 
-    if (!auth || !auth.profile) {
+    if (!auth?.success || !auth.user || !auth.user.isActive) {
       return withCors(
         errorResponse("Silakan login terlebih dahulu.", 401),
         origin,
       );
     }
 
-    const profile = auth.profile;
+    const profile = auth.user;
     const isAdmin = profile.role === "admin";
     const isTeacher = profile.role === "teacher";
 
@@ -281,10 +281,10 @@ Deno.serve(async (req: Request) => {
         subject_id: subjectId,
         question_type: question.type,
         question_text: question.text.trim(),
-        question_media: question.media || null,
+        question_media: question.media ? [{ url: question.media }] : [],
         points: question.points,
         essay_rubric: question.type === "essay"
-          ? question.rubric?.trim() || null
+          ? (question.rubric?.trim() ? { description: question.rubric.trim() } : null)
           : null,
         is_active: true,
         created_by: profile.id,
@@ -324,7 +324,7 @@ Deno.serve(async (req: Request) => {
             question_id: questionId,
             option_label: option.label.toUpperCase(),
             option_text: option.text.trim(),
-            option_media: option.media || null,
+            option_media: option.media ? [{ url: option.media }] : [],
             is_correct: option.isCorrect === true,
             sort_order: OPTION_LABELS.indexOf(
               option.label.toUpperCase(),
