@@ -179,9 +179,6 @@ function renderQuestionContent(question, answer) {
                     value="${escapeHTML(option.id)}"
                     ${selected ? 'checked' : ''}
                 >
-                <span class="exam-option-label">
-                    ${escapeHTML(option.label)}
-                </span>
                 <span class="exam-option-content">
                     ${escapeHTML(option.text)}
                     ${renderOptionMedia(option.media)}
