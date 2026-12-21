@@ -16141,18 +16141,90 @@ button.is-loading {
     .login-mode-switch { margin: 18px 0 21px; }
 }
 
-/* CBT ASTS: navigasi soal yang lebih tegas dan mudah dikenali */
-.cbt-exam-page .cbt-question-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px}
-.cbt-exam-page .cbt-navigation-button{min-height:48px;padding:12px 20px;border:1px solid transparent;border-radius:12px;font-size:15px;font-weight:750;line-height:1.25;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
-.cbt-exam-page .cbt-navigation-button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(15,23,42,.12)}
-.cbt-exam-page .cbt-navigation-button:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
-.cbt-exam-page #exam-previous{color:#1e3a8a;background:#eff6ff;border-color:#bfdbfe}
-.cbt-exam-page #exam-next{color:#fff;background:#1d4ed8;border-color:#1d4ed8}
-.cbt-exam-page #exam-next:not(:disabled):hover{background:#1e40af}
-.cbt-exam-page .cbt-navigation-button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
-.cbt-exam-page #exam-clear-answer{color:#475569;background:#f8fafc;border-color:#cbd5e1}
-.cbt-exam-page #exam-mark-doubtful{color:#92400e;background:#fffbeb;border-color:#fcd34d}
-.cbt-exam-page #exam-mark-doubtful.active{color:#fff;background:#b45309;border-color:#92400e}
-.cbt-exam-page .exam-nav-number.doubtful{outline:2px solid #d97706;outline-offset:1px;position:relative}
-.cbt-exam-page .exam-nav-flag{position:absolute;top:-7px;right:-5px;color:#b45309;font-size:13px;line-height:1;text-shadow:0 1px 2px #fff}
-@media(max-width:640px){.cbt-exam-page .cbt-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.cbt-exam-page .cbt-navigation-button{min-height:46px;padding:10px 12px;font-size:13px}}
+/* CBT ASTS: navigasi ringkas dan pilihan jawaban tanpa label huruf */
+.cbt-exam-page .cbt-question-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.cbt-exam-page .cbt-navigation-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.cbt-exam-page .cbt-navigation-button:not(:disabled):hover {
+    box-shadow: 0 2px 7px rgba(15,23,42,.10);
+}
+.cbt-exam-page .cbt-navigation-button:focus-visible {
+    outline: 2px solid rgba(37,99,235,.35);
+    outline-offset: 2px;
+}
+.cbt-exam-page #exam-previous {
+    color: #1e3a8a;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+.cbt-exam-page #exam-next {
+    color: #fff;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+.cbt-exam-page #exam-next:not(:disabled):hover { background: #1e40af; }
+.cbt-exam-page .cbt-navigation-button:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+.cbt-exam-page #exam-clear-answer {
+    color: #475569;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+.cbt-exam-page #exam-mark-doubtful {
+    color: #92400e;
+    background: #fffbeb;
+    border-color: #fcd34d;
+}
+.cbt-exam-page #exam-mark-doubtful.active {
+    color: #fff;
+    background: #b45309;
+    border-color: #92400e;
+}
+.cbt-exam-page .exam-nav-number.doubtful {
+    outline: 2px solid #d97706;
+    outline-offset: 1px;
+    position: relative;
+}
+.cbt-exam-page .exam-nav-flag {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    color: #b45309;
+    font-size: 13px;
+    line-height: 1;
+    text-shadow: 0 1px 2px #fff;
+}
+@media (max-width: 640px) {
+    .cbt-exam-page .cbt-question-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .cbt-exam-page .cbt-navigation-button {
+        min-height: 35px;
+        padding: 7px 8px;
+        font-size: 11px;
+    }
+}
