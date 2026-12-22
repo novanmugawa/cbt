@@ -32,6 +32,7 @@ async function countRows(client: any, table: string, filters: Array<[string, unk
 }
 
 async function countRowsIn(client: any, table: string, column: string, values: string[]) {
+  if (!values.length) return 0;
   const { count, error } = await client
     .from(table)
     .select("id", { count: "exact", head: true })
@@ -40,11 +41,13 @@ async function countRowsIn(client: any, table: string, column: string, values: s
   return count ?? 0;
 }
 
-async function countUpcomingExams(client: any, nowIso: string) {
+async function countUpcomingExams(client: any, nowIso: string, examIds: string[]) {
+  if (!examIds.length) return 0;
   const { count, error } = await client
     .from("exams")
     .select("id", { count: "exact", head: true })
     .eq("status", "published")
+    .in("id", examIds)
     .not("starts_at", "is", null)
     .gt("starts_at", nowIso);
   if (error) throw error;
@@ -61,7 +64,10 @@ async function countPendingEssays(client: any, examIds?: string[]) {
     .eq("questions.question_type", "essay")
     .is("graded_at", null);
 
-  if (examIds?.length) query = query.in("exam_sessions.exam_id", examIds);
+  if (examIds !== undefined) {
+    if (!examIds.length) return 0;
+    query = query.in("exam_sessions.exam_id", examIds);
+  }
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
@@ -101,6 +107,18 @@ Deno.serve(async (req: Request) => {
 
     const client = getAdminClient();
     const now = new Date().toISOString();
+    const { data: activePeriod, error: activePeriodError } = await client
+      .from("academic_years")
+      .select("id,name,semester")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (activePeriodError) throw activePeriodError;
+
+    const { data: activeExamRows, error: activeExamError } = activePeriod
+      ? await client.from("exams").select("id").eq("academic_year_id", activePeriod.id)
+      : { data: [], error: null };
+    if (activeExamError) throw activeExamError;
+    const activeExamIds = (activeExamRows || []).map((row: {id: string}) => row.id);
 
     if (role === "admin") {
       const [
@@ -117,17 +135,17 @@ Deno.serve(async (req: Request) => {
         countRows(client, "classes"),
         countRows(client, "subjects"),
         countRows(client, "questions"),
-        countRowsIn(client, "exams", "status", ["draft", "published", "active", "closed"]),
-        countRows(client, "exams", [["status", "active"]]),
-        countUpcomingExams(client, now),
-        countRowsIn(client, "exams", "status", ["closed"]),
-        countRows(client, "exam_sessions"),
-        countRows(client, "exam_sessions", [["status", "started"]]),
-        countRowsIn(client, "exam_sessions", "status", ["submitted", "auto_submitted"]),
-        countRows(client, "exam_violations"),
-        countRows(client, "exam_results"),
-        countPendingEssays(client),
-        client.from("exams").select("id,title,status,starts_at,ends_at").neq("status", "archived").order("created_at", { ascending: false }).limit(6),
+        countRowsIn(client, "exams", "id", activeExamIds),
+        countRowsIn(client, "exams", "id", activeExamIds),
+        countUpcomingExams(client, now, activeExamIds),
+        countRowsIn(client, "exams", "id", activeExamIds),
+        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
+        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
+        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
+        countRowsIn(client, "exam_violations", "session_id", []),
+        countRowsIn(client, "exam_results", "session_id", []),
+        countPendingEssays(client, activeExamIds),
+        client.from("exams").select("id,title,status,starts_at,ends_at").in("id", activeExamIds).neq("status", "archived").order("created_at", { ascending: false }).limit(6),
       ]);
 
       if (recentExamsResult.error) throw recentExamsResult.error;
@@ -146,6 +164,7 @@ Deno.serve(async (req: Request) => {
         activities: [],
         recent_exams: recentExamsResult.data || [],
         recent_results: [],
+        academic_period: activePeriod,
         updated_at: now,
       }, "Data dashboard admin berhasil diambil."), origin);
     }
@@ -179,6 +198,7 @@ Deno.serve(async (req: Request) => {
         .from("exams")
         .select("id,title,status,starts_at,ends_at,subject_id,subjects(name)")
         .in("subject_id", subjectIds)
+        .eq("academic_year_id", activePeriod?.id || "00000000-0000-0000-0000-000000000000")
         .order("starts_at", { ascending: false, nullsFirst: false })
         .limit(100);
       if (examsError) throw examsError;
@@ -331,6 +351,7 @@ Deno.serve(async (req: Request) => {
         recent_results: recentResults,
         score_summary: scoreSummary,
         activities: [],
+        academic_period: activePeriod,
         updated_at: now,
       }, "Data dashboard guru berhasil diambil."), origin);
     }
@@ -367,8 +388,9 @@ Deno.serve(async (req: Request) => {
 
     const { data: sessions, error: sessionsError } = await client
       .from("exam_sessions")
-      .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,exams(title,subjects(name))")
+      .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,exams!inner(title,academic_year_id,subjects(name))")
       .in("student_id", studentIds)
+      .eq("exams.academic_year_id", activePeriod?.id || "00000000-0000-0000-0000-000000000000")
       .order("updated_at", { ascending: false })
       .limit(300);
     if (sessionsError) throw sessionsError;
@@ -420,6 +442,7 @@ Deno.serve(async (req: Request) => {
       },
       participants,
       activities: [],
+      academic_period: activePeriod,
       updated_at: now,
     }, "Data dashboard proktor berhasil diambil."), origin);
   } catch (error) {
