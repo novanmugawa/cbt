@@ -165,6 +165,7 @@ export async function getAdminDashboard() {
         recentResults: Array.isArray(data.recent_results)
             ? data.recent_results
             : [],
+        academicPeriod: data.academic_period || null,
         updatedAt: data.updated_at || new Date().toISOString()
     };
 }
