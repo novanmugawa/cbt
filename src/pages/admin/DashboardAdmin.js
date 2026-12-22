@@ -377,6 +377,16 @@ export function renderDashboardAdmin(target, options = {}) {
                 </button>
 
                 <button type="button" class="cbt-admin-dashboard-menu-card"
+                    data-action="navigate" data-page="perpindahan-semester">
+                    <span class="cbt-admin-dashboard-menu-icon orange">↻</span>
+                    <span class="cbt-admin-dashboard-menu-text">
+                        <strong>Perpindahan Semester</strong>
+                        <small>Mulai rekap semester baru tanpa menghapus arsip lama</small>
+                    </span>
+                    <span class="cbt-admin-dashboard-menu-arrow">›</span>
+                </button>
+
+                <button type="button" class="cbt-admin-dashboard-menu-card"
                     data-action="navigate" data-page="manajemen-akun">
                     <span class="cbt-admin-dashboard-menu-icon purple">⚙</span>
                     <span class="cbt-admin-dashboard-menu-text">
