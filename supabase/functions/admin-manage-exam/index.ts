@@ -116,6 +116,19 @@ Deno.serve(async (req: Request) => {
         .eq("exam_id", examId);
       if (sessionCountError) throw sessionCountError;
       sessionCount = count || 0;
+
+      const { data: activePeriod, error: activePeriodError } = await db
+        .from("academic_years")
+        .select("id")
+        .eq("is_active", true)
+        .maybeSingle();
+      if (activePeriodError) throw activePeriodError;
+      if (!activePeriod || current.academic_year_id !== activePeriod.id) {
+        return withCors(errorResponse(
+          "Ujian dari semester sebelumnya merupakan arsip dan tidak dapat dihapus melalui menu semester aktif.",
+          409,
+        ), origin);
+      }
     }
 
     if (action === "delete") {
