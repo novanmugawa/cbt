@@ -44,7 +44,7 @@ import {
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
-    saveAdminExam, deleteAdminExam
+    saveAdminExam, deleteAdminExam, switchAcademicPeriod
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -63,6 +63,7 @@ import { renderDataKelas } from './pages/admin/DataKelas.js';
 import { renderDataMapel } from './pages/admin/DataMapel.js';
 import { renderBankSoal } from './pages/admin/BankSoal.js';
 import { renderPengaturanUjian } from './pages/admin/PengaturanUjian.js';
+import { renderPerpindahanSemester } from './pages/admin/PerpindahanSemester.js';
 import { renderManajemenAkun } from './pages/admin/ManajemenAkun.js';
 import { renderDaftarUjian } from './pages/teacher/DaftarUjian.js';
 import { renderKoreksiEsai } from './pages/teacher/KoreksiEsai.js';
@@ -495,6 +496,7 @@ const STAFF_PAGE_ROLES = {
     'bank-soal': ['admin', 'teacher'],
     'import-soal': ['admin', 'teacher'],
     'pengaturan-ujian': ['admin'],
+    'perpindahan-semester': ['admin'],
     'manajemen-akun': ['admin'],
     'daftar-ujian': ['teacher'],
     'koreksi-esai': ['teacher'],
@@ -779,6 +781,16 @@ async function handleStaffNavigation(page, params = {}) {
                     if (!response.success) throw new Error(response.message || 'Gagal memuat ulang daftar ujian.');
                     return response.data || [];
                 },
+                onBack
+            });
+            return;
+        }
+        if (page === 'perpindahan-semester') {
+            const dashboard = await getAdminDashboard();
+            renderPerpindahanSemester(pageContainer, {
+                academicPeriod: dashboard.academicPeriod,
+                onSwitch: switchAcademicPeriod,
+                onDone: loadStaffDashboard,
                 onBack
             });
             return;
