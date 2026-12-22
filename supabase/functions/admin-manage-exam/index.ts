@@ -263,28 +263,24 @@ Deno.serve(async (req: Request) => {
       ), origin);
     }
 
-    // Ensure the academic year exists. It is a separate lookup table in the live schema.
-    let { data: academicYear, error: yearError } = await db.from("academic_years")
-      .select("id").eq("name", academicYearName).eq("semester", semester).maybeSingle();
+    // Ujian baru dan perubahan ujian hanya boleh berada pada periode aktif.
+    // Periode akademik dibuat/diganti melalui alur perpindahan semester, bukan dari form ujian.
+    const { data: academicYear, error: yearError } = await db.from("academic_years")
+      .select("id,name,semester")
+      .eq("is_active", true)
+      .maybeSingle();
     if (yearError) throw yearError;
-    if (!academicYear && sessionCount > 0) {
+    if (!academicYear) {
+      return withCors(errorResponse("Belum ada semester aktif. Atur periode akademik terlebih dahulu.", 409), origin);
+    }
+    if (academicYear.name !== academicYearName || academicYear.semester !== semester) {
       return withCors(errorResponse(
-        "Tahun ajaran ujian yang sudah memiliki sesi tidak dapat diganti.",
+        `Periode aktif adalah ${academicYear.name} Semester ${academicYear.semester}. Ubah periode melalui menu perpindahan semester terlebih dahulu.`,
         409,
       ), origin);
     }
-    if (!academicYear) {
-      const { data: insertedYear, error: insertYearError } = await db.from("academic_years")
-        .insert({
-          name: academicYearName,
-          semester,
-          starts_on: isoDate(startsAt),
-          ends_on: isoDate(endsAt),
-          is_active: false,
-        })
-        .select("id").single();
-      if (insertYearError || !insertedYear) throw insertYearError || new Error("Gagal membuat tahun ajaran.");
-      academicYear = insertedYear;
+    if (action === "update" && current.academic_year_id !== academicYear.id) {
+      return withCors(errorResponse("Ujian dari semester sebelumnya hanya dapat dilihat sebagai arsip dan tidak dapat diubah dari semester aktif.", 409), origin);
     }
 
     let tokenHash: string | null = current?.token_hash ?? null;
