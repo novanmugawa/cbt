@@ -407,11 +407,28 @@ Deno.serve(async (req: Request) => {
       .eq("is_active", true);
     if (studentsError) throw studentsError;
 
-    const studentIds = (students || []).map((student: {id: string}) => student.id);
+    const roomStudentIds = (students || []).map((student: {id: string}) => student.id);
+    if (roomStudentIds.length === 0 || !activePeriod) {
+      return json(successResponse({
+        stats: { totalParticipants: 0, activeParticipants: 0, completedParticipants: 0, disconnectedParticipants: 0, waitingParticipants: 0, totalViolations: 0 },
+        participants: [], activities: [], academic_period: activePeriod, updated_at: now,
+      }), origin);
+    }
+
+    const { data: eligibleAssignments, error: eligibleError } = await client
+      .from("exam_assignments")
+      .select("student_id,exams!inner(academic_year_id)")
+      .in("student_id", roomStudentIds)
+      .eq("is_eligible", true)
+      .eq("exams.academic_year_id", activePeriod.id);
+    if (eligibleError) throw eligibleError;
+    const studentIds = [...new Set((eligibleAssignments || [])
+      .map((row: {student_id: string}) => row.student_id))];
+
     if (studentIds.length === 0) {
       return json(successResponse({
         stats: { totalParticipants: 0, activeParticipants: 0, completedParticipants: 0, disconnectedParticipants: 0, waitingParticipants: 0, totalViolations: 0 },
-        participants: [], activities: [], updated_at: now,
+        participants: [], activities: [], academic_period: activePeriod, updated_at: now,
       }), origin);
     }
 
@@ -419,7 +436,7 @@ Deno.serve(async (req: Request) => {
       .from("exam_sessions")
       .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,exams!inner(title,academic_year_id,subjects(name))")
       .in("student_id", studentIds)
-      .eq("exams.academic_year_id", activePeriod?.id || "00000000-0000-0000-0000-000000000000")
+      .eq("exams.academic_year_id", activePeriod.id)
       .order("updated_at", { ascending: false })
       .limit(300);
     if (sessionsError) throw sessionsError;
@@ -466,7 +483,7 @@ Deno.serve(async (req: Request) => {
         activeParticipants,
         completedParticipants,
         disconnectedParticipants,
-        waitingParticipants: Math.max(0, studentIds.length - participants.length),
+        waitingParticipants: Math.max(0, studentIds.length - new Set(participants.map((item: any) => item.student_id)).size),
         totalViolations,
       },
       participants,
