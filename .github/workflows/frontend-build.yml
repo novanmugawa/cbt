@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - audit/fix-migrations-001-080
+      - feature/semester-transition
   pull_request:
     branches:
       - main
