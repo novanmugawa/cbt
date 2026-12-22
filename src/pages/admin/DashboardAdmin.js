@@ -152,10 +152,14 @@ export function renderDashboardAdmin(target, options = {}) {
         stats = {},
         activities = [],
         admin = {},
+        academicPeriod = null,
         onNavigate = () => {},
         onRefresh = () => {},
         onLogout = () => {}
     } = options;
+
+    const periodName = academicPeriod?.name || 'Belum diatur';
+    const periodSemester = academicPeriod?.semester || 'Belum diatur';
 
     const statData = {
         students: stats.students ?? 0,
@@ -213,8 +217,8 @@ export function renderDashboardAdmin(target, options = {}) {
                 <div class="cbt-admin-dashboard-period-icon">▦</div>
 
                 <div>
-                    <strong>Tahun Pelajaran 2026/2027</strong>
-                    <span>Semester Genap · SMK Muhammadiyah 3 Wates</span>
+                    <strong>Tahun Pelajaran ${adminDashboardEscape(periodName)}</strong>
+                    <span>Semester ${adminDashboardEscape(periodSemester)} · SMK Muhammadiyah 3 Wates</span>
                 </div>
 
                 <span class="cbt-admin-dashboard-period-status">
@@ -445,12 +449,12 @@ export function renderDashboardAdmin(target, options = {}) {
 
                     <div class="cbt-admin-dashboard-info-row">
                         <span>Tahun pelajaran</span>
-                        <strong>2026/2027</strong>
+                        <strong>${adminDashboardEscape(periodName)}</strong>
                     </div>
 
                     <div class="cbt-admin-dashboard-info-row">
                         <span>Semester</span>
-                        <strong>Genap</strong>
+                        <strong>${adminDashboardEscape(periodSemester)}</strong>
                     </div>
                 </div>
             </div>
