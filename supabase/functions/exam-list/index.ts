@@ -100,6 +100,19 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body?.resultSessionId) {
+      const { data: activePeriod, error: activePeriodError } = await supabase
+        .from("academic_years")
+        .select("id")
+        .eq("is_active", true)
+        .maybeSingle();
+      if (activePeriodError) {
+        console.error("Active academic period lookup:", activePeriodError);
+        return withCors(errorResponse("Gagal memeriksa semester aktif.", 500), origin);
+      }
+      if (!activePeriod) {
+        return withCors(errorResponse("Belum ada semester aktif.", 403), origin);
+      }
+
       const { data: resultSession, error: sessionError } = await supabase
         .from("exam_sessions")
         .select("id, exam_id, status, submitted_at")
@@ -122,13 +135,21 @@ Deno.serve(async (req: Request) => {
         return withCors(errorResponse("Nilai ujian belum tersedia.", 404), origin);
       }
 
-      const { data: exam } = await supabase
+      const { data: exam, error: examError } = await supabase
         .from("exams")
-        .select("id, title, subject_id, show_result_immediately, subjects(name)")
+        .select("id, academic_year_id, title, subject_id, show_result_immediately, subjects(name)")
         .eq("id", resultSession.exam_id)
         .maybeSingle();
 
-      if (exam?.show_result_immediately !== true) {
+      if (examError) {
+        console.error("Result exam lookup:", examError);
+        return withCors(errorResponse("Gagal memeriksa data hasil ujian.", 500), origin);
+      }
+      if (!exam || String(exam.academic_year_id) !== String(activePeriod.id)) {
+        return withCors(errorResponse("Hasil ujian ini bukan bagian dari semester aktif.", 403), origin);
+      }
+
+      if (exam.show_result_immediately !== true) {
         return withCors(errorResponse("Hasil ujian belum dibuka oleh administrator.", 403), origin);
       }
 
