@@ -174,7 +174,9 @@ Deno.serve(async (req: Request) => {
         countExamRelated(client, "exam_violations", activeExamIds),
         countExamRelated(client, "exam_results", activeExamIds),
         countPendingEssays(client, activeExamIds),
-        client.from("exams").select("id,title,status,starts_at,ends_at").in("id", activeExamIds).neq("status", "archived").order("created_at", { ascending: false }).limit(6),
+        activeExamIds.length
+          ? client.from("exams").select("id,title,status,starts_at,ends_at").in("id", activeExamIds).neq("status", "archived").order("created_at", { ascending: false }).limit(6)
+          : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (recentExamsResult.error) throw recentExamsResult.error;
