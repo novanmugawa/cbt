@@ -41,6 +41,35 @@ async function countRowsIn(client: any, table: string, column: string, values: s
   return count ?? 0;
 }
 
+async function countExamStatus(client: any, examIds: string[], statuses: string[]) {
+  if (!examIds.length) return 0;
+  const { count, error } = await client.from("exams")
+    .select("id", { count: "exact", head: true })
+    .in("id", examIds).in("status", statuses);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countSessions(client: any, examIds: string[], statuses?: string[]) {
+  if (!examIds.length) return 0;
+  let query = client.from("exam_sessions").select("id", { count: "exact", head: true }).in("exam_id", examIds);
+  if (statuses) query = query.in("status", statuses);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function countExamRelated(client: any, table: string, examIds: string[]) {
+  if (!examIds.length) return 0;
+  const relation = table === "exam_violations"
+    ? "id,exam_sessions!inner(exam_id)"
+    : "session_id,exam_sessions!inner(exam_id)";
+  const { count, error } = await client.from(table).select(relation, { count: "exact", head: true })
+    .in("exam_sessions.exam_id", examIds);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 async function countUpcomingExams(client: any, nowIso: string, examIds: string[]) {
   if (!examIds.length) return 0;
   const { count, error } = await client
@@ -135,15 +164,15 @@ Deno.serve(async (req: Request) => {
         countRows(client, "classes"),
         countRows(client, "subjects"),
         countRows(client, "questions"),
-        countRowsIn(client, "exams", "id", activeExamIds),
-        countRowsIn(client, "exams", "id", activeExamIds),
+        countExamStatus(client, activeExamIds, ["draft", "published", "active", "closed"]),
+        countExamStatus(client, activeExamIds, ["active"]),
         countUpcomingExams(client, now, activeExamIds),
-        countRowsIn(client, "exams", "id", activeExamIds),
-        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
-        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
-        countRowsIn(client, "exam_sessions", "exam_id", activeExamIds),
-        countRowsIn(client, "exam_violations", "session_id", []),
-        countRowsIn(client, "exam_results", "session_id", []),
+        countExamStatus(client, activeExamIds, ["closed"]),
+        countSessions(client, activeExamIds),
+        countSessions(client, activeExamIds, ["started"]),
+        countSessions(client, activeExamIds, ["submitted", "auto_submitted"]),
+        countExamRelated(client, "exam_violations", activeExamIds),
+        countExamRelated(client, "exam_results", activeExamIds),
         countPendingEssays(client, activeExamIds),
         client.from("exams").select("id,title,status,starts_at,ends_at").in("id", activeExamIds).neq("status", "archived").order("created_at", { ascending: false }).limit(6),
       ]);
