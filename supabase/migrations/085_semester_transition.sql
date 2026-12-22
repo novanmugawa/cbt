@@ -89,6 +89,12 @@ BEGIN
     END IF;
   END IF;
 
+  IF v_current.id IS NOT NULL THEN
+    UPDATE public.academic_years
+    SET is_active = FALSE
+    WHERE id = v_current.id;
+  END IF;
+
   SELECT *
   INTO v_target
   FROM public.academic_years
@@ -123,12 +129,6 @@ BEGIN
       btrim(p_name), btrim(p_semester), p_starts_on, p_ends_on, TRUE
     )
     RETURNING * INTO v_target;
-  END IF;
-
-  IF v_current.id IS NOT NULL THEN
-    UPDATE public.academic_years
-    SET is_active = FALSE
-    WHERE id = v_current.id;
   END IF;
 
   INSERT INTO public.audit_logs (
