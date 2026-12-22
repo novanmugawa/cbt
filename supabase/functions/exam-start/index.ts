@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
     const { data: exam, error: examError } = await supabase
       .from("exams")
       .select(
-        "id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, token_hash, status, max_violations, fullscreen_required, heartbeat_seconds, show_result_immediately",
+        "id, academic_year_id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, token_hash, status, max_violations, fullscreen_required, heartbeat_seconds, show_result_immediately",
       )
       .eq("id", body.examId)
       .maybeSingle();
@@ -133,6 +133,20 @@ Deno.serve(async (req: Request) => {
     if (!exam) {
       return withCors(errorResponse("Ujian tidak ditemukan.", 404), origin);
     }
+
+    const { data: activePeriod, error: activePeriodError } = await supabase
+      .from("academic_years")
+      .select("id")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (activePeriodError) {
+      console.error("Active academic period lookup:", activePeriodError);
+      return withCors(errorResponse("Gagal memeriksa semester aktif.", 500), origin);
+    }
+    if (!activePeriod || String(exam.academic_year_id) !== String(activePeriod.id)) {
+      return withCors(errorResponse("Ujian ini bukan bagian dari semester aktif.", 403), origin);
+    }
+
     if (!["published", "active"].includes(String(exam.status))) {
       return withCors(
         errorResponse("Ujian belum dipublikasikan atau sudah ditutup.", 409),
