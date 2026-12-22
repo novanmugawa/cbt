@@ -22,11 +22,11 @@ const toLocalDateTime = value => {
         .slice(0, 16);
 };
 
-const defaultSettings = () => ({
+const defaultSettings = (academicPeriod = null) => ({
     title: '',
     description: '',
-    academic_year: '2026/2027',
-    semester: 'Genap',
+    academic_year: academicPeriod?.name || '',
+    semester: academicPeriod?.semester || '',
     subject_id: '',
     class_ids: [],
     start_time: '',
@@ -109,7 +109,8 @@ export const renderPengaturanUjian = (target, {
     onUpdate,
     onDelete,
     onRefresh,
-    onBack
+    onBack,
+    academicPeriod = null
 } = {}) => {
     const container = typeof target === 'string'
         ? document.querySelector(target)
@@ -119,7 +120,7 @@ export const renderPengaturanUjian = (target, {
 
     let examList = [...exams];
     let selectedExamId = '';
-    let formSettings = defaultSettings();
+    let formSettings = defaultSettings(academicPeriod);
     let saving = false;
 
     const subjectOptions = selected =>
@@ -222,16 +223,13 @@ export const renderPengaturanUjian = (target, {
 
                         <label class="cbt-exam-field">
                             Tahun Pelajaran
-                            <input name="academic_year"
+                            <input name="academic_year" readonly
                                 value="${escapeHTML(settings.academic_year)}">
                         </label>
 
                         <label class="cbt-exam-field">
                             Semester
-                            <select name="semester">
-                                <option value="Ganjil" ${settings.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
-                                <option value="Genap" ${settings.semester === 'Genap' ? 'selected' : ''}>Genap</option>
-                            </select>
+                            <input name="semester" readonly value="${escapeHTML(settings.semester)}">
                         </label>
 
                         <label class="cbt-exam-field cbt-exam-full">
@@ -436,13 +434,13 @@ export const renderPengaturanUjian = (target, {
         selectedExamId = exam?.id || '';
         formSettings = exam
             ? {
-                ...defaultSettings(),
+                ...defaultSettings(academicPeriod),
                 ...exam,
                 class_ids: exam.class_ids || [],
                 start_time: exam.start_time || '',
                 end_time: exam.end_time || ''
             }
-            : defaultSettings();
+            : defaultSettings(academicPeriod);
 
         container.querySelector('.cbt-exam-form').hidden = false;
         renderForm();
