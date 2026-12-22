@@ -370,6 +370,13 @@ export async function getAdminSubjects(filters = {}) {
 export async function getAdminExams(filters = {}) {
     try {
         const client = getClient();
+        const { data: activePeriod, error: periodError } = await client
+            .from('academic_years')
+            .select('id')
+            .eq('is_active', true)
+            .maybeSingle();
+        if (periodError) throw periodError;
+        if (!activePeriod) return { success: true, data: [] };
 
         let query = client
             .from('exams')
@@ -398,7 +405,8 @@ export async function getAdminExams(filters = {}) {
                     student_id,
                     students (class_id)
                 )
-            `);
+            `)
+            .eq('academic_year_id', activePeriod.id);
 
         if (filters.subjectId) {
             query = query.eq('subject_id', filters.subjectId);
