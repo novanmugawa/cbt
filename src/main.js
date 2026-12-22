@@ -410,6 +410,7 @@ async function loadStaffDashboard() {
 
             renderDashboardAdmin(pageContainer, {
                 admin: currentProfile,
+                academicPeriod: data.academicPeriod,
                 stats: {
                     students: data.stats.totalStudents,
                     teachers: data.stats.totalTeachers,
