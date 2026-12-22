@@ -753,10 +753,12 @@ async function handleStaffNavigation(page, params = {}) {
                 throw new Error(exams.message || subjects.message || classes.message || 'Gagal mengambil data ujian.');
             }
 
+            const dashboardPeriod = await getAdminDashboard();
             renderPengaturanUjian(pageContainer, {
                 exams: exams.data || [],
                 subjects: subjects.data || [],
                 classes: classes.data || [],
+                academicPeriod: dashboardPeriod.academicPeriod,
                 onAdd: async (data) => {
                     const response = await saveAdminExam(data);
                     if (!response?.success) throw new Error(response?.message || 'Gagal membuat ujian.');
