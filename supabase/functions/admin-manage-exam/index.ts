@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
       if (activePeriodError) throw activePeriodError;
       if (!activePeriod || current.academic_year_id !== activePeriod.id) {
         return withCors(errorResponse(
-          "Ujian dari semester sebelumnya merupakan arsip dan tidak dapat dihapus melalui menu semester aktif.",
+          "Ujian dari semester sebelumnya merupakan arsip dan tidak dapat diubah atau dihapus melalui menu semester aktif.",
           409,
         ), origin);
       }
