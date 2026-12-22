@@ -911,3 +911,33 @@ export async function getAdminDashboardData() {
         ].filter(Boolean)
     };
 }
+
+/**
+ * Mengaktifkan periode akademik baru tanpa menghapus riwayat semester lama.
+ * RPC memvalidasi role admin, sesi berjalan, dan menulis audit log di server.
+ */
+export async function switchAcademicPeriod({ name, semester, startsOn = null, endsOn = null }) {
+    try {
+        const { data, error } = await getClient().rpc('admin_switch_academic_period', {
+            p_name: name,
+            p_semester: semester,
+            p_starts_on: startsOn,
+            p_ends_on: endsOn
+        });
+        if (error) throw error;
+        if (!data || data.success !== true) {
+            throw new Error(data?.message || 'Perpindahan semester gagal.');
+        }
+        return {
+            success: true,
+            data,
+            message: `Semester aktif sekarang ${data.active_period?.name || name} Semester ${data.active_period?.semester || semester}.`
+        };
+    } catch (error) {
+        console.error('switchAcademicPeriod:', error);
+        return {
+            success: false,
+            message: error.message || 'Perpindahan semester gagal.'
+        };
+    }
+}
