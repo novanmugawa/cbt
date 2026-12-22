@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
 
     let assignmentQuery = supabase
       .from("exam_assignments")
-      .select("exam_id, exams!inner(id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, status, shuffle_questions, shuffle_options, max_violations, token_hash, fullscreen_required, heartbeat_seconds, show_result_immediately, subjects(name))")
+      .select("exam_id, exams!inner(id, academic_year_id, title, instructions, subject_id, duration_minutes, starts_at, ends_at, status, shuffle_questions, shuffle_options, max_violations, token_hash, fullscreen_required, heartbeat_seconds, show_result_immediately, subjects(name))")
       .eq("student_id", student.id)
       .eq("is_eligible", true);
 
@@ -168,9 +168,30 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Gagal mengambil daftar ujian peserta.", 500), origin);
     }
 
+    const { data: activePeriod, error: activePeriodError } = await supabase
+      .from("academic_years")
+      .select("id")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (activePeriodError) {
+      console.error("Active academic period lookup:", activePeriodError);
+      return withCors(errorResponse("Gagal memeriksa semester aktif.", 500), origin);
+    }
+    if (!activePeriod) {
+      return withCors(successResponse({ exams: [], results: [], student: {
+        id: student.id,
+        student_number: student.student_number,
+        full_name: auth.user.fullName,
+        class_name: (student.classes as { name?: string } | null)?.name ?? "-",
+        major: (student.classes as { major?: string } | null)?.major ?? "-",
+      } }, "Belum ada semester aktif."), origin);
+    }
+
     const exams = (assignments || [])
       .map((item: Record<string, unknown>) => item.exams as Record<string, unknown>)
-      .filter((exam): exam is Record<string, unknown> => Boolean(exam));
+      .filter((exam): exam is Record<string, unknown> =>
+        Boolean(exam) && String(exam.academic_year_id) === String(activePeriod.id)
+      );
 
     if (body?.examId && exams.length === 0) {
       return withCors(errorResponse("Ujian tidak ditemukan atau tidak ditugaskan kepada Anda.", 404), origin);
