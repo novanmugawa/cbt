@@ -138,7 +138,7 @@ BEGIN
     v_actor_id,
     'switch_academic_period',
     'academic_years',
-    v_target.id,
+    v_target.id::TEXT,
     jsonb_build_object(
       'previous_period_id', v_current.id,
       'previous_name', v_current.name,
