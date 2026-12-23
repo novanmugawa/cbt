@@ -14,6 +14,8 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
     let periods = [];
     let selectedId = '';
     let busy = false;
+    let currentSummary = null;
+    let currentMessage = '';
 
     const render = (summary = null, message = '') => {
         const selected = periods.find(p => p.id === selectedId);
@@ -68,22 +70,28 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
     const loadSummary = async () => {
         const select = container.querySelector('#archive-period');
         selectedId = select?.value || '';
-        render(null, selectedId ? 'Memuat ringkasan arsip...' : '');
+        currentSummary = null;
+        currentMessage = selectedId ? 'Memuat ringkasan arsip...' : '';
+        render(null, currentMessage);
         if (!selectedId) return;
         try {
-            const summary = await getArchiveSummary(selectedId);
-            render(summary, 'Ringkasan arsip berhasil dimuat.');
+            currentSummary = await getArchiveSummary(selectedId);
+            currentMessage = 'Ringkasan arsip berhasil dimuat.';
+            render(currentSummary, currentMessage);
         } catch (error) {
-            render(null, error.message || 'Gagal memuat ringkasan arsip.');
+            currentMessage = error.message || 'Gagal memuat ringkasan arsip.';
+            render(null, currentMessage);
         }
     };
 
     const download = async () => {
         if (!selectedId || busy) return;
         busy = true;
-        render(null, 'Menyiapkan data dan memeriksa kelengkapan ekspor...');
+        currentMessage = 'Menyiapkan data dan memeriksa kelengkapan ekspor...';
+        render(null, currentMessage);
         try {
             const summary = await getArchiveSummary(selectedId);
+            currentSummary = summary;
             const expected = summary.counts || {};
             const definitions = [
                 ['exams', 'Data Ujian'],
@@ -118,15 +126,13 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
 
             const periodLabel = `${summary.period.name}-Semester-${summary.period.semester}`.replace(/[^a-zA-Z0-9_-]+/g, '-');
             XLSX.writeFile(workbook, `Arsip-CBT-ASTS-${periodLabel}.xlsx`);
-            render(summary, 'Ekspor selesai. Jumlah setiap lembar sudah cocok dengan ringkasan server.');
+            currentMessage = 'Ekspor selesai. Jumlah setiap lembar sudah cocok dengan ringkasan server.';
         } catch (error) {
-            render(null, error.message || 'Ekspor arsip gagal.');
+            currentSummary = null;
+            currentMessage = error.message || 'Ekspor arsip gagal.';
         } finally {
             busy = false;
-            const select = container.querySelector('#archive-period');
-            if (select) select.disabled = false;
-            const button = container.querySelector('[data-action="export"]');
-            if (button) button.disabled = false;
+            render(currentSummary, currentMessage);
         }
     };
 
