@@ -276,6 +276,17 @@ export function renderDashboardGuru(target, {
 
                 <button class="cbt-guru-quick-card"
                     data-action="navigate"
+                    data-page="arsip-semester">
+                    <span class="cbt-guru-quick-icon purple">▤</span>
+                    <span>
+                        <strong>Arsip Semester</strong>
+                        <small>Lihat arsip ujian mapel yang diampu</small>
+                    </span>
+                    <b>→</b>
+                </button>
+
+                <button class="cbt-guru-quick-card"
+                    data-action="navigate"
                     data-page="bank-soal">
                     <span class="cbt-guru-quick-icon blue">✎</span>
                     <span>
