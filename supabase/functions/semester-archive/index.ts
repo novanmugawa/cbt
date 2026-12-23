@@ -6,6 +6,7 @@ import { successResponse, errorResponse } from "../_shared/response.ts";
 const url = Deno.env.get("SUPABASE_URL");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const MAX_ROWS = 20000;
+const PAGE_SIZE = 500;
 
 function adminClient() {
   if (!url || !serviceKey) throw new Error("Konfigurasi database server belum lengkap.");
