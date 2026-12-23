@@ -381,6 +381,16 @@ export function renderDashboardAdmin(target, options = {}) {
                 </button>
 
                 <button type="button" class="cbt-admin-dashboard-menu-card"
+                    data-action="navigate" data-page="arsip-semester">
+                    <span class="cbt-admin-dashboard-menu-icon teal">▤</span>
+                    <span class="cbt-admin-dashboard-menu-text">
+                        <strong>Arsip Semester</strong>
+                        <small>Lihat arsip lama dan unduh data Excel</small>
+                    </span>
+                    <span class="cbt-admin-dashboard-menu-arrow">›</span>
+                </button>
+
+                <button type="button" class="cbt-admin-dashboard-menu-card"
                     data-action="navigate" data-page="perpindahan-semester">
                     <span class="cbt-admin-dashboard-menu-icon orange">↻</span>
                     <span class="cbt-admin-dashboard-menu-text">
