@@ -106,7 +106,7 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
                         <div class="archive-count-grid">
                             ${[
                                 ['Ujian', summary.counts.exams],
-                                ['Peserta / Sesi', summary.counts.participants],
+                                ['Peserta Ditugaskan', summary.counts.participants],
                                 ['Hasil Nilai', summary.counts.results],
                                 ['Jawaban', summary.counts.answers],
                                 ['Pelanggaran', summary.counts.violations]
