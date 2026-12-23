@@ -64,6 +64,7 @@ import { renderDataMapel } from './pages/admin/DataMapel.js';
 import { renderBankSoal } from './pages/admin/BankSoal.js';
 import { renderPengaturanUjian } from './pages/admin/PengaturanUjian.js';
 import { renderPerpindahanSemester } from './pages/admin/PerpindahanSemester.js';
+import { renderArsipSemester } from './pages/shared/ArsipSemester.js';
 import { renderManajemenAkun } from './pages/admin/ManajemenAkun.js';
 import { renderDaftarUjian } from './pages/teacher/DaftarUjian.js';
 import { renderKoreksiEsai } from './pages/teacher/KoreksiEsai.js';
@@ -498,6 +499,7 @@ const STAFF_PAGE_ROLES = {
     'import-soal': ['admin', 'teacher'],
     'pengaturan-ujian': ['admin'],
     'perpindahan-semester': ['admin'],
+    'arsip-semester': ['admin', 'teacher'],
     'manajemen-akun': ['admin'],
     'daftar-ujian': ['teacher'],
     'koreksi-esai': ['teacher'],
@@ -784,6 +786,10 @@ async function handleStaffNavigation(page, params = {}) {
                 },
                 onBack
             });
+            return;
+        }
+        if (page === 'arsip-semester') {
+            renderArsipSemester(pageContainer, { role, onBack });
             return;
         }
         if (page === 'perpindahan-semester') {
