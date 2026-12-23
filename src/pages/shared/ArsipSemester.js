@@ -9,7 +9,7 @@ const numberID = value => new Intl.NumberFormat('id-ID').format(Number(value) ||
 
 const xmlEscape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
-})[ch]).replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '');
+})[ch]).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 
 const columnName = index => {
     let name = '';
