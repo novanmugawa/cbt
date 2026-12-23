@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { getArchivePeriods, getArchiveSummary, getArchiveSheet } from '../../services/semesterArchiveService.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -100,14 +100,21 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
                 ['answers', 'Jawaban'],
                 ['violations', 'Pelanggaran']
             ];
-            const workbook = XLSX.utils.book_new();
+            const workbook = new ExcelJS.Workbook();
+            workbook.creator = 'CBT ASTS';
+            workbook.created = new Date();
             const summaryRows = [
                 { Keterangan: 'Tahun Pelajaran', Nilai: summary.period.name },
                 { Keterangan: 'Semester', Nilai: summary.period.semester },
                 { Keterangan: 'Status Periode', Nilai: summary.period.is_active ? 'Aktif' : 'Arsip' },
                 ...definitions.map(([key, label]) => ({ Keterangan: 'Jumlah ' + label, Nilai: expected[key] ?? 0 }))
             ];
-            XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summaryRows), 'Ringkasan');
+            const summarySheet = workbook.addWorksheet('Ringkasan');
+            summarySheet.columns = [
+                { header: 'Keterangan', key: 'Keterangan', width: 28 },
+                { header: 'Nilai', key: 'Nilai', width: 36 }
+            ];
+            summarySheet.addRows(summaryRows);
 
             for (const [key, title] of definitions) {
                 const all = [];
@@ -120,12 +127,26 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
                 if (all.length !== total) {
                     throw new Error(`Ekspor ${title} tidak lengkap (server: ${total}, terambil: ${all.length}). Berkas tidak dibuat agar tidak menghasilkan arsip parsial.`);
                 }
-                const sheet = all.length ? XLSX.utils.json_to_sheet(all) : XLSX.utils.aoa_to_sheet([['Tidak ada data']]);
-                XLSX.utils.book_append_sheet(workbook, sheet, title);
+                const sheet = workbook.addWorksheet(title);
+                if (all.length) {
+                    sheet.columns = Object.keys(all[0]).map(key => ({ header: key, key, width: 24 }));
+                    sheet.addRows(all);
+                } else {
+                    sheet.addRow(['Tidak ada data']);
+                }
             }
 
             const periodLabel = `${summary.period.name}-Semester-${summary.period.semester}`.replace(/[^a-zA-Z0-9_-]+/g, '-');
-            XLSX.writeFile(workbook, `Arsip-CBT-ASTS-${periodLabel}.xlsx`);
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const downloadUrl = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = downloadUrl;
+            anchor.download = `Arsip-CBT-ASTS-${periodLabel}.xlsx`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            URL.revokeObjectURL(downloadUrl);
             currentMessage = 'Ekspor selesai. Jumlah setiap lembar sudah cocok dengan ringkasan server.';
         } catch (error) {
             currentSummary = null;
