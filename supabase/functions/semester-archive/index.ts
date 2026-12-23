@@ -120,6 +120,7 @@ Deno.serve(async (req: Request) => {
       const { data: exams, error: examsError } = await examQuery.order("created_at", { ascending: true }).limit(MAX_ROWS);
       if (examsError) throw examsError;
       const examRows = exams || [];
+      if (examRows.length >= MAX_ROWS) throw new Error("Jumlah ujian pada periode ini mencapai batas ekspor aman 20.000 baris. Ekspor perlu dibagi per bagian.");
       const examIds = examRows.map((r: any) => r.id);
       const subjectIds = unique(examRows.map((r: any) => r.subject_id));
       const subjects = await byIds(client, "subjects", "id,code,name", "id", subjectIds);
@@ -130,6 +131,7 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (sessionsError) throw sessionsError;
       const sessionRows = sessions || [];
+      if (sessionRows.length >= MAX_ROWS) throw new Error("Jumlah sesi peserta mencapai batas ekspor aman 20.000 baris. Ekspor perlu dibagi per bagian.");
       const sessionIds = sessionRows.map((r: any) => r.id);
       const studentIds = unique(sessionRows.map((r: any) => r.student_id));
       const students = await byIds(client, "students", "id,profile_id,student_number,class_id", "id", studentIds);
@@ -229,15 +231,33 @@ Deno.serve(async (req: Request) => {
         return response(errorResponse("Jenis lembar ekspor tidak dikenal.", 400, "INVALID_SHEET"), origin);
       }
 
+      const countForSessions = async (table: string) => {
+        let total = 0;
+        for (let i = 0; i < sessionIds.length; i += 500) {
+          const { count, error } = await client.from(table).select("id", { count: "exact", head: true }).in("session_id", sessionIds.slice(i, i + 500));
+          if (error) throw error;
+          total += count || 0;
+        }
+        return total;
+      };
+      const countForExams = async (table: string) => {
+        let total = 0;
+        for (let i = 0; i < examIds.length; i += 500) {
+          const { count, error } = await client.from(table).select("id", { count: "exact", head: true }).in("exam_id", examIds.slice(i, i + 500));
+          if (error) throw error;
+          total += count || 0;
+        }
+        return total;
+      };
       const counts = {
-        exams: examSheet.length, participants: participantSheet.length, results: resultSheet.length,
+        exams: examRows.length,
+        participants: sessionRows.length,
+        results: await countForSessions("exam_results"),
+        answers: await countForSessions("exam_answers"),
+        violations: await countForSessions("exam_violations"),
       };
       if (action === "summary") {
-        const answersCount = sessionIds.length ? await client.from("exam_answers").select("id", { count: "exact", head: true }).in("session_id", sessionIds) : { count: 0, error: null };
-        const violationsCount = sessionIds.length ? await client.from("exam_violations").select("id", { count: "exact", head: true }).in("session_id", sessionIds) : { count: 0, error: null };
-        if (answersCount.error) throw answersCount.error;
-        if (violationsCount.error) throw violationsCount.error;
-        return response(successResponse({ period, counts: { ...counts, answers: answersCount.count || 0, violations: violationsCount.count || 0 } }, "Ringkasan arsip berhasil diambil."), origin);
+        return response(successResponse({ period, counts }, "Ringkasan arsip berhasil diambil."), origin);
       }
       const offset = Math.max(0, Math.min(Number(body.offset) || 0, MAX_ROWS));
       const limit = Math.max(1, Math.min(Number(body.limit) || PAGE_SIZE, PAGE_SIZE));
