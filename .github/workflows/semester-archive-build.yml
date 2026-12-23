@@ -1,0 +1,30 @@
+name: Validate Semester Archive Build
+
+on:
+  push:
+    branches:
+      - feature/semester-transition
+    paths:
+      - "src/**"
+      - "package.json"
+      - "supabase/functions/semester-archive/**"
+      - ".github/workflows/semester-archive-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build frontend
+        run: npm run build
