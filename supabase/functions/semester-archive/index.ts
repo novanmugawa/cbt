@@ -35,9 +35,14 @@ async function byIds(client: any, table: string, select: string, column: string,
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
     if (!chunk.length) continue;
-    const { data, error } = await client.from(table).select(select).in(column, chunk);
-    if (error) throw error;
-    rows.push(...(data || []));
+    for (let from = 0; from < MAX_ROWS; from += 1000) {
+      const { data, error } = await client.from(table).select(select).in(column, chunk)
+        .order("id", { ascending: true }).range(from, Math.min(from + 999, MAX_ROWS - 1));
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+      if (from + 1000 >= MAX_ROWS) throw new Error("Data arsip melebihi batas aman pemrosesan 20.000 baris.");
+    }
   }
   return rows;
 }
@@ -249,14 +254,14 @@ Deno.serve(async (req: Request) => {
         }
         return total;
       };
-      const counts = {
-        exams: examRows.length,
-        participants: sessionRows.length,
-        results: await countForSessions("exam_results"),
-        answers: await countForSessions("exam_answers"),
-        violations: await countForSessions("exam_violations"),
-      };
       if (action === "summary") {
+        const counts = {
+          exams: examRows.length,
+          participants: sessionRows.length,
+          results: await countForSessions("exam_results"),
+          answers: await countForSessions("exam_answers"),
+          violations: await countForSessions("exam_violations"),
+        };
         return response(successResponse({ period, counts }, "Ringkasan arsip berhasil diambil."), origin);
       }
       const offset = Math.max(0, Math.min(Number(body.offset) || 0, MAX_ROWS));
