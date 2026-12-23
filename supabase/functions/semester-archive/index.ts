@@ -172,10 +172,9 @@ Deno.serve(async (req: Request) => {
         };
       });
 
-      const { data: results, error: resultsError } = sessionIds.length
-        ? await client.from("exam_results").select("id,session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,created_at,updated_at").in("session_id", sessionIds).limit(MAX_ROWS)
-        : { data: [], error: null };
-      if (resultsError) throw resultsError;
+      const results = sessionIds.length
+        ? await byIds(client, "exam_results", "id,session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,created_at,updated_at", "session_id", sessionIds)
+        : [];
       const resultSheet = (results || []).map((r: any) => {
         const s: any = sessionMap.get(r.session_id) || {};
         const st: any = studentMap.get(s.student_id) || {};
@@ -194,11 +193,9 @@ Deno.serve(async (req: Request) => {
       else if (sheet === "results") rows = resultSheet;
       else if (sheet === "answers" || sheet === "violations") {
         if (sheet === "answers") {
-          const { data: answers, error } = sessionIds.length
-            ? await client.from("exam_answers").select("id,session_id,question_id,answer_data,is_doubtful,is_correct,awarded_points,graded_at,teacher_feedback,submitted_at,updated_at").in("session_id", sessionIds).limit(MAX_ROWS)
-            : { data: [], error: null };
-          if (error) throw error;
-          const answerRows = answers || [];
+          const answerRows = sessionIds.length
+            ? await byIds(client, "exam_answers", "id,session_id,question_id,answer_data,is_doubtful,is_correct,awarded_points,graded_at,teacher_feedback,submitted_at,updated_at", "session_id", sessionIds)
+            : [];
           const questionIds = unique(answerRows.map((r: any) => r.question_id));
           const questions = await byIds(client, "questions", "id,question_type,question_text,points", "id", questionIds);
           const questionMap = new Map(questions.map((r: any) => [r.id, r]));
@@ -216,11 +213,10 @@ Deno.serve(async (req: Request) => {
               "Dikoreksi": r.graded_at, "Dikirim": r.submitted_at };
           });
         } else {
-          const { data: violations, error } = sessionIds.length
-            ? await client.from("exam_violations").select("id,session_id,violation_type,details,occurrence_number,action_taken,occurred_at").in("session_id", sessionIds).limit(MAX_ROWS)
-            : { data: [], error: null };
-          if (error) throw error;
-          rows = (violations || []).map((r: any) => {
+          const violations = sessionIds.length
+            ? await byIds(client, "exam_violations", "id,session_id,violation_type,details,occurrence_number,action_taken,occurred_at", "session_id", sessionIds)
+            : [];
+          rows = violations.map((r: any) => {
             const s: any = sessionMap.get(r.session_id) || {};
             const st: any = studentMap.get(s.student_id) || {};
             const pr: any = profileMap.get(st.profile_id) || {};
