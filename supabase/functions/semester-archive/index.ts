@@ -125,7 +125,13 @@ Deno.serve(async (req: Request) => {
       sessionRows.sort((a: any, b: any) => String(a.started_at).localeCompare(String(b.started_at)));
       if (sessionRows.length >= MAX_ROWS) throw new Error("Jumlah sesi peserta mencapai batas ekspor aman 20.000 baris. Ekspor perlu dibagi per bagian.");
       const sessionIds = sessionRows.map((r: any) => r.id);
-      const studentIds = unique(sessionRows.map((r: any) => r.student_id));
+      const assignmentRows = examIds.length
+        ? await byIds(client, "exam_assignments", "id,exam_id,student_id,assigned_at,is_eligible", "exam_id", examIds)
+        : [];
+      const studentIds = unique([
+        ...sessionRows.map((r: any) => r.student_id),
+        ...assignmentRows.map((r: any) => r.student_id),
+      ]);
       const students = await byIds(client, "students", "id,profile_id,student_number,class_id", "id", studentIds);
       const profileIds = unique(students.map((r: any) => r.profile_id));
       const classIds = unique(students.map((r: any) => r.class_id));
@@ -146,17 +152,34 @@ Deno.serve(async (req: Request) => {
         "Wajib Fullscreen": r.fullscreen_required, "Heartbeat (detik)": r.heartbeat_seconds,
         "Dibuat": r.created_at
       }));
-      const participantSheet = sessionRows.map((r: any) => {
-        const st: any = studentMap.get(r.student_id) || {};
+      const sessionByParticipant = new Map(sessionRows.map((r: any) => [`${r.exam_id}:${r.student_id}`, r]));
+      const participantEntries = assignmentRows.map((assignment: any) => ({
+        assignment,
+        session: sessionByParticipant.get(`${assignment.exam_id}:${assignment.student_id}`) || null,
+      }));
+      const assignedKeys = new Set(participantEntries.map((entry: any) => `${entry.assignment.exam_id}:${entry.assignment.student_id}`));
+      sessionRows.forEach((session: any) => {
+        const key = `${session.exam_id}:${session.student_id}`;
+        if (!assignedKeys.has(key)) participantEntries.push({
+          assignment: { id: "", exam_id: session.exam_id, student_id: session.student_id, assigned_at: null, is_eligible: null },
+          session,
+        });
+      });
+      const participantSheet = participantEntries.map(({ assignment, session: r }: any) => {
+        const st: any = studentMap.get(assignment.student_id) || {};
         const pr: any = profileMap.get(st.profile_id) || {};
         const cl: any = classMap.get(st.class_id) || {};
         return {
-          "ID Sesi": r.id, "Nama Peserta": pr.full_name || "", "NIS": st.student_number || "",
+          "ID Penugasan": assignment.id || "", "ID Sesi": r?.id || "",
+          "Nama Peserta": pr.full_name || "", "NIS": st.student_number || "",
           "Kelas": cl.name || "", "Tingkat": cl.grade_level || "", "Jurusan": cl.major || "",
-          "Ujian": examMap.get(r.exam_id)?.title || "", "Status Sesi": r.status,
-          "Mulai": r.started_at, "Batas Waktu": r.deadline_at, "Dikumpulkan": r.submitted_at,
-          "Jumlah Pelanggaran": r.violation_count, "Terkunci": Boolean(r.locked_at),
-          "Alasan Kunci": r.lock_reason || ""
+          "Ujian": examMap.get(assignment.exam_id)?.title || "",
+          "Layak Mengikuti": assignment.is_eligible ?? "",
+          "Tanggal Ditugaskan": assignment.assigned_at || "",
+          "Status Sesi": r?.status || "Belum memulai",
+          "Mulai": r?.started_at || "", "Batas Waktu": r?.deadline_at || "",
+          "Dikumpulkan": r?.submitted_at || "", "Jumlah Pelanggaran": r?.violation_count ?? 0,
+          "Terkunci": Boolean(r?.locked_at), "Alasan Kunci": r?.lock_reason || ""
         };
       });
 
@@ -231,7 +254,7 @@ Deno.serve(async (req: Request) => {
       if (action === "summary") {
         const counts = {
           exams: examRows.length,
-          participants: sessionRows.length,
+          participants: participantSheet.length,
           results: await countForSessions("exam_results"),
           answers: await countForSessions("exam_answers"),
           violations: await countForSessions("exam_violations"),
