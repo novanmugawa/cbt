@@ -16316,3 +16316,42 @@ button.is-loading {
         font-size: 18px;
     }
 }
+
+/* CBT ASTS: ukuran form token lebih ringkas dan proporsional */
+.cbt-instructions-token-notice {
+    width: min(100%, 420px);
+    max-width: 100%;
+    align-self: flex-start;
+    padding: 12px;
+    gap: 6px;
+}
+.cbt-instructions-token-notice label {
+    font-size: 13px;
+}
+.cbt-instructions-token-notice .cbt-instructions-token-input {
+    width: min(100%, 300px);
+    min-height: 42px;
+    padding: 9px 12px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    font-size: 16px;
+    letter-spacing: 0.1em;
+}
+.cbt-instructions-token-notice .cbt-instructions-token-input:focus {
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, .12);
+}
+.cbt-instructions-token-notice small {
+    font-size: 11px;
+}
+@media (max-width: 640px) {
+    .cbt-instructions-token-notice {
+        width: 100%;
+        padding: 10px;
+    }
+    .cbt-instructions-token-notice .cbt-instructions-token-input {
+        width: 100%;
+        max-width: 300px;
+        min-height: 42px;
+        font-size: 16px;
+    }
+}
