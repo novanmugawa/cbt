@@ -131,11 +131,10 @@ Deno.serve(async (req: Request) => {
       const subjects = await byIds(client, "subjects", "id,code,name", "id", subjectIds);
       const subjectMap = new Map(subjects.map((r: any) => [r.id, r]));
       const examMap = new Map(examRows.map((r: any) => [r.id, r]));
-      const { data: sessions, error: sessionsError } = examIds.length
-        ? await client.from("exam_sessions").select("id,exam_id,student_id,status,started_at,deadline_at,submitted_at,violation_count,locked_at,lock_reason,created_at,updated_at").in("exam_id", examIds).order("started_at", { ascending: true }).limit(MAX_ROWS)
-        : { data: [], error: null };
-      if (sessionsError) throw sessionsError;
-      const sessionRows = sessions || [];
+      const sessionRows = examIds.length
+        ? await byIds(client, "exam_sessions", "id,exam_id,student_id,status,started_at,deadline_at,submitted_at,violation_count,locked_at,lock_reason,created_at,updated_at", "exam_id", examIds)
+        : [];
+      sessionRows.sort((a: any, b: any) => String(a.started_at).localeCompare(String(b.started_at)));
       if (sessionRows.length >= MAX_ROWS) throw new Error("Jumlah sesi peserta mencapai batas ekspor aman 20.000 baris. Ekspor perlu dibagi per bagian.");
       const sessionIds = sessionRows.map((r: any) => r.id);
       const studentIds = unique(sessionRows.map((r: any) => r.student_id));
