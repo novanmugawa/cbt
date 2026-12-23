@@ -5,7 +5,6 @@ import { successResponse, errorResponse } from "../_shared/response.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const PAGE_SIZE = 500;
 const MAX_ROWS = 20000;
 
 function adminClient() {
@@ -18,18 +17,6 @@ function response(res: Response, origin: string | null) {
   headers.set("Cache-Control", "no-store");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
-async function allRows(client: any, table: string, select: string, filters: Array<[string, unknown]> = []) {
-  const rows: any[] = [];
-  for (let from = 0; from < MAX_ROWS; from += 1000) {
-    let q = client.from(table).select(select);
-    for (const [column, value] of filters) q = q.eq(column, value);
-    const { data, error } = await q.order("id", { ascending: true }).range(from, Math.min(from + 999, MAX_ROWS - 1));
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-  throw new Error("Data arsip melebihi batas aman pemrosesan. Hubungi administrator untuk ekspor bertahap.");
-}
 async function byIds(client: any, table: string, select: string, column: string, ids: string[]) {
   const rows: any[] = [];
   for (let i = 0; i < ids.length; i += 500) {
@@ -40,6 +27,7 @@ async function byIds(client: any, table: string, select: string, column: string,
         .order("id", { ascending: true }).range(from, Math.min(from + 999, MAX_ROWS - 1));
       if (error) throw error;
       rows.push(...(data || []));
+      if (rows.length >= MAX_ROWS) throw new Error("Data pada lembar arsip melebihi batas aman 20.000 baris. Ekspor belum dibuat agar tidak parsial.");
       if (!data || data.length < 1000) break;
       if (from + 1000 >= MAX_ROWS) throw new Error("Data arsip melebihi batas aman pemrosesan 20.000 baris.");
     }
@@ -235,15 +223,6 @@ Deno.serve(async (req: Request) => {
         let total = 0;
         for (let i = 0; i < sessionIds.length; i += 500) {
           const { count, error } = await client.from(table).select("id", { count: "exact", head: true }).in("session_id", sessionIds.slice(i, i + 500));
-          if (error) throw error;
-          total += count || 0;
-        }
-        return total;
-      };
-      const countForExams = async (table: string) => {
-        let total = 0;
-        for (let i = 0; i < examIds.length; i += 500) {
-          const { count, error } = await client.from(table).select("id", { count: "exact", head: true }).in("exam_id", examIds.slice(i, i + 500));
           if (error) throw error;
           total += count || 0;
         }
