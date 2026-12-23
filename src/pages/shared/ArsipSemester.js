@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { zipSync, strToU8 } from 'fflate';
 import { getArchivePeriods, getArchiveSummary, getArchiveSheet } from '../../services/semesterArchiveService.js';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -6,6 +6,63 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 })[c]);
 
 const numberID = value => new Intl.NumberFormat('id-ID').format(Number(value) || 0);
+
+const xmlEscape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
+})[ch]).replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '');
+
+const columnName = index => {
+    let name = '';
+    while (index > 0) {
+        const remainder = (index - 1) % 26;
+        name = String.fromCharCode(65 + remainder) + name;
+        index = Math.floor((index - 1) / 26);
+    }
+    return name;
+};
+
+function worksheetXml(rows) {
+    const headers = rows.length ? Object.keys(rows[0]) : ['Informasi'];
+    const rowXml = [];
+    const makeCell = (value, reference) => {
+        if (value === null || value === undefined) return '';
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            return `<c r="${reference}"><v>${value}</v></c>`;
+        }
+        if (typeof value === 'boolean') {
+            return `<c r="${reference}" t="b"><v>${value ? 1 : 0}</v></c>`;
+        }
+        return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+    };
+    const appendRow = (values, rowNumber) => {
+        const cells = values.map((value, index) => makeCell(value, columnName(index + 1) + rowNumber)).join('');
+        rowXml.push(`<row r="${rowNumber}">${cells}</row>`);
+    };
+    appendRow(headers, 1);
+    rows.forEach((row, index) => appendRow(headers.map(key => row[key]), index + 2));
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowXml.join('')}</sheetData></worksheet>`;
+}
+
+function makeXlsxBlob(sheets) {
+    const files = {};
+    const sheetEntries = sheets.map((sheet, index) => {
+        const sheetId = index + 1;
+        return { ...sheet, sheetId, relationshipId: `rId${sheetId}` };
+    });
+    const contentOverrides = sheetEntries.map(sheet =>
+        `<Override PartName="/xl/worksheets/sheet${sheet.sheetId}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+    ).join('');
+    files['[Content_Types].xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${contentOverrides}</Types>`);
+    files['_rels/.rels'] = strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    files['xl/workbook.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetEntries.map(sheet => `<sheet name="${xmlEscape(sheet.name)}" sheetId="${sheet.sheetId}" r:id="${sheet.relationshipId}"/>`).join('')}</sheets></workbook>`);
+    files['xl/_rels/workbook.xml.rels'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetEntries.map(sheet => `<Relationship Id="${sheet.relationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${sheet.sheetId}.xml"/>`).join('')}</Relationships>`);
+    sheetEntries.forEach(sheet => {
+        files[`xl/worksheets/sheet${sheet.sheetId}.xml`] = strToU8(worksheetXml(sheet.rows || []));
+    });
+    return new Blob([zipSync(files, { level: 6 })], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+}
 
 export async function renderArsipSemester(target, { role = 'admin', onBack = () => {} } = {}) {
     const container = typeof target === 'string' ? document.querySelector(target) : target;
@@ -100,21 +157,13 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
                 ['answers', 'Jawaban'],
                 ['violations', 'Pelanggaran']
             ];
-            const workbook = new ExcelJS.Workbook();
-            workbook.creator = 'CBT ASTS';
-            workbook.created = new Date();
             const summaryRows = [
                 { Keterangan: 'Tahun Pelajaran', Nilai: summary.period.name },
                 { Keterangan: 'Semester', Nilai: summary.period.semester },
                 { Keterangan: 'Status Periode', Nilai: summary.period.is_active ? 'Aktif' : 'Arsip' },
                 ...definitions.map(([key, label]) => ({ Keterangan: 'Jumlah ' + label, Nilai: expected[key] ?? 0 }))
             ];
-            const summarySheet = workbook.addWorksheet('Ringkasan');
-            summarySheet.columns = [
-                { header: 'Keterangan', key: 'Keterangan', width: 28 },
-                { header: 'Nilai', key: 'Nilai', width: 36 }
-            ];
-            summarySheet.addRows(summaryRows);
+            const workbookSheets = [{ name: 'Ringkasan', rows: summaryRows }];
 
             for (const [key, title] of definitions) {
                 const all = [];
@@ -127,18 +176,11 @@ export async function renderArsipSemester(target, { role = 'admin', onBack = () 
                 if (all.length !== total) {
                     throw new Error(`Ekspor ${title} tidak lengkap (server: ${total}, terambil: ${all.length}). Berkas tidak dibuat agar tidak menghasilkan arsip parsial.`);
                 }
-                const sheet = workbook.addWorksheet(title);
-                if (all.length) {
-                    sheet.columns = Object.keys(all[0]).map(key => ({ header: key, key, width: 24 }));
-                    sheet.addRows(all);
-                } else {
-                    sheet.addRow(['Tidak ada data']);
-                }
+                workbookSheets.push({ name: title, rows: all });
             }
 
             const periodLabel = `${summary.period.name}-Semester-${summary.period.semester}`.replace(/[^a-zA-Z0-9_-]+/g, '-');
-            const buffer = await workbook.xlsx.writeBuffer();
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const blob = makeXlsxBlob(workbookSheets);
             const downloadUrl = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = downloadUrl;
