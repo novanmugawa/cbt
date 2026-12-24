@@ -52,4 +52,4 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
           set -euo pipefail
-          supabase functions deploy semester-archive --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy semester-archive --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF"
