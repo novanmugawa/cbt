@@ -32,7 +32,7 @@ export function renderDataGuru(target, {
     loading = false,
     onAdd = async () => {},
     onUpdate = async () => {},
-    onDelete = async () => {},
+    onPermanentDelete = async () => {},
     onToggleStatus = async () => {},
     onRefresh = async () => {},
     onBack = () => {}
@@ -119,7 +119,7 @@ export function renderDataGuru(target, {
                         <button type="button" data-action="toggle" data-id="${escapeHTML(teacher.id)}" title="${teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}">
                             ${teacher.is_active ? '⏸️' : '▶️'}
                         </button>
-                        <button type="button" class="danger" data-action="delete" data-id="${escapeHTML(teacher.id)}" title="Hapus">🗑️</button>
+                        <button type="button" class="danger" data-action="delete" data-id="${escapeHTML(teacher.id)}" title="Hapus permanen">🗑️</button>
                     </div>
                 </td>
             </tr>
@@ -372,13 +372,20 @@ export function renderDataGuru(target, {
         if (action === 'delete') {
             const teacher = state.teachers.find(item => String(item.id) === String(id));
             if (!teacher) return;
-            if (!confirm(`Hapus data guru "${teacher.full_name}"? Pastikan guru tidak masih terhubung dengan jadwal atau penilaian.`)) return;
+            if (teacher.is_active) {
+                alert('Nonaktifkan akun guru terlebih dahulu sebelum menghapus permanen.');
+                return;
+            }
+            const confirmation = prompt(
+                `Penghapusan permanen akan menghapus akun login guru "${teacher.full_name}". Tindakan ini tidak dapat dibatalkan. Ketik HAPUS untuk melanjutkan.`
+            );
+            if (confirmation !== 'HAPUS') return;
 
             try {
-                await onDelete(id);
+                await onPermanentDelete(id);
                 await refresh();
             } catch (error) {
-                alert(error.message || 'Data guru gagal dihapus.');
+                alert(error.message || 'Guru gagal dihapus permanen.');
             }
             return;
         }
