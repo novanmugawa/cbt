@@ -622,7 +622,7 @@ export async function updateAdminTeacher(teacherId, payload) {
 export async function deleteAdminTeacher(teacherId) {
     if (!teacherId) return { success: false, message: 'ID guru wajib diisi.' };
     return invokeAdminFunction('admin-manage-teacher', {
-        action: 'deactivate',
+        action: 'permanent_delete',
         teacher_id: teacherId
     });
 }
