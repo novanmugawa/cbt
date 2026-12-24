@@ -638,9 +638,9 @@ async function handleStaffNavigation(page, params = {}) {
                     const response = await updateAdminTeacher(id, data);
                     if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui data guru.');
                 },
-                onDelete: async (id) => {
+                onPermanentDelete: async (id) => {
                     const response = await deleteAdminTeacher(id);
-                    if (!response?.success) throw new Error(response?.message || 'Gagal menonaktifkan guru.');
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menghapus permanen guru.');
                 },
                 onToggleStatus: async (id, isActive) => {
                     const response = await toggleAdminTeacherStatus(id, isActive);
