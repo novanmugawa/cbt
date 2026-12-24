@@ -116,10 +116,10 @@ export function renderDataGuru(target, {
                 <td>
                     <div class="cbt-teacher-actions">
                         <button type="button" data-action="edit" data-id="${escapeHTML(teacher.id)}" title="Edit">✏️</button>
-                        <button type="button" data-action="toggle" data-id="${escapeHTML(teacher.id)}" title="${teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}">
-                            ${teacher.is_active ? '⏸️' : '▶️'}
+                        <button type="button" class="cbt-teacher-action-status" data-action="toggle" data-id="${escapeHTML(teacher.id)}" title="${teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}">
+                            ${teacher.is_active ? '⏸️ Nonaktifkan' : '▶️ Aktifkan'}
                         </button>
-                        <button type="button" class="danger" data-action="delete" data-id="${escapeHTML(teacher.id)}" title="Hapus permanen">🗑️</button>
+                        <button type="button" class="danger cbt-teacher-action-delete" data-action="delete" data-id="${escapeHTML(teacher.id)}" title="Hapus Permanen">🗑️ Hapus Permanen</button>
                     </div>
                 </td>
             </tr>
