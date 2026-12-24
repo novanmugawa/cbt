@@ -4,7 +4,7 @@ import { handleCors, withCors } from "../_shared/cors.ts";
 import { errorResponse, successResponse } from "../_shared/response.ts";
 import { authenticateRequest } from "../_shared/auth.ts";
 
-type Action = "create" | "update" | "deactivate" | "set_status" | "list";
+type Action = "create" | "update" | "deactivate" | "set_status" | "permanent_delete" | "list";
 const clean = (value: unknown, max: number): string | null => {
   if (typeof value !== "string") return null;
   const v = value.trim();
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const action = body.action as Action;
-    if (!["create", "update", "deactivate", "set_status", "list"].includes(action)) {
+    if (!["create", "update", "deactivate", "set_status", "permanent_delete", "list"].includes(action)) {
       return withCors(errorResponse("Jenis operasi tidak valid.", 400), origin);
     }
 
@@ -236,6 +236,53 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Gagal mengambil data guru.", 500), origin);
     }
     if (!current) return withCors(errorResponse("Data guru tidak ditemukan.", 404), origin);
+
+    if (action === "permanent_delete") {
+      if (current.is_active !== false) {
+        return withCors(errorResponse("Nonaktifkan akun guru terlebih dahulu sebelum menghapus permanen.", 409), origin);
+      }
+
+      // Fail closed: jangan hapus akun yang masih menjadi referensi data akademik/penugasan.
+      // Audit logs tidak memblokir; FK actor_profile_id menjadi NULL dan catatan audit tetap tersimpan.
+      const dependencies = [
+        { table: "teacher_subjects", column: "teacher_profile_id", label: "penugasan mata pelajaran" },
+        { table: "room_proctors", column: "proctor_profile_id", label: "penugasan ruang/proktor" },
+        { table: "questions", column: "created_by", label: "soal yang dibuat" },
+        { table: "exams", column: "created_by", label: "ujian yang dibuat" },
+        { table: "exam_answers", column: "graded_by", label: "penilaian jawaban esai" },
+        { table: "exam_violations", column: "recorded_by", label: "catatan pelanggaran" },
+      ];
+      const dependencyResults = await Promise.all(dependencies.map(async (item) => {
+        const result = await db.from(item.table).select("*", { count: "exact", head: true })
+          .eq(item.column, profileId);
+        return { ...item, count: result.count || 0, error: result.error };
+      }));
+      const failedCheck = dependencyResults.find((item) => item.error);
+      if (failedCheck) {
+        console.error("Teacher permanent-delete dependency check failed:", failedCheck.table, failedCheck.error);
+        return withCors(errorResponse("Pemeriksaan keamanan penghapusan gagal. Tidak ada data yang dihapus; periksa skema database.", 500), origin);
+      }
+      const linked = dependencyResults.filter((item) => item.count > 0);
+      if (linked.length) {
+        const labels = linked.map((item) => item.label + " (" + item.count + ")").join(", ");
+        return withCors(errorResponse("Guru tidak dapat dihapus permanen karena masih memiliki keterkaitan: " + labels + ". Riwayat akademik tetap dipertahankan.", 409), origin);
+      }
+
+      const { error: deleteError } = await db.auth.admin.deleteUser(profileId);
+      if (deleteError) {
+        console.error("Teacher permanent delete failed:", deleteError);
+        return withCors(errorResponse("Akun guru gagal dihapus permanen. Tidak ada penghapusan paksa yang dilakukan.", 500), origin);
+      }
+
+      await writeAudit(db, auth.user.id, "permanently_delete_teacher", profileId, {
+        full_name: current.full_name,
+        username: current.username,
+        deleted_by: auth.user.id,
+        preserved_audit_history: true,
+      });
+      return withCors(successResponse({ teacher_id: profileId, permanently_deleted: true },
+        "Akun guru berhasil dihapus permanen. Catatan audit tetap dipertahankan."), origin);
+    }
 
     if (action === "update") {
       if (!fullName || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
