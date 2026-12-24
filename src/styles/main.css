@@ -9059,12 +9059,22 @@ button.is-loading {
 }
 
 .cbt-teacher-actions button {
-    width: 31px;
-    height: 31px;
+    min-height: 32px;
+    padding: 5px 8px;
     border: 1px solid #e2e8f0;
     border-radius: 7px;
     background: white;
     cursor: pointer;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 600;
+}
+.cbt-teacher-actions .cbt-teacher-action-status {
+    color: #334155;
+}
+.cbt-teacher-actions .cbt-teacher-action-delete {
+    color: #b91c1c;
+    border-color: #fecaca;
 }
 
 .cbt-teacher-actions button:hover {
