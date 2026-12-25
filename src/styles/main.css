@@ -16510,3 +16510,53 @@ button.is-loading {
     }
     .cbt-question-preview-modal .cbt-question-modal-footer button { width: 100%; }
 }
+
+
+/* CBT ASTS: upload dan pratinjau gambar pada Bank Soal */
+.cbt-question-media-field input[type="file"],
+.cbt-question-option-inputs input[type="file"] {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px dashed #b8c5d6;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    cursor: pointer;
+}
+.cbt-question-upload-separator {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+.cbt-question-option-inputs {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+.cbt-question-upload-preview {
+    display: block;
+    width: auto;
+    max-width: min(100%, 420px);
+    max-height: 220px;
+    object-fit: contain;
+    object-position: left center;
+    padding: 5px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+.cbt-question-upload-preview[hidden] {
+    display: none !important;
+}
+@media (max-width: 640px) {
+    .cbt-question-option-row {
+        align-items: flex-start;
+    }
+    .cbt-question-option-inputs {
+        width: 100%;
+    }
+}
