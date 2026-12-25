@@ -104,6 +104,19 @@ export async function uploadQuestionMedia(file, questionId) {
  * Bucket privat:
  * gunakan createSignedUrl.
  */
+/**
+ * Mengambil URL publik media soal yang disimpan di bucket question-media.
+ * Bucket ini hanya mengizinkan upload dari akun Admin/Guru.
+ */
+export function getQuestionMediaPublicUrl(filePath) {
+    if (!filePath) throw new Error('Lokasi file wajib diisi.');
+    const supabase = getSupabase();
+    const { data } = supabase.storage
+        .from(BUCKETS.QUESTIONS)
+        .getPublicUrl(filePath);
+    return data.publicUrl;
+}
+
 export async function getQuestionMediaUrl(filePath, {
     expiresIn = 3600,
     isPublic = false
