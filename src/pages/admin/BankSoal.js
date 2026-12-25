@@ -289,7 +289,8 @@ export function renderBankSoal(target, {
                     <div class="cbt-question-modal-footer">
                         <button type="button" class="cbt-question-btn light"
                             data-action="close-modal">Batal</button>
-                        <button type="submit" class="cbt-question-btn primary">
+                        ${question ? `<button type="submit" name="save_mode" value="copy" class="cbt-question-btn light">Simpan sebagai Soal Baru</button>` : ''}
+                        <button type="submit" name="save_mode" value="normal" class="cbt-question-btn primary">
                             ${question ? 'Simpan Perubahan' : 'Simpan Soal'}
                         </button>
                     </div>
@@ -481,6 +482,7 @@ export function renderBankSoal(target, {
 
     const handleSubmit = async form => {
         const formData = new FormData(form);
+        const saveAsCopy = formData.get('save_mode') === 'copy';
         const type = String(formData.get('question_type'));
 
         const data = {
@@ -529,7 +531,8 @@ export function renderBankSoal(target, {
 
         const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
-        button.textContent = 'Menyimpan...';
+        button.textContent = saveAsCopy ? 'Membuat salinan...' : 'Menyimpan...';
+        form.querySelectorAll('button[type="submit"]').forEach(item => { item.disabled = true; });
 
         const uploadedPaths = [];
         try {
@@ -554,7 +557,7 @@ export function renderBankSoal(target, {
                 }
             }
 
-            if (state.editingId) {
+            if (state.editingId && !saveAsCopy) {
                 await onUpdate(state.editingId, data);
             } else {
                 await onAdd(data);
@@ -568,7 +571,7 @@ export function renderBankSoal(target, {
                 await Promise.allSettled(uploadedPaths.map(path => deleteQuestionMedia(path)));
             }
             alert(error.message || 'Soal gagal disimpan.');
-            button.disabled = false;
+            form.querySelectorAll('button[type="submit"]').forEach(item => { item.disabled = false; });
             button.textContent = state.editingId ? 'Simpan Perubahan' : 'Simpan Soal';
         }
     };
