@@ -16560,3 +16560,133 @@ button.is-loading {
         width: 100%;
     }
 }
+
+
+/* Penyempurnaan Preview Soal: menyerupai area ujian peserta */
+.cbt-question-preview-modal {
+    display: flex;
+    flex-direction: column;
+    width: min(820px, calc(100vw - 28px));
+    max-height: min(90vh, 940px);
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+}
+.cbt-question-preview-modal .cbt-question-modal-header {
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 17px 22px;
+    background: #fff;
+}
+.cbt-question-preview-modal .cbt-question-modal-header h3 {
+    font-size: 18px;
+    letter-spacing: -.01em;
+}
+.cbt-question-preview-modal .cbt-question-modal-header p {
+    line-height: 1.5;
+}
+.cbt-question-preview-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 26px clamp(16px, 4vw, 38px);
+    background: #f8fafc;
+}
+.cbt-question-preview-text {
+    padding: 18px 20px;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 15px;
+    line-height: 1.8;
+}
+.cbt-question-preview-media {
+    max-width: 100%;
+    max-height: 420px;
+    margin: 14px auto 0;
+    padding: 8px;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    background: #fff;
+    object-fit: contain;
+}
+.cbt-question-preview-options {
+    gap: 11px;
+    margin-top: 20px;
+}
+.cbt-question-preview-option {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-color: #dce4ee;
+    border-radius: 11px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .025);
+    transition: border-color .15s ease, background .15s ease;
+}
+.cbt-question-preview-radio {
+    flex-basis: 19px;
+    width: 19px;
+    height: 19px;
+    margin-top: 3px;
+    border-width: 1.8px;
+    background: #fff;
+}
+.cbt-question-preview-option-content {
+    color: #26364d;
+    font-size: 14px;
+    line-height: 1.75;
+}
+.cbt-question-preview-option-content img {
+    max-width: min(100%, 420px);
+    max-height: 260px;
+    margin: 10px 0 0;
+    padding: 6px;
+    border: 1px solid #e5eaf1;
+    background: #fff;
+}
+.cbt-question-preview-essay {
+    padding: 16px;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    background: #fff;
+}
+.cbt-question-preview-essay div {
+    min-height: 150px;
+    border-color: #d7e0eb;
+    background: repeating-linear-gradient(to bottom, #fff 0, #fff 31px, #e9eef5 32px);
+}
+.cbt-question-preview-modal .cbt-question-modal-footer {
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 13px 22px;
+    background: #fff;
+}
+@media (max-width: 640px) {
+    .cbt-question-preview-modal {
+        width: calc(100vw - 16px);
+        max-height: 94vh;
+        border-radius: 13px;
+    }
+    .cbt-question-preview-modal .cbt-question-modal-header {
+        padding: 14px 15px;
+    }
+    .cbt-question-preview-body {
+        padding: 16px 12px;
+    }
+    .cbt-question-preview-text {
+        padding: 14px;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+    .cbt-question-preview-option {
+        gap: 9px;
+        padding: 11px 10px;
+    }
+    .cbt-question-preview-option-content {
+        font-size: 13px;
+    }
+    .cbt-question-preview-modal .cbt-question-modal-footer {
+        padding: 12px 15px;
+    }
+}
