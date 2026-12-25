@@ -606,9 +606,26 @@ async function invokeAdminFunction(functionName, payload = {}) {
     } catch (error) {
         console.error(`${functionName}:`, error);
 
+        // Supabase FunctionsHttpError menyimpan response Edge Function
+        // pada error.context. Baca pesan server agar pengguna mendapat
+        // alasan sebenarnya (mis. soal sudah dipakai pada sesi ujian).
+        let serverMessage = '';
+        try {
+            const response = error?.context;
+            if (response && typeof response.clone === 'function') {
+                const body = await response.clone().json();
+                serverMessage = body?.message ||
+                    body?.error?.message ||
+                    body?.details ||
+                    '';
+            }
+        } catch {
+            // Gunakan pesan standar jika response bukan JSON.
+        }
+
         return {
             success: false,
-            message: errorMessage(error),
+            message: serverMessage || errorMessage(error),
             data: null
         };
     }
