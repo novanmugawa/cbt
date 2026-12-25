@@ -214,15 +214,35 @@ export function renderImportSiswa(target, options = {}) {
                 if (result?.success === false) {
                     throw new Error(result.message || 'Permintaan impor ditolak oleh server.');
                 }
-                const data = result?.data || result;
+                const data = result?.data && typeof result.data === 'object' ? result.data : result;
+                const rawDetails = Array.isArray(data?.results)
+                    ? data.results
+                    : Array.isArray(data?.details)
+                        ? data.details
+                        : [];
+                const details = rawDetails.map(item => ({
+                    ...item,
+                    row_number: Number(item.row_number ?? item.row ?? 0),
+                    nis: item.nis ?? item.identity ?? '',
+                    success: item.success === true || item.status === 'success',
+                    message: item.message || ''
+                }));
                 const total = Number(data?.total ?? validRows.length);
-                const succeeded = Number(data?.succeeded ?? 0);
-                const failed = Number(data?.failed ?? (total - succeeded));
-                const details = Array.isArray(data?.results) ? data.results : [];
-                feedback.innerHTML = `<p><strong>Impor selesai.</strong> Berhasil: ${succeeded}; gagal: ${failed}.</p>` +
-                    (details.length ? `<ul>${details.filter(item => !item.success).map(item => `<li>Baris ${item.row_number}: ${escapeHtml(item.nis)} — ${escapeHtml(item.message)}</li>`).join('')}</ul>` : '');
+                const succeeded = Number(data?.succeeded ?? data?.imported ?? details.filter(item => item.success).length);
+                const failed = Number(data?.failed ?? Math.max(0, total - succeeded));
+                const resultLines = details.map(item => {
+                    const status = item.success
+                        ? '<span style="color:#067647;font-weight:600">Berhasil</span>'
+                        : '<span style="color:#b42318;font-weight:600">Gagal</span>';
+                    return `<li>Baris ${item.row_number || '-'} — ${escapeHtml(item.nis)}: ${status}. ${escapeHtml(item.message || (item.success ? 'Akun berhasil dibuat.' : 'Impor baris ini gagal.'))}</li>`;
+                }).join('');
+                feedback.innerHTML = `<div role="status" style="padding:14px;border:1px solid #d0d5dd;border-radius:10px">
+                    <p><strong>Hasil impor siswa</strong></p>
+                    <p>Total diproses: <strong>${total}</strong> · Berhasil: <strong style="color:#067647">${succeeded}</strong> · Gagal: <strong style="color:#b42318">${failed}</strong></p>
+                    ${resultLines ? `<details open><summary>Rincian hasil per baris</summary><ul>${resultLines}</ul></details>` : '<p>Server tidak mengirim rincian per baris. Periksa Data Siswa sebelum mengulangi impor agar tidak membuat data ganda.</p>'}
+                </div>`;
                 if (details.length) {
-                    const resultByRow = new Map(details.map(item => [Number(item.row_number), item]));
+                    const resultByRow = new Map(details.filter(item => item.row_number > 0).map(item => [item.row_number, item]));
                     parsedRows = parsedRows
                         .filter(row => {
                             const outcome = resultByRow.get(Number(row.row_number));
@@ -230,14 +250,12 @@ export function renderImportSiswa(target, options = {}) {
                         })
                         .map(row => {
                             const outcome = resultByRow.get(Number(row.row_number));
-                            if (outcome?.success) return row;
-                            return outcome
-                                ? {
-                                    ...row,
-                                    server_error: outcome.message || 'Impor baris ini gagal.',
-                                    manual_intervention: outcome.manual_intervention === true
-                                }
-                                : row;
+                            if (!outcome) return row;
+                            return {
+                                ...row,
+                                server_error: outcome.success ? '' : (outcome.message || 'Impor baris ini gagal.'),
+                                manual_intervention: outcome.manual_intervention === true
+                            };
                         });
                     validRows = parsedRows
                         .filter(row => !row.error && !row.manual_intervention)
@@ -245,7 +263,23 @@ export function renderImportSiswa(target, options = {}) {
                     if (!parsedRows.length) {
                         const fileInput = target.querySelector('#student-import-file');
                         if (fileInput) fileInput.value = '';
+                        feedback.innerHTML += '<p style="color:#067647;font-weight:600">Semua siswa berhasil diimpor.</p>';
                     }
+                    showPreview();
+                } else if (succeeded >= total && total > 0) {
+                    parsedRows = [];
+                    validRows = [];
+                    const fileInput = target.querySelector('#student-import-file');
+                    if (fileInput) fileInput.value = '';
+                    feedback.innerHTML += '<p style="color:#067647;font-weight:600">Semua siswa berhasil diimpor.</p>';
+                    showPreview();
+                } else if (succeeded > 0) {
+                    parsedRows = parsedRows.map(row => ({
+                        ...row,
+                        manual_intervention: true,
+                        server_error: 'Hasil per baris tidak tersedia. Periksa Data Siswa sebelum mengimpor ulang.'
+                    }));
+                    validRows = [];
                     showPreview();
                 }
             } catch (error) {
