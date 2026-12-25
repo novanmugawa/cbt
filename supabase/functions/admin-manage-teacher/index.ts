@@ -242,17 +242,15 @@ Deno.serve(async (req: Request) => {
         return withCors(errorResponse("Nonaktifkan akun guru terlebih dahulu sebelum menghapus permanen.", 409), origin);
       }
 
-      // Fail closed: jangan hapus akun yang masih menjadi referensi data akademik/penugasan.
-      // Audit logs tidak memblokir; FK actor_profile_id menjadi NULL dan catatan audit tetap tersimpan.
-      const dependencies = [
-        { table: "teacher_subjects", column: "teacher_profile_id", label: "penugasan mata pelajaran" },
+      // Riwayat ujian/proktor/penilaian/pelanggaran tetap dilindungi.
+      // Penugasan mapel dilepas dan soal dipertahankan dengan created_by = NULL.
+      const protectedDependencies = [
         { table: "room_proctors", column: "proctor_profile_id", label: "penugasan ruang/proktor" },
-        { table: "questions", column: "created_by", label: "soal yang dibuat" },
         { table: "exams", column: "created_by", label: "ujian yang dibuat" },
         { table: "exam_answers", column: "graded_by", label: "penilaian jawaban esai" },
         { table: "exam_violations", column: "recorded_by", label: "catatan pelanggaran" },
       ];
-      const dependencyResults = await Promise.all(dependencies.map(async (item) => {
+      const dependencyResults = await Promise.all(protectedDependencies.map(async (item) => {
         const result = await db.from(item.table).select("*", { count: "exact", head: true })
           .eq(item.column, profileId);
         return { ...item, count: result.count || 0, error: result.error };
@@ -265,23 +263,98 @@ Deno.serve(async (req: Request) => {
       const linked = dependencyResults.filter((item) => item.count > 0);
       if (linked.length) {
         const labels = linked.map((item) => item.label + " (" + item.count + ")").join(", ");
-        return withCors(errorResponse("Guru tidak dapat dihapus permanen karena masih memiliki keterkaitan: " + labels + ". Riwayat akademik tetap dipertahankan.", 409), origin);
+        return withCors(errorResponse("Guru masih terkait dengan data yang harus dipertahankan: " + labels + ". Alihkan tanggung jawab terlebih dahulu.", 409), origin);
+      }
+
+      // Ambil data yang akan dilepas agar dapat dipulihkan bila proses Auth gagal.
+      const { data: questionRows, error: questionReadError } = await db.from("questions")
+        .select("id").eq("created_by", profileId);
+      if (questionReadError) {
+        console.error("Teacher question reference lookup failed:", questionReadError);
+        return withCors(errorResponse("Gagal memeriksa soal buatan guru. Tidak ada data yang diubah.", 500), origin);
+      }
+      const { data: assignments, error: assignmentReadError } = await db.from("teacher_subjects")
+        .select("subject_id").eq("teacher_profile_id", profileId);
+      if (assignmentReadError) {
+        console.error("Teacher assignment lookup failed:", assignmentReadError);
+        return withCors(errorResponse("Gagal membaca penugasan mata pelajaran. Tidak ada data yang diubah.", 500), origin);
+      }
+
+      const questionIds = (questionRows || []).map((row: { id: string }) => row.id);
+      const restoreDetachedData = async () => {
+        let restoreFailed = false;
+        if (questionIds.length) {
+          const { error } = await db.from("questions").update({ created_by: profileId })
+            .in("id", questionIds).is("created_by", null);
+          if (error) {
+            restoreFailed = true;
+            console.error("Question creator rollback failed:", error);
+          }
+        }
+        if (assignments?.length) {
+          const { error } = await db.from("teacher_subjects").insert(
+            assignments.map((item: { subject_id: string }) => ({
+              teacher_profile_id: profileId,
+              subject_id: item.subject_id,
+            })),
+          );
+          if (error) {
+            restoreFailed = true;
+            console.error("Teacher assignment rollback failed:", error);
+          }
+        }
+        return !restoreFailed;
+      };
+
+      if (questionIds.length) {
+        const { error: detachQuestionsError } = await db.from("questions")
+          .update({ created_by: null }).eq("created_by", profileId);
+        if (detachQuestionsError) {
+          console.error("Could not detach question creator:", detachQuestionsError);
+          return withCors(errorResponse("Soal tidak dapat dipertahankan tanpa referensi akun pembuat. Akun guru tidak dihapus.", 500), origin);
+        }
+      }
+
+      const { error: removeAssignmentsError } = await db.from("teacher_subjects")
+        .delete().eq("teacher_profile_id", profileId);
+      if (removeAssignmentsError) {
+        const restored = await restoreDetachedData();
+        console.error("Could not remove teacher assignments:", removeAssignmentsError);
+        return withCors(errorResponse(
+          restored
+            ? "Penugasan mata pelajaran gagal dilepas. Perubahan soal telah dipulihkan; akun guru tidak dihapus."
+            : "Penugasan gagal dilepas dan pemulihan sebagian gagal. Hentikan proses dan periksa data guru.",
+          500,
+        ), origin);
       }
 
       const { error: deleteError } = await db.auth.admin.deleteUser(profileId);
       if (deleteError) {
+        const restored = await restoreDetachedData();
         console.error("Teacher permanent delete failed:", deleteError);
-        return withCors(errorResponse("Akun guru gagal dihapus permanen. Tidak ada penghapusan paksa yang dilakukan.", 500), origin);
+        return withCors(errorResponse(
+          restored
+            ? "Akun guru gagal dihapus. Penugasan dan referensi pembuat soal telah dipulihkan."
+            : "Akun guru gagal dihapus dan pemulihan sebagian gagal. Hentikan proses dan periksa data guru.",
+          500,
+        ), origin);
       }
 
       await writeAudit(db, auth.user.id, "permanently_delete_teacher", profileId, {
         full_name: current.full_name,
         username: current.username,
         deleted_by: auth.user.id,
+        detached_subject_assignments: assignments?.length || 0,
+        preserved_questions: questionIds.length,
+        question_creator_set_null: true,
         preserved_audit_history: true,
       });
-      return withCors(successResponse({ teacher_id: profileId, permanently_deleted: true },
-        "Akun guru berhasil dihapus permanen. Catatan audit tetap dipertahankan."), origin);
+      return withCors(successResponse({
+        teacher_id: profileId,
+        permanently_deleted: true,
+        detached_subject_assignments: assignments?.length || 0,
+        preserved_questions: questionIds.length,
+      }, "Akun guru berhasil dihapus permanen. Penugasan dilepas, soal tetap tersimpan, dan riwayat audit dipertahankan."), origin);
     }
 
     if (action === "update") {
