@@ -44,7 +44,7 @@ import {
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
-    saveAdminExam, deleteAdminExam, switchAcademicPeriod
+    saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -758,12 +758,15 @@ async function handleStaffNavigation(page, params = {}) {
                 throw new Error(exams.message || subjects.message || classes.message || 'Gagal mengambil data ujian.');
             }
 
-            const dashboardPeriod = await getAdminDashboard();
+            const periodResult = await getActiveAcademicPeriod();
+            if (!periodResult.success) {
+                throw new Error(periodResult.message || 'Gagal mengambil periode akademik aktif.');
+            }
             renderPengaturanUjian(pageContainer, {
                 exams: exams.data || [],
                 subjects: subjects.data || [],
                 classes: classes.data || [],
-                academicPeriod: dashboardPeriod.academicPeriod,
+                academicPeriod: periodResult.data,
                 onAdd: async (data) => {
                     const response = await saveAdminExam(data);
                     if (!response?.success) throw new Error(response?.message || 'Gagal membuat ujian.');
