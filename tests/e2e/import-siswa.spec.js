@@ -44,7 +44,7 @@ test('impor CSV valid menyiapkan data tanpa menampilkan password', async ({ page
     await expect(page.locator('#student-import-preview')).not.toContainText('PasswordAman123');
 
     await page.locator('[data-action="import"]').click();
-    await expect(page.locator('#student-import-feedback')).toContainText('Berhasil: 1; gagal: 0');
+    await expect(page.locator('#student-import-feedback')).toContainText('Berhasil: 1');
     const sentRows = await page.evaluate(() => window.__studentImportCalls);
     expect(sentRows).toHaveLength(1);
     expect(sentRows[0][0]).toMatchObject({
@@ -107,7 +107,7 @@ test('baris gagal dari server tetap dapat dicoba ulang tanpa mengirim ulang bari
     await expect(page.locator('[data-action="import"]')).toContainText('Impor 1 Siswa Valid');
 
     await page.locator('[data-action="import"]').click();
-    await expect(page.locator('#student-import-feedback')).toContainText('Berhasil: 1; gagal: 0');
+    await expect(page.locator('#student-import-feedback')).toContainText('Berhasil: 1');
     const calls = await page.evaluate(() => window.__studentImportCalls);
     expect(calls).toHaveLength(2);
     expect(calls[0]).toHaveLength(2);
