@@ -115,7 +115,7 @@ export function renderLoginSiswa(target, options = {}) {
     const usernameLabel = createElement(
         'label',
         '',
-        'Username / NIS'
+        'NIS / Nomor Induk Siswa'
     );
 
     usernameLabel.htmlFor = 'student-username';
@@ -124,7 +124,7 @@ export function renderLoginSiswa(target, options = {}) {
     usernameInput.id = 'student-username';
     usernameInput.name = 'username';
     usernameInput.type = 'text';
-    usernameInput.placeholder = 'Masukkan username atau NIS';
+    usernameInput.placeholder = 'Masukkan NIS Anda';
     usernameInput.autocomplete = 'username';
     usernameInput.required = true;
     usernameInput.maxLength = 50;
@@ -258,7 +258,7 @@ export function renderLoginSiswa(target, options = {}) {
         const password = passwordInput.value;
 
         if (!username) {
-            notifyInfo('Silakan masukkan username atau NIS.');
+            notifyInfo('Silakan masukkan NIS.');
             usernameInput.focus();
             return;
         }
@@ -303,7 +303,7 @@ export function renderLoginSiswa(target, options = {}) {
 
             notifyError(
                 error?.message ||
-                'Login gagal. Periksa username dan password Anda.'
+                'Login gagal. Periksa NIS dan password Anda.'
             );
 
         } finally {
