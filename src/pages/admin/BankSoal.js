@@ -480,9 +480,9 @@ export function renderBankSoal(target, {
         }
     };
 
-    const handleSubmit = async form => {
+    const handleSubmit = async (form, submitter) => {
         const formData = new FormData(form);
-        const saveAsCopy = formData.get('save_mode') === 'copy';
+        const saveAsCopy = submitter?.value === 'copy';
         const type = String(formData.get('question_type'));
 
         const data = {
@@ -698,7 +698,7 @@ export function renderBankSoal(target, {
     const handleSubmitEvent = event => {
         if (event.target.id !== 'cbt-question-form') return;
         event.preventDefault();
-        handleSubmit(event.target);
+        handleSubmit(event.target, event.submitter);
     };
 
     const handleOverlayClick = event => {
