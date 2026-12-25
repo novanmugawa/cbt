@@ -365,6 +365,33 @@ export async function getAdminSubjects(filters = {}) {
 }
 
 /**
+ * Mengambil periode akademik aktif langsung dari tabel sumber.
+ * Digunakan oleh form ujian agar tidak bergantung pada payload dashboard.
+ */
+export async function getActiveAcademicPeriod() {
+    try {
+        const client = getClient();
+        const { data, error } = await client
+            .from('academic_years')
+            .select('id,name,semester')
+            .eq('is_active', true)
+            .maybeSingle();
+
+        if (error) throw error;
+        if (!data) {
+            return { success: false, message: 'Belum ada periode akademik aktif.', data: null };
+        }
+        if (!String(data.name || '').trim() || !String(data.semester || '').trim()) {
+            return { success: false, message: 'Nama tahun pelajaran atau semester pada periode aktif belum lengkap.', data: null };
+        }
+        return { success: true, data };
+    } catch (error) {
+        console.error('getActiveAcademicPeriod:', error);
+        return { success: false, message: errorMessage(error), data: null };
+    }
+}
+
+/**
  * Mengambil daftar ujian.
  */
 export async function getAdminExams(filters = {}) {
