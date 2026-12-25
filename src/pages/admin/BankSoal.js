@@ -282,7 +282,7 @@ export function renderBankSoal(target, {
 
         const safeMedia = value => {
             const url = String(value ?? '').trim();
-            return /^https?:\\/\\//i.test(url) ? escapeHTML(url) : '';
+            return /^https?:\/\//i.test(url) ? escapeHTML(url) : '';
         };
         const questionMedia = safeMedia(question.question_media);
         const options = question.question_type === 'essay'
