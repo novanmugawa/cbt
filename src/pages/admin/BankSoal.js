@@ -1,3 +1,5 @@
+import { uploadQuestionMedia, getQuestionMediaPublicUrl, deleteQuestionMedia } from '../../services/storageService.js';
+
 
 /**
  * CBT ASTS - Bank Soal
@@ -140,8 +142,14 @@ export function renderBankSoal(target, {
         `).join('');
     };
 
+    const safeMediaUrl = value => {
+        const url = String(value ?? '').trim();
+        return /^https?:\\/\\//i.test(url) ? escapeHTML(url) : '';
+    };
+
     const renderOptions = (options = []) => OPTION_LABELS.map((label, index) => {
         const option = options[index] || {};
+        const media = safeMediaUrl(option.option_media);
         return `
             <div class="cbt-question-option-row">
                 <label class="cbt-question-option-correct" title="Tandai sebagai kunci jawaban">
@@ -149,9 +157,19 @@ export function renderBankSoal(target, {
                         ${option.is_correct ? 'checked' : ''}>
                     <strong>${label}</strong>
                 </label>
-                <input type="text" name="option_${label}" maxlength="1000"
-                    value="${escapeHTML(option.option_text || '')}"
-                    placeholder="Isi pilihan jawaban ${label}">
+                <div class="cbt-question-option-inputs">
+                    <input type="text" name="option_${label}" maxlength="1000"
+                        value="${escapeHTML(option.option_text || '')}"
+                        placeholder="Isi pilihan jawaban ${label}">
+                    <input type="url" name="option_media_${label}"
+                        value="${escapeHTML(option.option_media || '')}"
+                        placeholder="URL gambar pilihan (opsional)">
+                    <input type="file" name="option_media_file_${label}" data-image-upload
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        aria-label="Upload gambar pilihan ${label}">
+                    <img class="cbt-question-upload-preview" data-preview-image
+                        alt="Pratinjau gambar pilihan ${label}" src="${media}" ${media ? '' : 'hidden'}>
+                </div>
             </div>`;
     }).join('');
 
@@ -219,13 +237,20 @@ export function renderBankSoal(target, {
                                 placeholder="Tuliskan pertanyaan atau materi soal...">${escapeHTML(current.question_text)}</textarea>
                         </label>
 
-                        <label class="cbt-question-field full">
-                            <span>URL Gambar / Media (opsional)</span>
+                        <div class="cbt-question-field full cbt-question-media-field">
+                            <span>Gambar Soal (opsional)</span>
                             <input type="url" name="question_media"
                                 value="${escapeHTML(current.question_media)}"
-                                placeholder="https://alamat-gambar.com/gambar.png">
-                            <small>Gunakan URL media yang dapat diakses. Upload file akan ditambahkan melalui integrasi Storage.</small>
-                        </label>
+                                placeholder="Tempel URL gambar jika sudah tersedia">
+                            <span class="cbt-question-upload-separator">atau pilih gambar dari perangkat</span>
+                            <input type="file" name="question_media_file" data-image-upload
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                aria-label="Upload gambar soal">
+                            <img class="cbt-question-upload-preview" data-preview-image
+                                alt="Pratinjau gambar soal" src="${safeMediaUrl(current.question_media)}"
+                                ${safeMediaUrl(current.question_media) ? '' : 'hidden'}>
+                            <small>Format JPG, PNG, WEBP, GIF. Ukuran maksimal 5 MB.</small>
+                        </div>
 
                         <label class="cbt-question-field">
                             <span>Bobot Nilai <b>*</b></span>
@@ -327,7 +352,11 @@ export function renderBankSoal(target, {
     };
 
     const closeModal = () => {
-        target.querySelector('#cbt-question-modal')?.remove();
+        const modal = target.querySelector('#cbt-question-modal');
+        modal?.querySelectorAll('img[data-object-url]').forEach(image => {
+            URL.revokeObjectURL(image.dataset.objectUrl);
+        });
+        modal?.remove();
         state.editingId = null;
     };
 
@@ -483,6 +512,7 @@ export function renderBankSoal(target, {
             data.options = OPTION_LABELS.map(label => ({
                 option_label: label,
                 option_text: String(formData.get(`option_${label}`) || '').trim(),
+                option_media: String(formData.get(`option_media_${label}`) || '').trim() || null,
                 is_correct: label === correct
             }));
 
@@ -501,7 +531,29 @@ export function renderBankSoal(target, {
         button.disabled = true;
         button.textContent = 'Menyimpan...';
 
+        const uploadedPaths = [];
         try {
+            const uploadImage = async (file, label) => {
+                if (!(file instanceof File) || !file.size) return null;
+                const uploaded = await uploadQuestionMedia(file, `draft-${crypto.randomUUID()}`);
+                uploadedPaths.push(uploaded.path);
+                return getQuestionMediaPublicUrl(uploaded.path);
+            };
+
+            const questionFile = formData.get('question_media_file');
+            if (questionFile instanceof File && questionFile.size) {
+                data.question_media = await uploadImage(questionFile, 'gambar soal');
+            }
+
+            if (type === 'mcq') {
+                for (const option of data.options) {
+                    const optionFile = formData.get(`option_media_file_${option.option_label}`);
+                    if (optionFile instanceof File && optionFile.size) {
+                        option.option_media = await uploadImage(optionFile, `gambar pilihan ${option.option_label}`);
+                    }
+                }
+            }
+
             if (state.editingId) {
                 await onUpdate(state.editingId, data);
             } else {
@@ -512,6 +564,9 @@ export function renderBankSoal(target, {
             await refresh();
         } catch (error) {
             console.error('Gagal menyimpan soal:', error);
+            if (uploadedPaths.length) {
+                await Promise.allSettled(uploadedPaths.map(path => deleteQuestionMedia(path)));
+            }
             alert(error.message || 'Soal gagal disimpan.');
             button.disabled = false;
             button.textContent = state.editingId ? 'Simpan Perubahan' : 'Simpan Soal';
@@ -586,6 +641,32 @@ export function renderBankSoal(target, {
     };
 
     const handleChange = event => {
+        if (event.target.matches('input[type="file"][data-image-upload]')) {
+            const file = event.target.files?.[0];
+            const preview = event.target.parentElement?.querySelector('[data-preview-image]') ||
+                event.target.closest('.cbt-question-media-field')?.querySelector('[data-preview-image]');
+            if (preview) {
+                if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+                if (!file) {
+                    preview.removeAttribute('src');
+                    preview.hidden = true;
+                } else {
+                    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+                    if (!allowed.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                        alert('Pilih JPG, PNG, WEBP, atau GIF dengan ukuran maksimal 5 MB.');
+                        event.target.value = '';
+                        preview.removeAttribute('src');
+                        preview.hidden = true;
+                        return;
+                    }
+                    const objectUrl = URL.createObjectURL(file);
+                    preview.src = objectUrl;
+                    preview.dataset.objectUrl = objectUrl;
+                    preview.hidden = false;
+                }
+            }
+        }
+
         if (event.target.id === 'cbt-question-subject-filter') {
             state.subjectFilter = event.target.value;
             render();
