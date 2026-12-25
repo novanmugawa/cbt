@@ -49,6 +49,8 @@ const validateSettings = settings => {
     const errors = [];
 
     if (!settings.title.trim()) errors.push('Nama ujian wajib diisi.');
+    if (!settings.academic_year?.trim()) errors.push('Tahun pelajaran belum tersedia. Periksa periode akademik aktif.');
+    if (!settings.semester?.trim()) errors.push('Semester belum tersedia. Periksa periode akademik aktif.');
     if (!settings.subject_id) errors.push('Mata pelajaran wajib dipilih.');
     if (!settings.class_ids.length) errors.push('Pilih minimal satu kelas peserta.');
     if (!settings.start_time || !settings.end_time) {
@@ -470,7 +472,7 @@ export const renderPengaturanUjian = (target, {
             title: String(data.get('title') || '').trim(),
             description: String(data.get('description') || '').trim(),
             academic_year: String(data.get('academic_year') || '').trim(),
-            semester: data.get('semester'),
+            semester: String(data.get('semester') || '').trim(),
             subject_id: data.get('subject_id'),
             class_ids: selectedClasses,
             start_time: data.get('start_time')
