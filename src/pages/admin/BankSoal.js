@@ -144,7 +144,7 @@ export function renderBankSoal(target, {
 
     const safeMediaUrl = value => {
         const url = String(value ?? '').trim();
-        return /^https?:\\/\\//i.test(url) ? escapeHTML(url) : '';
+        return /^https?:\/\//i.test(url) ? escapeHTML(url) : '';
     };
 
     const renderOptions = (options = []) => OPTION_LABELS.map((label, index) => {
@@ -533,7 +533,7 @@ export function renderBankSoal(target, {
 
         const uploadedPaths = [];
         try {
-            const uploadImage = async (file, label) => {
+            const uploadImage = async file => {
                 if (!(file instanceof File) || !file.size) return null;
                 const uploaded = await uploadQuestionMedia(file, `draft-${crypto.randomUUID()}`);
                 uploadedPaths.push(uploaded.path);
@@ -542,14 +542,14 @@ export function renderBankSoal(target, {
 
             const questionFile = formData.get('question_media_file');
             if (questionFile instanceof File && questionFile.size) {
-                data.question_media = await uploadImage(questionFile, 'gambar soal');
+                data.question_media = await uploadImage(questionFile);
             }
 
             if (type === 'mcq') {
                 for (const option of data.options) {
                     const optionFile = formData.get(`option_media_file_${option.option_label}`);
                     if (optionFile instanceof File && optionFile.size) {
-                        option.option_media = await uploadImage(optionFile, `gambar pilihan ${option.option_label}`);
+                        option.option_media = await uploadImage(optionFile);
                     }
                 }
             }
