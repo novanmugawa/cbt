@@ -130,6 +130,7 @@ export function renderBankSoal(target, {
                 </td>
                 <td>
                     <div class="cbt-question-actions">
+                        <button type="button" data-action="preview" data-id="${escapeHTML(question.id)}" title="Pratinjau soal">👁️</button>
                         <button type="button" data-action="edit" data-id="${escapeHTML(question.id)}" title="Edit">✏️</button>
                         <button type="button" data-action="toggle" data-id="${escapeHTML(question.id)}" title="Ubah status">${question.is_active ? '⏸️' : '▶️'}</button>
                         <button type="button" class="danger" data-action="delete" data-id="${escapeHTML(question.id)}" title="Hapus">🗑️</button>
@@ -272,6 +273,57 @@ export function renderBankSoal(target, {
 
         target.appendChild(modal);
         modal.querySelector('[name="question_text"]')?.focus();
+    };
+
+    const renderPreviewModal = question => {
+        const modal = document.createElement('div');
+        modal.id = 'cbt-question-modal';
+        modal.className = 'cbt-question-modal-overlay';
+
+        const safeMedia = value => {
+            const url = String(value ?? '').trim();
+            return /^https?:\\/\\//i.test(url) ? escapeHTML(url) : '';
+        };
+        const questionMedia = safeMedia(question.question_media);
+        const options = question.question_type === 'essay'
+            ? ''
+            : question.options.filter(option => option.option_text || option.option_media).map(option => {
+                const media = safeMedia(option.option_media);
+                return `
+                    <div class="cbt-question-preview-option">
+                        <span class="cbt-question-preview-radio" aria-hidden="true"></span>
+                        <div class="cbt-question-preview-option-content">
+                            ${option.option_text ? `<div>${escapeHTML(option.option_text)}</div>` : ''}
+                            ${media ? `<img src="${media}" alt="Media pilihan jawaban" loading="lazy">` : ''}
+                        </div>
+                    </div>`;
+            }).join('');
+
+        modal.innerHTML = `
+            <div class="cbt-question-modal cbt-question-preview-modal" role="dialog" aria-modal="true" aria-labelledby="cbt-question-preview-title">
+                <div class="cbt-question-modal-header">
+                    <div>
+                        <h3 id="cbt-question-preview-title">Pratinjau Soal</h3>
+                        <p>${escapeHTML(question.subject_name || 'Mata pelajaran tidak tersedia')} · ${question.question_type === 'essay' ? 'Esai' : 'Pilihan Ganda'} · ${escapeHTML(question.points)} poin</p>
+                    </div>
+                    <button type="button" data-action="close-modal" aria-label="Tutup pratinjau">✕</button>
+                </div>
+                <div class="cbt-question-preview-body">
+                    ${!question.is_active ? '<div class="cbt-question-preview-inactive">Soal ini berstatus nonaktif.</div>' : ''}
+                    <div class="cbt-question-preview-text">${escapeHTML(question.question_text)}</div>
+                    ${questionMedia ? `<img class="cbt-question-preview-media" src="${questionMedia}" alt="Media pendukung soal" loading="lazy">` : ''}
+                    ${question.question_type === 'essay'
+                        ? '<div class="cbt-question-preview-essay"><span>Area jawaban esai peserta</span><div></div></div>'
+                        : `<div class="cbt-question-preview-options">${options || '<p class="cbt-question-preview-empty">Pilihan jawaban belum diisi.</p>'}</div>`}
+                </div>
+                <div class="cbt-question-modal-footer">
+                    <span class="cbt-question-preview-note">Mode pratinjau — tidak menyimpan jawaban atau nilai.</span>
+                    <button type="button" class="cbt-question-btn primary" data-action="close-modal">Tutup</button>
+                </div>
+            </div>`;
+
+        target.appendChild(modal);
+        modal.querySelector('[data-action="close-modal"]')?.focus();
     };
 
     const closeModal = () => {
@@ -485,6 +537,11 @@ export function renderBankSoal(target, {
 
         const question = state.questions.find(item => String(item.id) === String(id));
         if (!question) return;
+
+        if (action === 'preview') {
+            renderPreviewModal(question);
+            return;
+        }
 
         if (action === 'edit') {
             renderModal(question);
