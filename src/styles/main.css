@@ -16327,11 +16327,11 @@ button.is-loading {
     }
 }
 
-/* CBT ASTS: ukuran form token lebih ringkas dan proporsional */
+/* CBT ASTS: token dibuat selebar area informasi di atasnya */
 .cbt-instructions-token-notice {
-    width: min(100%, 420px);
+    width: 100%;
     max-width: 100%;
-    align-self: flex-start;
+    align-self: stretch;
     padding: 12px;
     gap: 6px;
 }
@@ -16339,7 +16339,9 @@ button.is-loading {
     font-size: 13px;
 }
 .cbt-instructions-token-notice .cbt-instructions-token-input {
-    width: min(100%, 300px);
+    display: block;
+    width: 100%;
+    max-width: none;
     min-height: 42px;
     padding: 9px 12px;
     border-width: 1.5px;
@@ -16360,7 +16362,7 @@ button.is-loading {
     }
     .cbt-instructions-token-notice .cbt-instructions-token-input {
         width: 100%;
-        max-width: 300px;
+        max-width: none;
         min-height: 42px;
         font-size: 16px;
     }
