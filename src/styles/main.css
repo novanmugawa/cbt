@@ -16251,7 +16251,7 @@ button.is-loading {
 }
 
 
-/* CBT ASTS: kotak pilihan jawaban memenuhi lebar area soal */
+/* CBT ASTS: kotak pilihan penuh dengan teks rata kiri dan jarak ringkas */
 .cbt-exam-page .exam-options {
     align-items: stretch;
     width: 100%;
@@ -16264,7 +16264,7 @@ button.is-loading {
     flex: 1 1 100%;
     align-items: flex-start;
     gap: 0;
-    padding: 11px 12px 11px 9px;
+    padding: 10px 10px 10px 5px;
     border-radius: 10px;
     box-sizing: border-box;
     text-align: left;
@@ -16326,8 +16326,8 @@ button.is-loading {
 }
 @media (max-width: 640px) {
     .cbt-exam-page .exam-option {
-        min-width: min(100%, 190px);
-        padding: 11px 13px;
+        min-width: 0;
+        padding: 9px 9px 9px 5px;
     }
     .cbt-instructions-token-notice .cbt-instructions-token-input {
         min-height: 54px;
