@@ -421,16 +421,16 @@ export async function renderHalamanUjian(
 
                 <div class="cbt-exam-timer">
                     <span>SISA WAKTU</span>
-                    <strong id="exam-timer">--:--:--</strong>
+                    <strong id="exam-timer" role="timer" aria-label="Sisa waktu ujian" aria-live="off">--:--:--</strong>
                 </div>
             </header>
 
             <div class="cbt-exam-statusbar">
-                <div class="exam-save-status" id="exam-save-status">
+                <div class="exam-save-status" id="exam-save-status" role="status" aria-live="polite" aria-atomic="true">
                     <span class="save-status-dot"></span>
                     Jawaban tersimpan di perangkat
                 </div>
-                <div class="exam-connection-status" id="exam-connection-status">
+                <div class="exam-connection-status" id="exam-connection-status" role="status" aria-live="polite" aria-atomic="true">
                     Memeriksa koneksi...
                 </div>
             </div>
@@ -568,7 +568,7 @@ export async function renderHalamanUjian(
                         <span class="violation-indicator-icon">!</span>
                         <div>
                             <strong>Pengawasan Ujian</strong>
-                            <span id="exam-violation-count">
+                            <span id="exam-violation-count" role="status" aria-live="polite" aria-atomic="true">
                                 Pelanggaran: 0/${violationLimit}
                             </span>
                         </div>
