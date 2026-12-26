@@ -83,6 +83,69 @@ const renderRubric = value => {
         </div>`;
 };
 
+
+const getRubricCriteria = value => {
+    let parsed = value;
+    if (typeof value === 'string') {
+        try { parsed = JSON.parse(value); } catch { parsed = null; }
+    }
+    if (!Array.isArray(parsed?.criteria)) return [];
+    return parsed.criteria
+        .filter(item => item && Number(item.points) > 0)
+        .map(item => ({
+            name: String(item.name || 'Kriteria'),
+            description: String(item.description || ''),
+            points: Number(item.points)
+        }));
+};
+
+const renderRubricScoring = (criteria, maxPoints, score) => {
+    if (!criteria.length) {
+        return `
+            <label for="cbt-grading-score">
+                Skor Jawaban
+                <span>Maksimal ${maxPoints} poin</span>
+            </label>
+            <div class="cbt-grading-score-input">
+                <input id="cbt-grading-score" name="score" type="number"
+                    min="0" max="${maxPoints}" step="0.1"
+                    value="${score}" placeholder="Masukkan skor" required>
+                <span>/ ${maxPoints}</span>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="cbt-grading-criteria-inputs">
+            <div class="cbt-grading-criteria-heading">
+                <strong>Skor per Kriteria</strong>
+                <span>Isi nilai sesuai capaian peserta.</span>
+            </div>
+            ${criteria.map((criterion, index) => `
+                <div class="cbt-grading-criteria-row">
+                    <div class="cbt-grading-criteria-description">
+                        <strong>${index + 1}. ${escapeHTML(criterion.name)}</strong>
+                        <p>${escapeHTML(criterion.description || 'Tidak ada deskripsi.')}</p>
+                        <small>Maksimal ${criterion.points} poin</small>
+                    </div>
+                    <div class="cbt-grading-criteria-score">
+                        <input type="number" name="criterion_score_${index}"
+                            min="0" max="${criterion.points}" step="0.1"
+                            inputmode="decimal" placeholder="0"
+                            aria-label="Skor ${escapeHTML(criterion.name)}" required>
+                        <span>/ ${criterion.points}</span>
+                    </div>
+                </div>
+            `).join('')}
+            <div class="cbt-grading-calculated-total">
+                <span>Total nilai otomatis</span>
+                <strong><span id="cbt-grading-calculated-score">0</span> / ${maxPoints}</strong>
+            </div>
+            <input type="hidden" id="cbt-grading-score" name="score" value="0">
+        </div>
+    `;
+};
+
 const statusInfo = status => {
     const map = {
         pending: ['Belum Dikoreksi', 'pending'],
@@ -290,24 +353,7 @@ export function renderKoreksiEsai(target, {
                     </div>
 
                     <form id="cbt-grading-form">
-                        <label for="cbt-grading-score">
-                            Skor Jawaban
-                            <span>Maksimal ${maxPoints} poin</span>
-                        </label>
-
-                        <div class="cbt-grading-score-input">
-                            <input
-                                id="cbt-grading-score"
-                                name="score"
-                                type="number"
-                                min="0"
-                                max="${maxPoints}"
-                                step="0.5"
-                                value="${score}"
-                                placeholder="Masukkan skor"
-                                required>
-                            <span>/ ${maxPoints}</span>
-                        </div>
+                        ${renderRubricScoring(getRubricCriteria(item.essay_rubric), maxPoints, score)}
 
                         <label for="cbt-grading-feedback">
                             Catatan / Umpan Balik Guru
@@ -484,6 +530,23 @@ export function renderKoreksiEsai(target, {
 
         const form = container.querySelector('#cbt-grading-form');
 
+        form?.querySelectorAll('input[name^="criterion_score_"]').forEach(input => {
+            input.addEventListener('input', () => {
+                const item = getSelectedEssay();
+                const criteria = getRubricCriteria(item?.essay_rubric);
+                let total = 0;
+                criteria.forEach((criterion, index) => {
+                    const field = form.querySelector(`[name="criterion_score_${index}"]`);
+                    const value = Number(field?.value || 0);
+                    if (Number.isFinite(value) && value >= 0 && value <= criterion.points) total += value;
+                });
+                const totalField = form.querySelector('#cbt-grading-calculated-score');
+                const hiddenScore = form.querySelector('#cbt-grading-score');
+                if (totalField) totalField.textContent = Number(total.toFixed(2));
+                if (hiddenScore) hiddenScore.value = Number(total.toFixed(2));
+            });
+        });
+
         form?.addEventListener('submit', async event => {
             event.preventDefault();
 
@@ -495,19 +558,47 @@ export function renderKoreksiEsai(target, {
             const scoreInput = form.querySelector('[name="score"]');
             const feedbackInput = form.querySelector('[name="feedback"]');
 
-            const score = Number(scoreInput.value);
             const maxPoints = Math.max(0, Number(item.max_points) || 0);
+            const criteria = getRubricCriteria(item.essay_rubric);
+            let score = 0;
+            let rubricFeedback = '';
 
-            if (
-                scoreInput.value.trim() === '' ||
-                !Number.isFinite(score) ||
-                score < 0 ||
-                score > maxPoints
-            ) {
-                alert(`Skor harus di antara 0 sampai ${maxPoints}.`);
-                scoreInput.focus();
-                return;
+            if (criteria.length) {
+                const criterionScores = [];
+                for (let index = 0; index < criteria.length; index += 1) {
+                    const field = form.querySelector(`[name="criterion_score_${index}"]`);
+                    const raw = field?.value ?? '';
+                    const value = Number(raw);
+                    if (raw.trim() === '' || !Number.isFinite(value) ||
+                        value < 0 || value > criteria[index].points) {
+                        alert(`Skor untuk "${criteria[index].name}" harus diisi antara 0 sampai ${criteria[index].points}.`);
+                        field?.focus();
+                        return;
+                    }
+                    score += value;
+                    criterionScores.push(`${criteria[index].name}: ${value}/${criteria[index].points}`);
+                }
+                if (score > maxPoints + 0.001) {
+                    alert(`Total skor tidak boleh melebihi ${maxPoints} poin.`);
+                    return;
+                }
+                rubricFeedback = `Rincian penilaian rubrik:\\n${criterionScores.join('\\n')}`;
+            } else {
+                score = Number(scoreInput.value);
+                if (
+                    scoreInput.value.trim() === '' ||
+                    !Number.isFinite(score) ||
+                    score < 0 ||
+                    score > maxPoints
+                ) {
+                    alert(`Skor harus di antara 0 sampai ${maxPoints}.`);
+                    scoreInput.focus();
+                    return;
+                }
             }
+
+            const teacherFeedback = feedbackInput.value.trim();
+            const savedFeedback = [teacherFeedback, rubricFeedback].filter(Boolean).join('\\n\\n');
 
             saving = true;
             saveMessage = 'Menyimpan penilaian...';
@@ -519,7 +610,7 @@ export function renderKoreksiEsai(target, {
                     session_id: item.session_id,
                     question_id: item.question_id,
                     score,
-                    feedback: feedbackInput.value.trim(),
+                    feedback: savedFeedback,
                     grading_status: 'graded'
                 });
 
@@ -531,7 +622,7 @@ export function renderKoreksiEsai(target, {
                     essayData[index] = {
                         ...essayData[index],
                         score,
-                        feedback: feedbackInput.value.trim(),
+                        feedback: savedFeedback,
                         grading_status: 'graded'
                     };
                 }
