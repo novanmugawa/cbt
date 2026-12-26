@@ -126,7 +126,7 @@ function renderQuestionMedia(media) {
 
     return `
         <div class="exam-question-media">
-            <img src="${escapeHTML(url)}" alt="Media soal" loading="lazy">
+            <img src="${escapeHTML(url)}" alt="Media soal" loading="lazy" tabindex="0" role="button" aria-label="Perbesar gambar soal">
         </div>
     `;
 }
@@ -141,6 +141,9 @@ function renderOptionMedia(media) {
             src="${escapeHTML(url)}"
             alt="Media pilihan jawaban"
             loading="lazy"
+            tabindex="0"
+            role="button"
+            aria-label="Perbesar gambar pilihan jawaban"
         >
     `;
 }
@@ -1149,6 +1152,13 @@ export async function renderHalamanUjian(
             if (event.key === 'Escape') {
                 event.preventDefault();
                 closeImagePreview();
+                return;
+            }
+
+            // Jaga fokus tetap berada di dalam dialog gambar.
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                closeButton.focus();
             }
         };
 
@@ -1163,9 +1173,21 @@ export async function renderHalamanUjian(
         closeButton.focus();
     }
 
+    const getPreviewImage = (target) =>
+        target instanceof Element
+            ? target.closest('.exam-question-media img, .exam-option-media')
+            : null;
+
     questionCard.addEventListener('click', (event) => {
-        const image = event.target.closest('.exam-question-media img, .exam-option-media');
+        const image = getPreviewImage(event.target);
         if (image) openImagePreview(image);
+    });
+
+    questionCard.addEventListener('keydown', (event) => {
+        const image = getPreviewImage(event.target);
+        if (!image || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        openImagePreview(image);
     });
 
     const handleBeforeUnload = (event) => {
