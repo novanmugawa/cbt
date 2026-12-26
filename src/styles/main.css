@@ -16712,3 +16712,102 @@ button.is-loading {
   .cbt-essay-rubric-row { grid-template-columns: 1fr 90px; }
   .cbt-essay-rubric-row label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 }
+
+
+/* Per-criterion essay grading */
+.cbt-grading-criteria-inputs {
+    display: grid;
+    gap: 12px;
+    margin: 4px 0 20px;
+}
+.cbt-grading-criteria-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+.cbt-grading-criteria-heading strong {
+    color: #243247;
+    font-size: 14px;
+}
+.cbt-grading-criteria-heading span,
+.cbt-grading-criteria-description p,
+.cbt-grading-criteria-description small {
+    color: #64748b;
+    font-size: 12px;
+}
+.cbt-grading-criteria-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+}
+.cbt-grading-criteria-description {
+    min-width: 0;
+    flex: 1;
+}
+.cbt-grading-criteria-description strong {
+    display: block;
+    color: #263449;
+    font-size: 13px;
+}
+.cbt-grading-criteria-description p {
+    margin: 5px 0;
+    line-height: 1.5;
+}
+.cbt-grading-criteria-description small {
+    display: inline-block;
+    font-weight: 600;
+}
+.cbt-grading-criteria-score {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+}
+.cbt-grading-criteria-score input {
+    width: 82px;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    text-align: center;
+    font: inherit;
+}
+.cbt-grading-criteria-score span {
+    color: #64748b;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.cbt-grading-calculated-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 11px;
+    background: #eff6ff;
+    color: #1e40af;
+}
+.cbt-grading-calculated-total strong {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+    .cbt-grading-criteria-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .cbt-grading-criteria-score {
+        width: 100%;
+    }
+    .cbt-grading-criteria-score input {
+        width: 100%;
+        text-align: left;
+    }
+}
