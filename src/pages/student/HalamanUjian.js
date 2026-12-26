@@ -104,31 +104,35 @@ function getAnswerCount(questions, answers) {
     }).length;
 }
 
-function renderQuestionMedia(media) {
+function resolveMediaUrl(media) {
     if (!media) return '';
 
-    const url = typeof media === 'string'
-        ? media
-        : media.url || media.signed_url || media.publicUrl;
+    // Kolom media Supabase disimpan sebagai array: [{ url: 'https://...' }].
+    // Tetap dukung format string dan objek tunggal untuk data lama.
+    const candidate = Array.isArray(media) ? media[0] : media;
+    const url = typeof candidate === 'string'
+        ? candidate
+        : candidate && typeof candidate === 'object'
+            ? candidate.url || candidate.signed_url || candidate.publicUrl
+            : '';
 
+    if (typeof url !== 'string' || !/^https?:\\/\\//i.test(url)) return '';
+    return url;
+}
+
+function renderQuestionMedia(media) {
+    const url = resolveMediaUrl(media);
     if (!url) return '';
-
-    const safeUrl = escapeHTML(url);
 
     return `
         <div class="exam-question-media">
-            <img src="${safeUrl}" alt="Media soal" loading="lazy">
+            <img src="${escapeHTML(url)}" alt="Media soal" loading="lazy">
         </div>
     `;
 }
 
 function renderOptionMedia(media) {
-    if (!media) return '';
-
-    const url = typeof media === 'string'
-        ? media
-        : media.url || media.signed_url || media.publicUrl;
-
+    const url = resolveMediaUrl(media);
     if (!url) return '';
 
     return `
