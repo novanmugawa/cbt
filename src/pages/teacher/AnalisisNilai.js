@@ -59,6 +59,12 @@ const getEssayScore = item => {
     return Number.isFinite(score) ? score : null;
 };
 
+const formatOptionalScore = value => {
+    if (value === null || value === undefined || value === '') return 'Belum dinilai';
+    const score = Number(value);
+    return Number.isFinite(score) ? numberFormat(score) : 'Belum dinilai';
+};
+
 const getGrade = score => {
     if (score === null) return '-';
     if (score >= 90) return 'A';
@@ -223,8 +229,8 @@ export function renderAnalisisNilai(target, {
                         <small>${escapeHTML(item.student_nis || '-')}</small>
                     </td>
                     <td>${escapeHTML(item.class_name || '-')}</td>
-                    <td>${numberFormat(item.mcq_score)}</td>
-                    <td>${numberFormat(item.essay_score)}</td>
+                    <td>${formatOptionalScore(item.mcq_score)}</td>
+                    <td>${formatOptionalScore(item.essay_score)}</td>
                     <td>
                         <span class="cbt-analysis-score ${scoreClass}">
                             ${score === null ? 'Belum final' : numberFormat(score)}
