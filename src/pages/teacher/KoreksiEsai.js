@@ -57,6 +57,32 @@ const formatDate = value => {
     });
 };
 
+const renderRubric = value => {
+    let parsed = value;
+    if (typeof value === 'string') {
+        try { parsed = JSON.parse(value); } catch { parsed = null; }
+    }
+    if (!Array.isArray(parsed?.criteria) || !parsed.criteria.length) {
+        return escapeHTML(typeof value === 'string' && value.trim()
+            ? value
+            : 'Belum ada rubrik penilaian.');
+    }
+    const total = parsed.criteria.reduce((sum, item) => sum + (Number(item.points) || 0), 0);
+    return `
+        <div class="cbt-grading-rubric-criteria">
+            ${parsed.criteria.map((item, index) => `
+                <div class="cbt-grading-rubric-criterion">
+                    <div>
+                        <strong>${index + 1}. ${escapeHTML(item.name || 'Kriteria')}</strong>
+                        <p>${escapeHTML(item.description || '-')}</p>
+                    </div>
+                    <span>${Number(item.points) || 0} poin</span>
+                </div>
+            `).join('')}
+            <div class="cbt-grading-rubric-total"><strong>Total bobot rubrik</strong><strong>${total} poin</strong></div>
+        </div>`;
+};
+
 const statusInfo = status => {
     const map = {
         pending: ['Belum Dikoreksi', 'pending'],
@@ -253,7 +279,7 @@ export function renderKoreksiEsai(target, {
                     </div>
 
                     <div class="cbt-grading-rubric-text">
-                        ${escapeHTML(item.essay_rubric || 'Belum ada rubrik penilaian.')}
+                        ${renderRubric(item.essay_rubric)}
                     </div>
                 </section>
 
