@@ -17027,3 +17027,33 @@ button.is-loading {
         padding: 10px 10px 10px 6px;
     }
 }
+
+
+/* CBT ASTS: pertegas pilihan aktif dan akses keyboard pada opsi jawaban */
+.cbt-exam-page .exam-option {
+    position: relative;
+    border: 1px solid #dbe4ef;
+    background: #fff;
+    transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.cbt-exam-page .exam-option:hover {
+    border-color: #8bb8e8;
+    background: #f7fbff;
+}
+.cbt-exam-page .exam-option.selected {
+    border: 1.5px solid #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .07);
+}
+.cbt-exam-page .exam-option:focus-within {
+    outline: 3px solid rgba(37, 99, 235, .22);
+    outline-offset: 2px;
+}
+.cbt-exam-page .exam-option.selected .exam-option-content {
+    color: #173b70;
+}
+@media (prefers-reduced-motion: reduce) {
+    .cbt-exam-page .exam-option {
+        transition: none;
+    }
+}
