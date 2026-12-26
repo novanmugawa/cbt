@@ -16997,3 +16997,33 @@ button.is-loading {
         font-size: 8px !important;
     }
 }
+
+
+/* CBT ASTS: batasi lebar pilihan di desktop agar tetap proporsional */
+.cbt-exam-page .exam-options {
+    width: 100%;
+    max-width: 820px;
+    align-items: stretch;
+    gap: 10px;
+}
+.cbt-exam-page .exam-option {
+    width: 100%;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 11px 12px 11px 7px;
+    border-radius: 9px;
+}
+.cbt-exam-page .exam-option-content {
+    width: 100%;
+    max-width: 100%;
+}
+@media (max-width: 640px) {
+    .cbt-exam-page .exam-options {
+        max-width: 100%;
+        gap: 9px;
+    }
+    .cbt-exam-page .exam-option {
+        min-height: 40px;
+        padding: 10px 10px 10px 6px;
+    }
+}
