@@ -296,8 +296,20 @@ export function renderAnalisisNilai(target, {
                             class="cbt-analysis-export">
                             ↓ Ekspor CSV (Excel)
                         </button>
+                        <button data-action="print"
+                            class="cbt-analysis-print">
+                            ⎙ Cetak Laporan
+                        </button>
                     </div>
                 </header>
+
+                <div class="cbt-analysis-print-meta">
+                    <strong>Laporan Analisis Nilai CBT ASTS</strong>
+                    <span>Ujian: ${escapeHTML(exams.find(item => String(item.id) === selectedExam)?.title || exams.find(item => String(item.id) === selectedExam)?.name || 'Semua Ujian')}</span>
+                    <span>Kelas: ${escapeHTML(classes.find(item => String(item.id || item.name) === selectedClass)?.name || 'Semua Kelas')}</span>
+                    ${searchText ? `<span>Pencarian: ${escapeHTML(searchText)}</span>` : ''}
+                    <span>Dicetak: ${escapeHTML(new Date().toLocaleString('id-ID'))}</span>
+                </div>
 
                 <div class="cbt-analysis-filters">
                     <select id="cbt-analysis-exam">
@@ -594,6 +606,14 @@ export function renderAnalisisNilai(target, {
             case 'export':
                 exportExcel();
                 break;
+
+            case 'print': {
+                const cleanup = () => document.body.classList.remove('cbt-analysis-print-mode');
+                document.body.classList.add('cbt-analysis-print-mode');
+                window.addEventListener('afterprint', cleanup, { once: true });
+                window.print();
+                break;
+            }
         }
     };
 
