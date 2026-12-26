@@ -17057,3 +17057,26 @@ button.is-loading {
         transition: none;
     }
 }
+
+
+/* Penanda visual yang jelas untuk jawaban yang sedang dipilih */
+.cbt-exam-page .exam-option.selected::after {
+    content: "✓";
+    position: absolute;
+    top: 9px;
+    right: 11px;
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    color: #fff;
+    background: #2563eb;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    pointer-events: none;
+}
+.cbt-exam-page .exam-option.selected .exam-option-content {
+    padding-right: 29px;
+}
