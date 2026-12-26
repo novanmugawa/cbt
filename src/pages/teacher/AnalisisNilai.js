@@ -116,6 +116,7 @@ export function renderAnalisisNilai(target, {
     let resultData = Array.isArray(results) ? [...results] : [];
     let selectedExam = 'all';
     let selectedClass = 'all';
+    let selectedStatus = 'all';
     let searchText = '';
 
     const getFiltered = () => resultData.filter(item => {
@@ -134,7 +135,16 @@ export function renderAnalisisNilai(target, {
             selectedClass === 'all' ||
             String(item.class_id || item.class_name || '') === selectedClass;
 
-        return matchesSearch && matchesExam && matchesClass;
+        const finalScore = getScore(item);
+        const essayScore = getEssayScore(item);
+        const matchesStatus =
+            selectedStatus === 'all' ||
+            (selectedStatus === 'essay_pending' && essayScore === null) ||
+            (selectedStatus === 'final_pending' && finalScore === null) ||
+            (selectedStatus === 'passed' && finalScore !== null && finalScore >= passingGrade) ||
+            (selectedStatus === 'failed' && finalScore !== null && finalScore < passingGrade);
+
+        return matchesSearch && matchesExam && matchesClass && matchesStatus;
     });
 
     const calculateStats = data => {
@@ -328,6 +338,14 @@ export function renderAnalisisNilai(target, {
                         ${classOptions}
                     </select>
 
+                    <select id="cbt-analysis-status" aria-label="Filter status nilai">
+                        <option value="all" ${selectedStatus === 'all' ? 'selected' : ''}>Semua Status Nilai</option>
+                        <option value="essay_pending" ${selectedStatus === 'essay_pending' ? 'selected' : ''}>Esai Belum Dinilai</option>
+                        <option value="final_pending" ${selectedStatus === 'final_pending' ? 'selected' : ''}>Nilai Akhir Belum Final</option>
+                        <option value="passed" ${selectedStatus === 'passed' ? 'selected' : ''}>Tuntas</option>
+                        <option value="failed" ${selectedStatus === 'failed' ? 'selected' : ''}>Belum Tuntas</option>
+                    </select>
+
                     <input id="cbt-analysis-search"
                         type="search"
                         placeholder="Cari nama atau NIS peserta..."
@@ -517,6 +535,7 @@ export function renderAnalisisNilai(target, {
     const bindInputs = () => {
         const exam = container.querySelector('#cbt-analysis-exam');
         const classSelect = container.querySelector('#cbt-analysis-class');
+        const statusSelect = container.querySelector('#cbt-analysis-status');
         const search = container.querySelector('#cbt-analysis-search');
 
         exam?.addEventListener('change', event => {
@@ -526,6 +545,11 @@ export function renderAnalisisNilai(target, {
 
         classSelect?.addEventListener('change', event => {
             selectedClass = event.target.value;
+            render();
+        });
+
+        statusSelect?.addEventListener('change', event => {
+            selectedStatus = event.target.value;
             render();
         });
 
