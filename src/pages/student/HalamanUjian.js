@@ -507,10 +507,16 @@ export async function renderHalamanUjian(
                                 <div
                                     class="cbt-progress-fill"
                                     id="exam-progress-fill"
+                                    role="progressbar"
+                                    aria-label="Progres jawaban ujian"
+                                    aria-valuemin="0"
+                                    aria-valuemax="${normalizedQuestions.length}"
+                                    aria-valuenow="0"
+                                    aria-valuetext="0 dari ${normalizedQuestions.length} soal dijawab"
                                 ></div>
                             </div>
                             <div class="cbt-progress-text">
-                                <strong id="exam-answered-count">0</strong>
+                                <strong id="exam-answered-count" aria-live="polite" aria-atomic="true">0</strong>
                                 <span> dari ${normalizedQuestions.length} soal dijawab</span>
                             </div>
                         </div>
@@ -658,6 +664,11 @@ export async function renderHalamanUjian(
 
         answeredCount.textContent = String(count);
         progressFill.style.width = `${percentage}%`;
+        progressFill.setAttribute('aria-valuenow', String(count));
+        progressFill.setAttribute(
+            'aria-valuetext',
+            `${count} dari ${normalizedQuestions.length} soal dijawab`
+        );
 
         navigation.innerHTML = renderQuestionNavigation(
             normalizedQuestions,
