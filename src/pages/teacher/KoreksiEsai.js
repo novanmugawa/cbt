@@ -671,7 +671,8 @@ export function renderKoreksiEsai(target, {
                 saveMessage = 'Penilaian berhasil disimpan.';
             } catch (error) {
                 console.error('Gagal menyimpan koreksi:', error);
-                saveMessage = error?.message || 'Gagal menyimpan penilaian.';
+                gradingDirty = false;
+                saveMessage = error?.message || 'Gagal menyimpan penilaian. Silakan masukkan kembali skor sebelum mencoba lagi.';
             } finally {
                 saving = false;
                 render();
