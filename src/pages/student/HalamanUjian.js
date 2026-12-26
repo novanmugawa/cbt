@@ -1116,7 +1116,7 @@ export async function renderHalamanUjian(
         if (!sourceImage || activeImagePreview) return;
 
         const imageUrl = sourceImage.currentSrc || sourceImage.src;
-        if (!/^https?:\\/\\//i.test(imageUrl)) return;
+        if (!/^https?:\/\//i.test(imageUrl)) return;
 
         const overlay = document.createElement('div');
         overlay.className = 'exam-image-preview-overlay';
