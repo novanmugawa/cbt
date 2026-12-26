@@ -22,6 +22,27 @@ const escapeHTML = (value = '') => String(value ?? '').replace(/[&<>"']/g, char 
 }[char]));
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E'];
+const RUBRIC_ROWS = 4;
+
+const parseEssayRubric = (value, totalPoints = 1) => {
+    let parsed = value;
+    if (typeof value === 'string') {
+        try { parsed = JSON.parse(value); } catch { parsed = null; }
+    }
+    const rows = Array.isArray(parsed?.criteria) ? parsed.criteria : [];
+    const normalized = rows.slice(0, RUBRIC_ROWS).map(item => ({
+        name: String(item?.name ?? ''),
+        description: String(item?.description ?? ''),
+        points: Number(item?.points ?? 0)
+    }));
+    while (normalized.length < RUBRIC_ROWS) {
+        normalized.push({ name: '', description: '', points: 0 });
+    }
+    if (!normalized.some(item => item.name || item.description || item.points)) {
+        normalized[0] = { name: 'Kriteria utama', description: '', points: Number(totalPoints) || 1 };
+    }
+    return normalized;
+};
 
 const normalizeQuestion = (question = {}) => ({
     id: question.id ?? '',
@@ -190,6 +211,7 @@ export function renderBankSoal(target, {
         };
 
         state.editingId = question?.id ?? null;
+        const rubricRows = parseEssayRubric(current.essay_rubric, current.points);
 
         const modal = document.createElement('div');
         modal.id = 'cbt-question-modal';
@@ -277,13 +299,35 @@ export function renderBankSoal(target, {
                             </div>
                         </div>
 
-                        <label class="cbt-question-field full" id="cbt-question-rubric"
+                        <div class="cbt-question-field full cbt-essay-rubric-builder" id="cbt-question-rubric"
                             ${current.question_type !== 'essay' ? 'hidden' : ''}>
-                            <span>Rubrik / Pedoman Penilaian Esai</span>
-                            <textarea name="essay_rubric" rows="4" maxlength="5000"
-                                placeholder="Tuliskan kriteria penilaian jawaban esai...">${escapeHTML(current.essay_rubric)}</textarea>
-                            <small>Esai dinilai secara manual oleh guru yang berwenang.</small>
-                        </label>
+                            <div class="cbt-essay-rubric-heading">
+                                <span>Rubrik / Pedoman Penilaian Esai</span>
+                                <small>Isi kriteria dan alokasikan poin. Total poin rubrik harus sama dengan bobot soal.</small>
+                            </div>
+                            <div class="cbt-essay-rubric-list">
+                                ${rubricRows.map((item, index) => `
+                                    <div class="cbt-essay-rubric-row">
+                                        <label>
+                                            <span>Kriteria ${index + 1}</span>
+                                            <input type="text" name="rubric_name_${index}" maxlength="120"
+                                                value="${escapeHTML(item.name)}" placeholder="Contoh: Ketepatan konsep">
+                                        </label>
+                                        <label>
+                                            <span>Pedoman penilaian</span>
+                                            <input type="text" name="rubric_description_${index}" maxlength="500"
+                                                value="${escapeHTML(item.description)}" placeholder="Jelaskan indikator jawaban yang dinilai">
+                                        </label>
+                                        <label class="cbt-essay-rubric-points">
+                                            <span>Poin</span>
+                                            <input type="number" name="rubric_points_${index}" min="0" max="1000" step="0.1"
+                                                value="${item.points || ''}" placeholder="0">
+                                        </label>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <small>Minimal satu kriteria harus diisi. Jumlah poin semua kriteria harus sama dengan bobot soal.</small>
+                        </div>
                     </div>
 
                     <div class="cbt-question-modal-footer">
@@ -492,9 +536,7 @@ export function renderBankSoal(target, {
             question_media: String(formData.get('question_media') || '').trim() || null,
             points: Number(formData.get('points')),
             is_active: formData.get('is_active') === 'true',
-            essay_rubric: type === 'essay'
-                ? String(formData.get('essay_rubric') || '').trim()
-                : null,
+            essay_rubric: null,
             options: []
         };
 
@@ -521,6 +563,27 @@ export function renderBankSoal(target, {
         if (invalidImage) {
             alert('Gambar harus berformat JPG, PNG, WEBP, atau GIF dengan ukuran maksimal 5 MB.');
             return;
+        }
+
+        if (type === 'essay') {
+            const criteria = Array.from({ length: RUBRIC_ROWS }, (_, index) => ({
+                name: String(formData.get(`rubric_name_${index}`) || '').trim(),
+                description: String(formData.get(`rubric_description_${index}`) || '').trim(),
+                points: Number(formData.get(`rubric_points_${index}`) || 0)
+            })).filter(item => item.name || item.description || item.points > 0);
+
+            if (!criteria.length || criteria.some(item =>
+                !item.name || !item.description || !Number.isFinite(item.points) || item.points <= 0
+            )) {
+                alert('Isi nama kriteria, pedoman penilaian, dan poin untuk setiap kriteria yang digunakan.');
+                return;
+            }
+            const totalRubricPoints = criteria.reduce((sum, item) => sum + item.points, 0);
+            if (Math.abs(totalRubricPoints - data.points) > 0.001) {
+                alert(`Total poin rubrik (${totalRubricPoints}) harus sama dengan bobot soal (${data.points}).`);
+                return;
+            }
+            data.essay_rubric = JSON.stringify({ criteria });
         }
 
         if (type === 'mcq') {
