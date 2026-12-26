@@ -197,7 +197,7 @@ function renderQuestionContent(question, answer) {
     return `
         <div class="exam-question-text">${questionText}</div>
         ${media}
-        <div class="exam-options">
+        <div class="exam-options" role="radiogroup" aria-label="Pilihan jawaban soal nomor ${question.number}">
             ${options || '<p class="exam-no-options">Pilihan jawaban belum tersedia.</p>'}
         </div>
     `;
