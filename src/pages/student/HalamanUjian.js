@@ -442,7 +442,7 @@ export async function renderHalamanUjian(
                     <div class="cbt-question-top">
                         <div>
                             <span class="cbt-question-label">LEMBAR SOAL</span>
-                            <h1 id="exam-question-heading">
+                            <h1 id="exam-question-heading" tabindex="-1" aria-live="polite">
                                 Soal Nomor 1
                             </h1>
                         </div>
@@ -750,6 +750,11 @@ export async function renderHalamanUjian(
 
         currentIndex = index;
         renderCurrentQuestion();
+
+        // Pindahkan perhatian ke awal soal baru, terutama agar peserta
+        // tidak tertinggal di posisi scroll bawah pada layar ponsel.
+        questionHeading.focus({ preventScroll: true });
+        questionHeading.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         // Simpan posisi terakhir secara lokal agar refresh tidak
         // mengembalikan peserta ke soal nomor satu.
