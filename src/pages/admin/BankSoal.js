@@ -503,8 +503,23 @@ export function renderBankSoal(target, {
             return;
         }
 
-        if (!Number.isFinite(data.points) || data.points <= 0) {
-            alert('Bobot nilai harus lebih besar dari 0.');
+        if (!Number.isFinite(data.points) || data.points <= 0 || data.points > 1000) {
+            alert('Bobot nilai harus lebih besar dari 0 dan maksimal 1.000 poin.');
+            return;
+        }
+
+        // Validasi ulang file sebelum upload agar file yang lolos hanya format
+        // gambar yang didukung dan tidak melebihi batas Storage 5 MB.
+        const imageFields = [
+            formData.get('question_media_file'),
+            ...(type === 'mcq' ? OPTION_LABELS.map(label => formData.get(`option_media_file_${label}`)) : [])
+        ].filter(file => file instanceof File && file.size > 0);
+        const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        const invalidImage = imageFields.find(file =>
+            !allowedImageTypes.includes(file.type) || file.size > 5 * 1024 * 1024
+        );
+        if (invalidImage) {
+            alert('Gambar harus berformat JPG, PNG, WEBP, atau GIF dengan ukuran maksimal 5 MB.');
             return;
         }
 
@@ -572,7 +587,9 @@ export function renderBankSoal(target, {
             }
             alert(error.message || 'Soal gagal disimpan.');
             form.querySelectorAll('button[type="submit"]').forEach(item => { item.disabled = false; });
-            button.textContent = state.editingId ? 'Simpan Perubahan' : 'Simpan Soal';
+            button.textContent = saveAsCopy
+                ? 'Simpan sebagai Soal Baru'
+                : (state.editingId ? 'Simpan Perubahan' : 'Simpan Soal');
         }
     };
 
