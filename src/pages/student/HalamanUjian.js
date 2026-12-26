@@ -222,8 +222,8 @@ function renderQuestionNavigation(questions, answers, currentIndex, doubtfulQues
                     ${doubtfulQuestions.has(question.id) ? 'doubtful' : ''}
                 "
                 data-question-index="${index}"
-                aria-label="Soal nomor ${index + 1}"
-                aria-current="${current ? 'true' : 'false'}"
+                aria-label="Soal nomor ${index + 1}, ${answered ? 'sudah dijawab' : 'belum dijawab'}${doubtfulQuestions.has(question.id) ? ', ditandai ragu-ragu' : ''}${current ? ', soal aktif' : ''}"
+                aria-current="${current ? 'step' : 'false'}"
             >
                 <span>${index + 1}</span>
                 ${doubtfulQuestions.has(question.id) ? '<span class="exam-nav-flag" aria-hidden="true">⚑</span>' : ''}
