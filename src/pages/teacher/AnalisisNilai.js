@@ -48,7 +48,14 @@ const percentage = (value, total) =>
     total > 0 ? (value / total) * 100 : 0;
 
 const getScore = item => {
+    if (item.final_score === null || item.final_score === undefined || item.final_score === '') return null;
     const score = Number(item.final_score);
+    return Number.isFinite(score) ? score : null;
+};
+
+const getEssayScore = item => {
+    if (item.essay_score === null || item.essay_score === undefined || item.essay_score === '') return null;
+    const score = Number(item.essay_score);
     return Number.isFinite(score) ? score : null;
 };
 
@@ -241,6 +248,12 @@ export function renderAnalisisNilai(target, {
     const render = () => {
         const filtered = getFiltered();
         const stats = calculateStats(filtered);
+        const essayScores = filtered.map(getEssayScore).filter(score => score !== null);
+        const essayPending = filtered.filter(item => getEssayScore(item) === null).length;
+        const essayAverage = essayScores.length
+            ? essayScores.reduce((sum, score) => sum + score, 0) / essayScores.length
+            : 0;
+        const essayHighest = essayScores.length ? Math.max(...essayScores) : null;
 
         const examOptions = exams.map(exam => `
             <option value="${escapeHTML(exam.id)}"
@@ -335,6 +348,37 @@ export function renderAnalisisNilai(target, {
                     </article>
 
                 </div>
+
+                <section class="cbt-analysis-panel cbt-analysis-essay-summary">
+                    <div class="cbt-analysis-panel-heading">
+                        <div>
+                            <h2>Rekap Hasil Esai</h2>
+                            <p>Ringkasan nilai esai berdasarkan filter ujian dan kelas yang dipilih.</p>
+                        </div>
+                    </div>
+                    <div class="cbt-analysis-stats">
+                        <article class="cbt-analysis-stat">
+                            <span>Esai Sudah Dinilai</span>
+                            <strong>\${numberFormat(essayScores.length)}</strong>
+                            <small>Peserta dengan nilai esai</small>
+                        </article>
+                        <article class="cbt-analysis-stat">
+                            <span>Esai Belum Dinilai</span>
+                            <strong>\${numberFormat(essayPending)}</strong>
+                            <small>Nilai esai belum tersedia</small>
+                        </article>
+                        <article class="cbt-analysis-stat">
+                            <span>Rata-rata Nilai Esai</span>
+                            <strong>\${essayScores.length ? numberFormat(essayAverage) : '-'}</strong>
+                            <small>Dari \${numberFormat(essayScores.length)} nilai</small>
+                        </article>
+                        <article class="cbt-analysis-stat">
+                            <span>Nilai Esai Tertinggi</span>
+                            <strong>\${essayHighest === null ? '-' : numberFormat(essayHighest)}</strong>
+                            <small>Dalam data terfilter</small>
+                        </article>
+                    </div>
+                </section>
 
                 <div class="cbt-analysis-main-grid">
 
