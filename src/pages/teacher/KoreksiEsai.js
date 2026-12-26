@@ -109,10 +109,10 @@ const getSavedRubricScores = (feedback, criteria) => {
     const text = String(feedback || '');
     const markerIndex = text.indexOf(RUBRIC_FEEDBACK_MARKER);
     if (markerIndex < 0) return [];
-    const lines = text.slice(markerIndex + RUBRIC_FEEDBACK_MARKER.length).split(/\\r?\\n/);
+    const lines = text.slice(markerIndex + RUBRIC_FEEDBACK_MARKER.length).split(/\r?\n/);
     return criteria.map(criterion => {
         const line = lines.find(entry => entry.trim().startsWith(criterion.name + ':'));
-        const match = line?.match(/:\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\//);
+        const match = line?.match(/:\s*(-?\d+(?:\.\d+)?)\s*\//);
         return match ? match[1] : '';
     });
 };
@@ -601,7 +601,7 @@ export function renderKoreksiEsai(target, {
                     alert(`Total skor tidak boleh melebihi ${maxPoints} poin.`);
                     return;
                 }
-                rubricFeedback = `${RUBRIC_FEEDBACK_MARKER}\\n${criterionScores.join('\\n')}`;
+                rubricFeedback = `${RUBRIC_FEEDBACK_MARKER}\n${criterionScores.join('\n')}`;
             } else {
                 score = Number(scoreInput.value);
                 if (
@@ -617,7 +617,7 @@ export function renderKoreksiEsai(target, {
             }
 
             const teacherFeedback = feedbackInput.value.trim();
-            const savedFeedback = [teacherFeedback, rubricFeedback].filter(Boolean).join('\\n\\n');
+            const savedFeedback = [teacherFeedback, rubricFeedback].filter(Boolean).join('\n\n');
 
             saving = true;
             saveMessage = 'Menyimpan penilaian...';
