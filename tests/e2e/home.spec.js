@@ -7,7 +7,7 @@ test('halaman login peserta tampil dengan pilihan login petugas', async ({ page 
     await page.goto('/');
     await expect(page).toHaveTitle(/CBT ASTS/i);
     await expect(page.getByRole('heading', { name: 'Login Peserta' })).toBeVisible();
-    await expect(page.getByLabel('Username / NIS')).toBeVisible();
+    await expect(page.getByLabel('NIS / Nomor Induk Siswa')).toBeVisible();
     await expect(page.locator('#student-password')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Masuk ke Sistem' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Petugas', exact: true })).toBeVisible();
