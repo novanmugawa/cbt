@@ -359,22 +359,22 @@ export function renderAnalisisNilai(target, {
                     <div class="cbt-analysis-stats">
                         <article class="cbt-analysis-stat">
                             <span>Esai Sudah Dinilai</span>
-                            <strong>\${numberFormat(essayScores.length)}</strong>
+                            <strong>${numberFormat(essayScores.length)}</strong>
                             <small>Peserta dengan nilai esai</small>
                         </article>
                         <article class="cbt-analysis-stat">
                             <span>Esai Belum Dinilai</span>
-                            <strong>\${numberFormat(essayPending)}</strong>
+                            <strong>${numberFormat(essayPending)}</strong>
                             <small>Nilai esai belum tersedia</small>
                         </article>
                         <article class="cbt-analysis-stat">
                             <span>Rata-rata Nilai Esai</span>
-                            <strong>\${essayScores.length ? numberFormat(essayAverage) : '-'}</strong>
-                            <small>Dari \${numberFormat(essayScores.length)} nilai</small>
+                            <strong>${essayScores.length ? numberFormat(essayAverage) : '-'}</strong>
+                            <small>Dari ${numberFormat(essayScores.length)} nilai</small>
                         </article>
                         <article class="cbt-analysis-stat">
                             <span>Nilai Esai Tertinggi</span>
-                            <strong>\${essayHighest === null ? '-' : numberFormat(essayHighest)}</strong>
+                            <strong>${essayHighest === null ? '-' : numberFormat(essayHighest)}</strong>
                             <small>Dalam data terfilter</small>
                         </article>
                     </div>
