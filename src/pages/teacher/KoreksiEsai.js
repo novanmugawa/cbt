@@ -134,6 +134,7 @@ const renderRubricScoring = (criteria, maxPoints, score, feedback = '') => {
     }
 
     const savedScores = getSavedRubricScores(feedback, criteria);
+    const initialTotal = savedScores.reduce((sum, value) => sum + (Number(value) || 0), 0);
     return `
         <div class="cbt-grading-criteria-inputs">
             <div class="cbt-grading-criteria-heading">
@@ -158,9 +159,9 @@ const renderRubricScoring = (criteria, maxPoints, score, feedback = '') => {
             `).join('')}
             <div class="cbt-grading-calculated-total">
                 <span>Total nilai otomatis</span>
-                <strong><span id="cbt-grading-calculated-score">0</span> / ${maxPoints}</strong>
+                <strong><span id="cbt-grading-calculated-score">${Number(initialTotal.toFixed(2))}</span> / ${maxPoints}</strong>
             </div>
-            <input type="hidden" id="cbt-grading-score" name="score" value="0">
+            <input type="hidden" id="cbt-grading-score" name="score" value="${Number(initialTotal.toFixed(2))}">
         </div>
     `;
 };
