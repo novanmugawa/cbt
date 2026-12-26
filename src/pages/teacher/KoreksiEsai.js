@@ -201,6 +201,7 @@ export function renderKoreksiEsai(target, {
     let searchText = '';
     let selectedEssayId = null;
     let saving = false;
+    let gradingDirty = false;
     let saveMessage = '';
 
     const getFiltered = () => {
@@ -550,6 +551,25 @@ export function renderKoreksiEsai(target, {
 
         const form = container.querySelector('#cbt-grading-form');
 
+        const lockNavigation = locked => {
+            ['#cbt-grading-search', '#cbt-grading-exam-filter', '#cbt-grading-status-filter']
+                .forEach(selector => {
+                    const control = container.querySelector(selector);
+                    if (control) control.disabled = locked;
+                });
+            container.querySelectorAll('[data-action="select"], [data-action="next"]')
+                .forEach(control => { control.disabled = locked; });
+            const message = container.querySelector('#cbt-grading-save-message');
+            if (locked && message) {
+                message.textContent = 'Ada perubahan yang belum disimpan. Simpan penilaian sebelum berpindah jawaban.';
+            }
+        };
+
+        form?.addEventListener('input', () => {
+            gradingDirty = true;
+            lockNavigation(true);
+        });
+
         form?.querySelectorAll('input[name^="criterion_score_"]').forEach(input => {
             input.addEventListener('input', () => {
                 const item = getSelectedEssay();
@@ -647,6 +667,7 @@ export function renderKoreksiEsai(target, {
                     };
                 }
 
+                gradingDirty = false;
                 saveMessage = 'Penilaian berhasil disimpan.';
             } catch (error) {
                 console.error('Gagal menyimpan koreksi:', error);
@@ -664,21 +685,31 @@ export function renderKoreksiEsai(target, {
 
         const action = button.dataset.action;
 
+        if (['back', 'refresh', 'select', 'next'].includes(action) &&
+            gradingDirty &&
+            !window.confirm('Ada perubahan penilaian yang belum disimpan. Buang perubahan tersebut dan lanjutkan?')) {
+            return;
+        }
+
         if (action === 'back') {
+            gradingDirty = false;
             onBack();
         }
 
         if (action === 'refresh') {
+            gradingDirty = false;
             onRefresh();
         }
 
         if (action === 'select') {
+            gradingDirty = false;
             selectedEssayId = button.dataset.id;
             saveMessage = '';
             render();
         }
 
         if (action === 'next') {
+            gradingDirty = false;
             const filtered = getFiltered();
             const index = filtered.findIndex(
                 item => String(item.id) === String(selectedEssayId)
