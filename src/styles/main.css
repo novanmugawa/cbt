@@ -17165,3 +17165,12 @@ button.is-loading {
         height: 38px;
     }
 }
+
+
+/* Fokus dan posisi gulir saat peserta berpindah soal */
+#exam-question-heading {
+    scroll-margin-top: 20px;
+}
+#exam-question-heading:focus {
+    outline: none;
+}
