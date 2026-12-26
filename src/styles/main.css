@@ -17087,6 +17087,12 @@ button.is-loading {
 .cbt-exam-page .exam-option-media {
     cursor: zoom-in;
 }
+.cbt-exam-page .exam-question-media img:focus-visible,
+.cbt-exam-page .exam-option-media:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+    border-radius: 6px;
+}
 .exam-image-preview-overlay {
     position: fixed;
     z-index: 100000;
