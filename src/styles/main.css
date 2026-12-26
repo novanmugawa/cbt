@@ -16811,3 +16811,189 @@ button.is-loading {
         text-align: left;
     }
 }
+
+
+/* Cetak laporan Analisis Nilai Guru */
+.cbt-analysis-print {
+    padding: 10px 13px;
+    border: 1px solid #cbd8e8;
+    border-radius: 8px;
+    background: #f4f7fb;
+    color: #334b6a;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.cbt-analysis-print-meta {
+    display: none;
+}
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    body.cbt-analysis-print-mode * {
+        visibility: hidden !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-page,
+    body.cbt-analysis-print-mode .cbt-analysis-page * {
+        visibility: visible !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-page {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 999999 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        gap: 10px !important;
+        background: #fff !important;
+        color: #111827 !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-back,
+    body.cbt-analysis-print-mode .cbt-analysis-header-actions,
+    body.cbt-analysis-print-mode .cbt-analysis-filters,
+    body.cbt-analysis-print-mode .cbt-analysis-loading {
+        display: none !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-header {
+        display: block !important;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #334155;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-header h1 {
+        font-size: 20px !important;
+        color: #111827 !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-header p {
+        color: #475569 !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-print-meta {
+        display: flex !important;
+        flex-wrap: wrap;
+        gap: 5px 18px;
+        padding: 7px 0;
+        color: #334155 !important;
+        font-size: 9px;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-print-meta strong {
+        flex-basis: 100%;
+        font-size: 11px;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 7px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-stat {
+        gap: 4px !important;
+        padding: 9px !important;
+        border-color: #cbd5e1 !important;
+        border-radius: 5px !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-stat span,
+    body.cbt-analysis-print-mode .cbt-analysis-stat small {
+        color: #475569 !important;
+        font-size: 8px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-stat strong {
+        color: #111827 !important;
+        font-size: 17px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-main-grid {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-panel {
+        padding: 10px !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 5px !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-panel-heading {
+        margin-bottom: 8px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-panel-heading h2 {
+        color: #111827 !important;
+        font-size: 11px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-panel-heading p {
+        color: #475569 !important;
+        font-size: 8px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-pass-rate,
+    body.cbt-analysis-print-mode .cbt-analysis-distribution {
+        min-height: 105px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-rate-circle {
+        width: 90px !important;
+        height: 90px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-rate-circle > div {
+        width: 68px !important;
+        height: 68px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-rate-circle strong {
+        font-size: 16px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-table-wrap {
+        overflow: visible !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-table {
+        min-width: 0 !important;
+        width: 100% !important;
+        table-layout: auto;
+        border-collapse: collapse;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-table th,
+    body.cbt-analysis-print-mode .cbt-analysis-table td {
+        padding: 6px 5px !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #111827 !important;
+        font-size: 8px !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-table th {
+        background: #eef2f7 !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-table td small {
+        color: #475569 !important;
+    }
+
+    body.cbt-analysis-print-mode .cbt-analysis-footer {
+        padding-top: 6px;
+        color: #475569 !important;
+        font-size: 8px !important;
+    }
+}
