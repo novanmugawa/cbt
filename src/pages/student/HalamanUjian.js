@@ -116,7 +116,7 @@ function resolveMediaUrl(media) {
             ? candidate.url || candidate.signed_url || candidate.publicUrl
             : '';
 
-    if (typeof url !== 'string' || !/^https?:\\/\\//i.test(url)) return '';
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return '';
     return url;
 }
 
