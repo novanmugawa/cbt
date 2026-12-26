@@ -381,9 +381,23 @@ export async function getTeacherScoreSummary(filters = {}) {
  */
 export async function getTeacherExamClasses(examId = null) {
     const data = await callTeacherFunction(FUNCTIONS.results);
-    return [...new Set((data.recent_results || [])
-        .filter(item => !examId || item.exam_id === examId)
-        .map(item => item.class_name).filter(Boolean))];
+    const classes = new Map();
+
+    for (const item of data.recent_results || []) {
+        if (examId && item.exam_id !== examId) continue;
+
+        const name = String(item.class_name || '').trim();
+        const id = String(item.class_id || name).trim();
+        if (!name || !id) continue;
+
+        if (!classes.has(id)) {
+            classes.set(id, { id, name });
+        }
+    }
+
+    return [...classes.values()].sort((a, b) =>
+        a.name.localeCompare(b.name, 'id')
+    );
 }
 
 /**
