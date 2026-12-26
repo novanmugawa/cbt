@@ -1000,6 +1000,9 @@ export async function renderHalamanUjian(
             : 'Ya, Kirim Jawaban';
 
         $('#exam-submit-dialog').hidden = false;
+        const cancelButton = $('#exam-dialog-cancel');
+        const confirmButton = $('#exam-dialog-confirm');
+        (expired ? confirmButton : cancelButton).focus();
     }
 
     async function submitExam(expired = false) {
@@ -1109,14 +1112,49 @@ export async function renderHalamanUjian(
     }
 
     function handleDialogCancel() {
+        if (isExpired || isSubmitting) return;
         $('#exam-submit-dialog').hidden = true;
+        $('#exam-submit-button').focus();
+    }
+
+    function handleDialogKeyDown(event) {
+        const dialog = $('#exam-submit-dialog');
+        if (dialog.hidden) return;
+
+        const cancelButton = $('#exam-dialog-cancel');
+        const confirmButton = $('#exam-dialog-confirm');
+        const focusable = [cancelButton, confirmButton].filter(
+            (button) => !button.hidden && !button.disabled
+        );
+
+        if (event.key === 'Escape') {
+            if (!isExpired && !isSubmitting) {
+                event.preventDefault();
+                handleDialogCancel();
+            }
+            return;
+        }
+
+        if (event.key !== 'Tab' || focusable.length === 0) return;
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
     }
 
     async function handleDialogConfirm() {
         try {
             await confirmSubmit();
         } catch {
-            // confirmSubmit sudah mengatur ulang tombol dan status penyimpanan.
+            // Jika gagal, fokus kembali ke tombol agar peserta dapat mencoba lagi.
+            $('#exam-dialog-confirm')?.focus();
         }
     }
 
@@ -1225,6 +1263,7 @@ export async function renderHalamanUjian(
 
     $('#exam-dialog-cancel').addEventListener('click', handleDialogCancel);
     $('#exam-dialog-confirm').addEventListener('click', handleDialogConfirm);
+    document.addEventListener('keydown', handleDialogKeyDown);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
@@ -1274,6 +1313,7 @@ export async function renderHalamanUjian(
 
         $('#exam-dialog-cancel')?.removeEventListener('click', handleDialogCancel);
         $('#exam-dialog-confirm')?.removeEventListener('click', handleDialogConfirm);
+        document.removeEventListener('keydown', handleDialogKeyDown);
         fullscreenButton?.removeEventListener('click', handleEnterFullscreen);
         if (removeFullscreenListener) {
             removeFullscreenListener();
