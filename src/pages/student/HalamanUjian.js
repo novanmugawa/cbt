@@ -1101,6 +1101,73 @@ export async function renderHalamanUjian(
         }
     }
 
+    let activeImagePreview = null;
+
+    function closeImagePreview() {
+        if (!activeImagePreview) return;
+        const { overlay, sourceImage, onKeyDown } = activeImagePreview;
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+        activeImagePreview = null;
+        if (sourceImage?.isConnected) sourceImage.focus?.();
+    }
+
+    function openImagePreview(sourceImage) {
+        if (!sourceImage || activeImagePreview) return;
+
+        const imageUrl = sourceImage.currentSrc || sourceImage.src;
+        if (!/^https?:\\/\\//i.test(imageUrl)) return;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'exam-image-preview-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Perbesar gambar soal');
+
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'exam-image-preview-close';
+        closeButton.setAttribute('aria-label', 'Tutup gambar');
+        closeButton.textContent = '×';
+
+        const enlargedImage = document.createElement('img');
+        enlargedImage.className = 'exam-image-preview-full';
+        enlargedImage.src = imageUrl;
+        enlargedImage.alt = sourceImage.alt || 'Gambar soal diperbesar';
+
+        const hint = document.createElement('span');
+        hint.className = 'exam-image-preview-hint';
+        hint.textContent = 'Klik di luar gambar atau tekan Esc untuk menutup';
+
+        const content = document.createElement('div');
+        content.className = 'exam-image-preview-content';
+        content.append(enlargedImage, hint);
+        overlay.append(closeButton, content);
+        document.body.append(overlay);
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeImagePreview();
+            }
+        };
+
+        closeButton.addEventListener('click', closeImagePreview);
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) closeImagePreview();
+        });
+        content.addEventListener('click', (event) => event.stopPropagation());
+        document.addEventListener('keydown', onKeyDown);
+
+        activeImagePreview = { overlay, sourceImage, onKeyDown };
+        closeButton.focus();
+    }
+
+    questionCard.addEventListener('click', (event) => {
+        const image = event.target.closest('.exam-question-media img, .exam-option-media');
+        if (image) openImagePreview(image);
+    });
+
     const handleBeforeUnload = (event) => {
         if (isSubmitting) return;
 
