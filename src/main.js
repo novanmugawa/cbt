@@ -123,11 +123,11 @@ function showWelcome() {
     pageContainer.innerHTML = `
         <section class="welcome-section">
             <div class="welcome-card">
-                <div class="welcome-icon"><span>CBT</span></div>
+                <div class="welcome-icon"><img src="/cbt-logo.svg" alt="Logo ${APP_CONFIG.name}" /></div>
                 <div class="welcome-text">
                     <span class="welcome-label">SISTEM ASESMEN DIGITAL</span>
-                    <h2>Selamat Datang di <strong>CBT ASTS</strong></h2>
-                    <p>Sistem Asesmen Sumatif Tengah Semester SMK Muhammadiyah 3 Wates.</p>
+                    <h2>Selamat Datang di <strong>${APP_CONFIG.name}</strong></h2>
+                    <p>Sistem ${APP_CONFIG.assessmentName === "ASTS" ? "Asesmen Sumatif Tengah Semester" : "Asesmen " + APP_CONFIG.assessmentName} ${APP_CONFIG.school}.</p>
                 </div>
                 <div class="welcome-divider"></div>
                 <div class="login-options">
@@ -150,7 +150,7 @@ function showWelcome() {
                 </div>
                 <div class="welcome-footer">
                     <span>Terintegrasi dengan sistem asesmen digital</span>
-                    <span>© 2026 CBT ASTS</span>
+                    <span>© 2026 ${APP_CONFIG.name}</span>
                 </div>
             </div>
         </section>
