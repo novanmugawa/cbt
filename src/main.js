@@ -87,6 +87,30 @@ const loadingScreen = document.getElementById('app-loading');
 const pageContainer = document.getElementById('page-container');
 const notificationContainer = document.getElementById('notification-container');
 
+function applyAppBranding() {
+    const brandName = APP_CONFIG.name;
+    document.title = `${brandName} | ${APP_CONFIG.school}`;
+
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+        description.content = `Sistem ${brandName} ${APP_CONFIG.school} Tahun Pelajaran ${APP_CONFIG.academicYear}`;
+    }
+
+    const headerTitle = document.querySelector('.brand-text h1');
+    if (headerTitle) headerTitle.textContent = brandName;
+
+    const headerLogo = document.querySelector('.brand-logo');
+    if (headerLogo) headerLogo.alt = `Logo ${brandName}`;
+
+    const loadingLogo = document.querySelector('.loading-logo img');
+    if (loadingLogo) loadingLogo.alt = `Logo ${brandName}`;
+
+    const footerVersion = document.querySelector('.footer-container p:last-child');
+    if (footerVersion) footerVersion.textContent = `${brandName} Version ${APP_CONFIG.version}`;
+}
+
+applyAppBranding();
+
 let currentStudent = null;
 let currentProfile = null;
 let currentExams = [];
