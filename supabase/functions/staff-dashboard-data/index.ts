@@ -181,6 +181,13 @@ Deno.serve(async (req: Request) => {
 
       if (recentExamsResult.error) throw recentExamsResult.error;
 
+      const { data: activityRows, error: activityError } = await client
+        .from("audit_logs")
+        .select("id,action,entity_table,created_at")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (activityError) throw activityError;
+
       return json(successResponse({
         stats: {
           totalStudents, activeStudents,
@@ -192,7 +199,14 @@ Deno.serve(async (req: Request) => {
           totalViolations, totalResults, averageScore: 0,
           passedStudents: 0, failedStudents: 0, pendingEssayGrading,
         },
-        activities: [],
+        activities: (activityRows || []).map((activity: any) => ({
+          id: activity.id,
+          action: activity.action,
+          entity_table: activity.entity_table || "",
+          title: activity.action || "Aktivitas sistem",
+          category: activity.entity_table || "general",
+          created_at: activity.created_at,
+        })),
         recent_exams: recentExamsResult.data || [],
         recent_results: [],
         academic_period: activePeriod,
