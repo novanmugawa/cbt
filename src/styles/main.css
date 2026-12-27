@@ -17326,3 +17326,64 @@ button.is-loading {
     .cbt-admin-session-status-grid { grid-template-columns: 1fr; gap: 8px; }
     .cbt-admin-session-status { padding: 10px 12px; }
 }
+
+
+/* Dashboard Admin: kartu status sesi yang jelas pada desktop dan HP */
+.cbt-admin-session-overview .cbt-admin-session-status-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+.cbt-admin-session-overview .cbt-admin-session-status {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-height: 88px;
+    padding: 16px;
+    border: 1px solid #dbe4ef;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.055);
+}
+.cbt-admin-session-overview .cbt-admin-session-status.active {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+}
+.cbt-admin-session-overview .cbt-admin-session-status.submitted {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+.cbt-admin-session-overview .cbt-admin-session-status.disconnected {
+    border-color: #fed7aa;
+    background: #fff7ed;
+}
+.cbt-admin-session-overview .cbt-admin-session-status-dot {
+    width: 11px;
+    height: 11px;
+    flex: 0 0 11px;
+}
+.cbt-admin-session-overview .cbt-admin-session-status strong {
+    font-size: 25px;
+    font-weight: 800;
+}
+.cbt-admin-session-overview .cbt-admin-session-status div span {
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+@media (max-width: 640px) {
+    .cbt-admin-session-overview {
+        padding: 15px;
+        border-radius: 14px;
+    }
+    .cbt-admin-session-overview .cbt-admin-session-status-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    .cbt-admin-session-overview .cbt-admin-session-status {
+        min-height: 76px;
+        padding: 14px;
+    }
+}
