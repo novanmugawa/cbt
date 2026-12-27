@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '../../config/app-config.js';
 
 /**
  * LOGIN SISWA
@@ -62,11 +63,11 @@ export function renderLoginSiswa(target, options = {}) {
     const logoWrapper = createElement('div', 'student-login-logo');
 
     const logo = document.createElement('img');
-    logo.src = '/logo-sekolah.png';
-    logo.alt = 'Logo CBT ASTS';
+    logo.src = '/cbt-logo.svg';
+    logo.alt = `Logo ${APP_CONFIG.name}`;
     logo.onerror = () => {
         logo.remove();
-        logoWrapper.textContent = 'CBT';
+        logoWrapper.textContent = APP_CONFIG.productName;
     };
 
     logoWrapper.appendChild(logo);
