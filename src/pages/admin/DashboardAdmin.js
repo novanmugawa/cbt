@@ -167,8 +167,16 @@ export function renderDashboardAdmin(target, options = {}) {
         classes: stats.classes ?? 0,
         exams: stats.exams ?? 0,
         activeExams: stats.activeExams ?? 0,
-        participants: stats.participants ?? 0
+        participants: stats.participants ?? 0,
+        totalSessions: stats.totalSessions ?? stats.participants ?? 0,
+        activeSessions: stats.activeSessions ?? 0,
+        submittedSessions: stats.submittedSessions ?? 0,
+        disconnectedSessions: stats.disconnectedSessions ?? 0
     };
+
+    const submittedPercent = statData.totalSessions > 0
+        ? Math.min(100, Math.round(statData.submittedSessions / statData.totalSessions * 100))
+        : 0;
 
     const activityList = Array.isArray(activities)
         ? activities.slice(0, 8)
@@ -289,6 +297,45 @@ export function renderDashboardAdmin(target, options = {}) {
                     page: 'monitoring-ujian'
                 })}
             </div>
+
+            <!-- Ringkasan kondisi sesi peserta -->
+            <section class="cbt-admin-session-overview" aria-labelledby="cbt-admin-session-title">
+                <div class="cbt-admin-session-heading">
+                    <div>
+                        <h2 id="cbt-admin-session-title">Kondisi Sesi Peserta</h2>
+                        <p>Ringkasan status pengerjaan dari seluruh sesi ujian</p>
+                    </div>
+                    <div class="cbt-admin-session-total">
+                        <strong>${adminDashboardNumber(statData.totalSessions)}</strong>
+                        <span>Total sesi</span>
+                    </div>
+                </div>
+
+                <div class="cbt-admin-session-progress" role="progressbar"
+                    aria-label="Persentase sesi yang sudah dikirim"
+                    aria-valuemin="0" aria-valuemax="100" aria-valuenow="${submittedPercent}">
+                    <span style="width: ${submittedPercent}%"></span>
+                </div>
+                <div class="cbt-admin-session-progress-caption">
+                    <span>${submittedPercent}% sesi sudah dikirim</span>
+                    <span>${adminDashboardNumber(statData.submittedSessions)} dari ${adminDashboardNumber(statData.totalSessions)}</span>
+                </div>
+
+                <div class="cbt-admin-session-status-grid">
+                    <div class="cbt-admin-session-status active">
+                        <span class="cbt-admin-session-status-dot"></span>
+                        <div><strong>${adminDashboardNumber(statData.activeSessions)}</strong><span>Sedang berlangsung</span></div>
+                    </div>
+                    <div class="cbt-admin-session-status submitted">
+                        <span class="cbt-admin-session-status-dot"></span>
+                        <div><strong>${adminDashboardNumber(statData.submittedSessions)}</strong><span>Sudah dikirim</span></div>
+                    </div>
+                    <div class="cbt-admin-session-status disconnected">
+                        <span class="cbt-admin-session-status-dot"></span>
+                        <div><strong>${adminDashboardNumber(statData.disconnectedSessions)}</strong><span>Terputus</span></div>
+                    </div>
+                </div>
+            </section>
 
             <!-- Menu Utama -->
             <div class="cbt-admin-dashboard-section-heading">
