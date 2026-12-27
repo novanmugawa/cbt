@@ -113,9 +113,11 @@ function normalizeStats(stats = {}) {
 function normalizeActivity(activity = {}) {
     return {
         id: activity.id || '',
+        action: activity.action || '',
+        entity_table: activity.entity_table || activity.entity_type || '',
         title: activity.title || activity.action || 'Aktivitas sistem',
         description: activity.description || '',
-        category: activity.category || activity.entity_type || 'general',
+        category: activity.category || activity.entity_table || activity.entity_type || 'general',
         actor_name: activity.actor_name || '',
         created_at: activity.created_at || null,
         status: activity.status || 'info'
