@@ -433,11 +433,20 @@ Deno.serve(async (req: Request) => {
 
     const { data: eligibleAssignments, error: eligibleError } = await client
       .from("exam_assignments")
-      .select("student_id,exams!inner(academic_year_id)")
+      .select("student_id,exam_id,exams!inner(academic_year_id)")
       .in("student_id", roomStudentIds)
       .eq("is_eligible", true)
       .eq("exams.academic_year_id", activePeriod.id);
     if (eligibleError) throw eligibleError;
+
+    // Simpan pasangan peserta-ujian yang benar-benar eligible.
+    // Dua filter IN terpisah dapat membentuk kombinasi silang yang tidak ditugaskan.
+    const eligibleStudentsByExam = new Map<string, string[]>();
+    for (const row of (eligibleAssignments || []) as Array<{student_id: string; exam_id: string}>) {
+      const assignedStudents = eligibleStudentsByExam.get(row.exam_id) || [];
+      assignedStudents.push(row.student_id);
+      eligibleStudentsByExam.set(row.exam_id, assignedStudents);
+    }
     const studentIds = [...new Set((eligibleAssignments || [])
       .map((row: {student_id: string}) => row.student_id))];
 
@@ -448,14 +457,28 @@ Deno.serve(async (req: Request) => {
       }), origin);
     }
 
-    const { data: sessions, error: sessionsError } = await client
-      .from("exam_sessions")
-      .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,exams!inner(title,academic_year_id,subjects(name))")
-      .in("student_id", studentIds)
-      .eq("exams.academic_year_id", activePeriod.id)
-      .order("updated_at", { ascending: false })
-      .limit(300);
-    if (sessionsError) throw sessionsError;
+    // Ambil sesi per ujian hanya untuk peserta yang eligible pada ujian tersebut.
+    const sessionGroups = await Promise.all(
+      [...eligibleStudentsByExam.entries()].map(async ([examId, assignedStudentIds]) => {
+        const { data, error } = await client
+          .from("exam_sessions")
+          .select("id,exam_id,student_id,status,violation_count,last_heartbeat_at,updated_at,exams!inner(title,academic_year_id,subjects(name))")
+          .eq("exam_id", examId)
+          .in("student_id", assignedStudentIds)
+          .eq("exams.academic_year_id", activePeriod.id)
+          .order("updated_at", { ascending: false })
+          .limit(300);
+        if (error) throw error;
+        return data || [];
+      }),
+    );
+    const sessions = sessionGroups
+      .flat()
+      .sort((a: any, b: any) =>
+        new Date(b.updated_at || b.last_heartbeat_at || 0).getTime()
+        - new Date(a.updated_at || a.last_heartbeat_at || 0).getTime()
+      )
+      .slice(0, 300);
 
     const { data: heartbeats, error: heartbeatError } = await client
       .from("session_heartbeats")
