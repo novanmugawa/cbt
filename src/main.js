@@ -442,7 +442,11 @@ async function loadStaffDashboard() {
                     classes: data.stats.totalClasses,
                     exams: data.stats.totalExams,
                     activeExams: data.stats.activeExams,
-                    participants: data.stats.totalSessions
+                    participants: data.stats.totalSessions,
+                    totalSessions: data.stats.totalSessions,
+                    activeSessions: data.stats.activeSessions,
+                    submittedSessions: data.stats.submittedSessions,
+                    disconnectedSessions: data.stats.disconnectedSessions
                 },
                 activities: data.activities,
                 onNavigate: handleStaffNavigation,
