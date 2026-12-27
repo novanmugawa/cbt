@@ -108,6 +108,43 @@ const adminDashboardActivityItem = (activity) => {
         info: '•'
     };
 
+    const actionLabels = {
+        permanently_delete_teacher: 'Penghapusan permanen data guru',
+        delete_teacher: 'Penghapusan data guru',
+        update_teacher: 'Pembaruan data guru',
+        create_teacher: 'Penambahan data guru',
+        import_students: 'Impor data siswa',
+        create_student: 'Penambahan data siswa',
+        update_student: 'Pembaruan data siswa',
+        create_exam: 'Pembuatan ujian',
+        update_exam: 'Pembaruan pengaturan ujian',
+        publish_exam: 'Publikasi ujian',
+        archive_exam: 'Pengarsipan ujian',
+        grade_essay: 'Penilaian jawaban esai'
+    };
+
+    const entityLabels = {
+        profiles: 'Data akun',
+        students: 'Data siswa',
+        classes: 'Data kelas',
+        subjects: 'Data mata pelajaran',
+        exams: 'Data ujian',
+        questions: 'Bank soal',
+        exam_sessions: 'Sesi ujian',
+        exam_answers: 'Jawaban peserta',
+        academic_years: 'Periode akademik'
+    };
+
+    const rawAction = String(activity.action || activity.title || 'Aktivitas sistem');
+    const readableAction = actionLabels[rawAction] || rawAction
+        .replace(/[_-]+/g, ' ')
+        .replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+
+    const entityTable = String(activity.entity_table || '');
+    const readableDescription = entityLabels[entityTable]
+        || activity.description
+        || 'Aktivitas sistem';
+
     return `
         <div class="cbt-admin-dashboard-activity-item">
             <div class="cbt-admin-dashboard-activity-icon ${adminDashboardEscape(type)}">
@@ -116,11 +153,11 @@ const adminDashboardActivityItem = (activity) => {
 
             <div class="cbt-admin-dashboard-activity-content">
                 <div class="cbt-admin-dashboard-activity-title">
-                    ${adminDashboardEscape(activity.title || 'Aktivitas sistem')}
+                    ${adminDashboardEscape(readableAction)}
                 </div>
 
                 <div class="cbt-admin-dashboard-activity-description">
-                    ${adminDashboardEscape(activity.description || '')}
+                    ${adminDashboardEscape(readableDescription)}
                 </div>
 
                 <div class="cbt-admin-dashboard-activity-time">
