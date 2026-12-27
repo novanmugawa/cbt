@@ -17217,3 +17217,112 @@ button.is-loading {
     .brand-logo { width: 46px; height: 46px; }
     .welcome-icon { width: 88px; height: 76px; }
 }
+
+
+/* Ringkasan kondisi sesi peserta pada Dashboard Admin */
+.cbt-admin-session-overview {
+    margin: -10px 0 32px;
+    padding: 20px;
+    border: 1px solid #e8edf4;
+    border-radius: 15px;
+    background: #fff;
+}
+.cbt-admin-session-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.cbt-admin-session-heading h2 {
+    margin: 0 0 5px;
+    color: #17233d;
+    font-size: 17px;
+    font-weight: 800;
+}
+.cbt-admin-session-heading p {
+    margin: 0;
+    color: #8492a6;
+    font-size: 12px;
+}
+.cbt-admin-session-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+.cbt-admin-session-total strong {
+    color: #17233d;
+    font-size: 24px;
+    line-height: 1.1;
+}
+.cbt-admin-session-total span,
+.cbt-admin-session-progress-caption {
+    color: #8492a6;
+    font-size: 11px;
+}
+.cbt-admin-session-progress {
+    height: 9px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #edf1f6;
+}
+.cbt-admin-session-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #16a36a;
+    transition: width .25s ease;
+}
+.cbt-admin-session-progress-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+}
+.cbt-admin-session-status-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+.cbt-admin-session-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #edf1f6;
+    border-radius: 11px;
+    background: #fbfcfe;
+}
+.cbt-admin-session-status-dot {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+    border-radius: 50%;
+    background: #64748b;
+}
+.cbt-admin-session-status.active .cbt-admin-session-status-dot { background: #2563eb; }
+.cbt-admin-session-status.submitted .cbt-admin-session-status-dot { background: #16a36a; }
+.cbt-admin-session-status.disconnected .cbt-admin-session-status-dot { background: #ea580c; }
+.cbt-admin-session-status div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 3px;
+}
+.cbt-admin-session-status strong {
+    color: #17233d;
+    font-size: 18px;
+    line-height: 1.1;
+}
+.cbt-admin-session-status div span {
+    color: #8492a6;
+    font-size: 11px;
+}
+@media (max-width: 640px) {
+    .cbt-admin-session-overview { padding: 15px; }
+    .cbt-admin-session-status-grid { grid-template-columns: 1fr; gap: 8px; }
+    .cbt-admin-session-status { padding: 10px 12px; }
+}
