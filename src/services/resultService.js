@@ -386,3 +386,40 @@ export async function getAdminExamResults(examId) {
     }
     return data || [];
 }
+
+
+/**
+ * Daftar seluruh ujian lintas tahun pelajaran untuk rekap Admin,
+ * termasuk ujian yang sudah diarsipkan. Tidak membatasi ke periode aktif.
+ */
+export async function getAdminResultExamOptions() {
+    const supabase = getSupabase();
+    const { data, error } = await supabase
+        .from('exams')
+        .select(`
+            id,
+            title,
+            status,
+            starts_at,
+            academic_year_id,
+            subjects (name),
+            academic_years (name, semester)
+        `)
+        .order('starts_at', { ascending: false, nullsFirst: false })
+        .limit(500);
+
+    if (error) {
+        throw new Error(error.message || 'Gagal mengambil daftar ujian untuk rekap Admin.');
+    }
+
+    return (data || []).map(item => {
+        const subject = Array.isArray(item.subjects) ? item.subjects[0] : item.subjects;
+        const period = Array.isArray(item.academic_years) ? item.academic_years[0] : item.academic_years;
+        return {
+            ...item,
+            subject_name: subject?.name || '',
+            academic_year_name: period?.name || '',
+            semester: period?.semester || ''
+        };
+    });
+}
