@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       if (emailOwner) return withCors(errorResponse("Email sudah digunakan akun lain.", 409), origin);
 
       if (current.role === "admin" && (role !== "admin" || data.is_active === false) && current.is_active !== false) {
-        const { count, error } = await db.from("profiles").select("id", { count: "exact", head: true })
+        const { count, error } = await db.from("profiles").select("*", { count: "exact", head: true })
           .eq("role", "admin").eq("is_active", true);
         if (error) return withCors(errorResponse("Gagal memeriksa jumlah Admin aktif.", 500), origin);
         if ((count || 0) <= 1) return withCors(errorResponse("Minimal harus ada satu akun Admin aktif.", 409), origin);
@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
       const isActive = body.is_active;
       if (typeof isActive !== "boolean") return withCors(errorResponse("Status aktif tidak valid.", 400), origin);
       if (current.role === "admin" && !isActive && current.is_active !== false) {
-        const { count, error } = await db.from("profiles").select("id", { count: "exact", head: true })
+        const { count, error } = await db.from("profiles").select("*", { count: "exact", head: true })
           .eq("role", "admin").eq("is_active", true);
         if (error) return withCors(errorResponse("Gagal memeriksa jumlah Admin aktif.", 500), origin);
         if ((count || 0) <= 1) return withCors(errorResponse("Minimal harus ada satu akun Admin aktif.", 409), origin);
@@ -149,7 +149,7 @@ Deno.serve(async (req: Request) => {
       return withCors(errorResponse("Nonaktifkan akun terlebih dahulu sebelum menghapus permanen.", 409), origin);
     }
     if (current.role === "admin") {
-      const { count, error } = await db.from("profiles").select("id", { count: "exact", head: true })
+      const { count, error } = await db.from("profiles").select("*", { count: "exact", head: true })
         .eq("role", "admin").eq("is_active", true);
       if (error) return withCors(errorResponse("Gagal memeriksa jumlah Admin aktif.", 500), origin);
       if ((count || 0) === 0) return withCors(errorResponse("Tidak boleh menghapus Admin terakhir. Buat Admin pengganti terlebih dahulu.", 409), origin);
@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
       { table: "teacher_subjects", column: "teacher_profile_id", label: "penugasan mata pelajaran" },
     ];
     const checks = await Promise.all(dependencies.map(async (item) => {
-      const result = await db.from(item.table).select("id", { count: "exact", head: true }).eq(item.column, accountId);
+      const result = await db.from(item.table).select("*", { count: "exact", head: true }).eq(item.column, accountId);
       return { ...item, count: result.count || 0, error: result.error };
     }));
     const failed = checks.find((item) => item.error);
