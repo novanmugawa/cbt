@@ -40,7 +40,7 @@ import {
     createAdminClass, updateAdminClass, deleteAdminClass,
     saveAdminSubject, deleteAdminSubject,
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
-    toggleAdminStudentStatus, importAdminStudents,
+    toggleAdminStudentStatus, importAdminStudents, resetAdminStaffPassword,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, createAdminStaffAccount, getAdminStaffAccounts, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
@@ -848,6 +848,12 @@ async function handleStaffNavigation(page, params = {}) {
                         throw new Error(response?.message || 'Gagal membuat akun petugas.');
                     }
                     notify('Akun petugas berhasil dibuat. Login dapat menggunakan email dan password awal.', 'success');
+                    return response;
+                },
+                onResetPassword: async (userId, newPassword) => {
+                    const response = await resetAdminStaffPassword(userId, newPassword);
+                    if (!response?.success) throw new Error(response?.message || 'Reset password gagal.');
+                    notify('Password akun berhasil diperbarui.', 'success');
                     return response;
                 },
                 onRefresh: async () => {
