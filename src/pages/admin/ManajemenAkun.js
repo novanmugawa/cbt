@@ -392,6 +392,9 @@ export const renderManajemenAkun = (target, {
         if (!accountData.email) {
             errors.push('Email wajib diisi untuk akun petugas.');
         }
+        if (!accountData.username) {
+            errors.push('Username wajib diisi untuk akun petugas.');
+        }
 
         if (accountData.email &&
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountData.email)) {
