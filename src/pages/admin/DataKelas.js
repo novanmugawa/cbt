@@ -200,8 +200,8 @@ export function renderDataKelas(target, options = {}) {
 
             <header class="cbt-class-page-header">
                 <div>
-                    <button type="button" class="cbt-class-back"
-                        data-action="back">‹ Kembali</button>
+                    <button type="button" class="cbt-class-back cbt-unified-back"
+                        data-action="back"><span aria-hidden="true">←</span> Kembali</button>
 
                     <span class="cbt-class-eyebrow">ADMINISTRASI SEKOLAH</span>
                     <h1>Data Kelas</h1>
