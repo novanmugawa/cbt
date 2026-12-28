@@ -160,7 +160,6 @@ GROUP BY
     exam_title,
     subject_id;
 
-
 -- ============================================================
 -- 4. VIEW EKSPOR PERINGKAT PESERTA
 -- ============================================================
@@ -169,22 +168,22 @@ CREATE OR REPLACE VIEW public.v_export_exam_ranking
 WITH (security_invoker = true)
 AS
 SELECT
-    exam_id,
-    exam_title,
+    c.exam_id,
+    c.exam_title,
 
-    student_number,
-    student_name,
+    c.student_number,
+    c.student_name,
 
-    class_name,
-    score_percentage,
+    c.class_name,
+    c.score_percentage,
 
-    class_rank,
-    subject_rank,
+    c.class_rank,
+    s.subject_rank,
 
-    class_average,
-    exam_average,
+    c.class_average,
+    s.exam_average,
 
-    session_status
+    c.session_status
 
 FROM public.v_exam_class_ranking c
 
