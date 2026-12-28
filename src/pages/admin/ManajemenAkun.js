@@ -244,13 +244,22 @@ export const renderManajemenAkun = (target, {
                     <label class="cbt-account-field">
                         Peran Akun *
                         <select name="role" required>
-                            ${Object.entries(ROLE_LABELS).map(([value, label]) => `
+                            ${Object.entries(ROLE_LABELS).filter(([value]) => value !== 'student').map(([value, label]) => `
                                 <option value="${value}"
-                                    ${account?.role === value ? 'selected' : ''}>
+                                    ${account?.role === value || (!account && value === 'proctor') ? 'selected' : ''}>
                                     ${label}
                                 </option>
                             `).join('')}
                         </select>
+                    </label>
+
+                    <label class="cbt-account-field">
+                        Password Awal *
+                        <input type="password" name="password" minlength="8" maxlength="72"
+                            ${isEdit ? 'disabled' : 'required'}
+                            autocomplete="new-password"
+                            placeholder="${isEdit ? 'Gunakan Reset Password untuk mengganti' : 'Minimal 8 karakter'}">
+                        <small>Password awal diberikan kepada petugas secara langsung.</small>
                     </label>
 
                     <label class="cbt-account-field">
@@ -308,9 +317,9 @@ export const renderManajemenAkun = (target, {
                 <div class="cbt-account-security-note">
                     <strong>Informasi keamanan akun</strong>
                     <p>
-                        Password tidak diinput atau disimpan melalui halaman ini.
-                        Untuk akun baru, backend harus membuat kredensial awal secara aman.
-                        Untuk mengganti password akun lama, gunakan fitur Reset Password.
+                        Password diproses oleh Supabase Auth melalui Edge Function.
+                        Password tidak disimpan pada tabel profil. Untuk mengganti password akun lama,
+                        gunakan fitur Reset Password.
                     </p>
                 </div>
 
@@ -349,8 +358,10 @@ export const renderManajemenAkun = (target, {
         const form = event.currentTarget;
         const data = new FormData(form);
         const role = String(data.get('role') || '');
+        const password = String(data.get('password') || '');
 
         const accountData = {
+            password,
             full_name: String(data.get('full_name') || '').trim(),
             role,
             username: String(data.get('username') || '').trim() || null,
@@ -371,11 +382,14 @@ export const renderManajemenAkun = (target, {
             errors.push('Peran akun tidak valid.');
         }
 
-        if (role === 'student' && !accountData.username) {
-            errors.push('Username wajib diisi untuk akun peserta.');
+        if (role === 'student') {
+            errors.push('Pembuatan akun Peserta dilakukan melalui menu Data Siswa.');
+        }
+        if (!selectedAccountId && password.length < 8) {
+            errors.push('Password awal minimal 8 karakter.');
         }
 
-        if (role !== 'student' && !accountData.email) {
+        if (!accountData.email) {
             errors.push('Email wajib diisi untuk akun petugas.');
         }
 
