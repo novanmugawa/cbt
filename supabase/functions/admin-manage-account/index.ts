@@ -162,6 +162,7 @@ Deno.serve(async (req: Request) => {
       { table: "exam_violations", column: "recorded_by", label: "catatan pelanggaran" },
       { table: "questions", column: "created_by", label: "soal yang dibuat" },
       { table: "teacher_subjects", column: "teacher_profile_id", label: "penugasan mata pelajaran" },
+      { table: "audit_logs", column: "actor_profile_id", label: "riwayat aktivitas administrator" },
     ];
     const checks = await Promise.all(dependencies.map(async (item) => {
       const result = await db.from(item.table).select("*", { count: "exact", head: true }).eq(item.column, accountId);
