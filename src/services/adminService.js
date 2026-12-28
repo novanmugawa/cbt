@@ -632,6 +632,23 @@ async function invokeAdminFunction(functionName, payload = {}) {
 }
 
 /**
+ * Membuat akun petugas (Admin, Guru, atau Proktor) melalui Edge Function.
+ * Akun peserta tetap dibuat melalui menu Data Siswa.
+ */
+export async function createAdminStaffAccount(payload) {
+    if (!payload || !['admin', 'teacher', 'proctor'].includes(payload.role)) {
+        return { success: false, message: 'Peran akun petugas tidak valid.' };
+    }
+    return invokeAdminFunction('admin-create-account', {
+        fullName: String(payload.full_name || '').trim(),
+        username: String(payload.username || '').trim(),
+        email: String(payload.email || '').trim().toLowerCase(),
+        password: String(payload.password || ''),
+        role: payload.role
+    });
+}
+
+/**
  * Membuat dan mengelola akun guru melalui Edge Function tepercaya.
  */
 export async function createAdminTeacher(payload) {
