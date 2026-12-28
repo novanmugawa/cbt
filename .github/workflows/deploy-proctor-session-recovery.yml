@@ -1,0 +1,41 @@
+name: Deploy proctor-session-recovery Edge Function
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/semester-transition
+    paths:
+      - "supabase/functions/proctor-session-recovery/**"
+      - "supabase/functions/_shared/**"
+      - ".github/workflows/deploy-proctor-session-recovery.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-proctor-session-recovery
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - name: Validate configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          test -n "$SUPABASE_PROJECT_REF"
+          test -f supabase/functions/proctor-session-recovery/index.ts
+      - name: Deploy Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy proctor-session-recovery --project-ref "$SUPABASE_PROJECT_REF"
