@@ -54,7 +54,7 @@ import {
     getMonitoringParticipants, getProctorParticipantDetail
 } from './services/proctorService.js';
 import { getViolations } from './services/violationService.js';
-import { getAdminExamResults } from './services/resultService.js';
+import { getAdminExamResults, getAdminResultExamOptions } from './services/resultService.js';
 
 import { renderDataSiswa, destroyDataSiswa } from './pages/admin/DataSiswa.js';
 import { renderRekapHasilAdmin } from './pages/admin/RekapHasilUjian.js';
@@ -888,11 +888,7 @@ async function handleStaffNavigation(page, params = {}) {
             if (role !== 'admin') {
                 throw new Error('Rekap hasil seluruh sekolah hanya dapat diakses Admin.');
             }
-            const examResult = await getAdminExams({ limit: 200, excludeArchived: true });
-            if (!examResult.success) {
-                throw new Error(examResult.message || 'Gagal memuat daftar ujian.');
-            }
-            const exams = examResult.data || [];
+            const exams = await getAdminResultExamOptions();
             const requestedId = typeof params === 'object' ? params.examId : null;
             const selectedExamId = exams.some(item => String(item.id) === String(requestedId))
                 ? requestedId
