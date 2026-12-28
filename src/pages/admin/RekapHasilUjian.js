@@ -75,7 +75,7 @@ export function renderRekapHasilAdmin(target, {
     el.innerHTML = `
       <section class="cbt-analysis-page">
         <header class="cbt-analysis-header">
-          <div><button class="cbt-analysis-back" data-action="back">← Kembali</button>
+          <div><button class="cbt-unified-back" data-action="back" type="button"><span aria-hidden="true">←</span> Kembali</button>
             <h1>Rekap Hasil Ujian</h1>
             <p>Rekap nilai peserta dan ekspor laporan khusus Administrator.</p>
           </div>
