@@ -167,7 +167,7 @@ export const renderManajemenAkun = (target, {
                 <td>
                     <div class="cbt-account-actions">
                         ${typeof onUpdate === 'function' ? `<button type="button" data-action="edit" data-id="${escapeHTML(account.id)}">Edit</button>` : ''}
-                        ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset</button>` : ''}
+                        ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset Password</button>` : ''}
                         ${typeof onToggleStatus === 'function' ? `<button type="button" data-action="toggle" data-id="${escapeHTML(account.id)}">${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
                         ${typeof onDelete === 'function' ? `<button type="button" data-action="delete" data-id="${escapeHTML(account.id)}">Hapus Permanen</button>` : ''}
                     </div>
@@ -201,6 +201,7 @@ export const renderManajemenAkun = (target, {
                     ${typeof onUpdate === 'function' ? `<button type="button" data-action="edit" data-id="${escapeHTML(account.id)}">Edit</button>` : ''}
                     ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset Password</button>` : ''}
                     ${typeof onToggleStatus === 'function' ? `<button type="button" data-action="toggle" data-id="${escapeHTML(account.id)}">${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
+                    ${typeof onDelete === 'function' ? `<button type="button" data-action="delete" data-id="${escapeHTML(account.id)}">Hapus Permanen</button>` : ''}
                 </div>
             </article>
         `).join('');
