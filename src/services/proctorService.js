@@ -107,6 +107,11 @@ function normalizeSession(session) {
         last_seen: lastSeen,
         started_at: session.started_at || null,
         deadline_at: session.deadline_at || null,
+        remaining_seconds: ['started', 'locked'].includes(session.status) && session.deadline_at
+            ? Math.max(0, Math.ceil((new Date(session.deadline_at).getTime() - Date.now()) / 1000))
+            : 0,
+        locked_at: session.locked_at || null,
+        lock_reason: session.lock_reason || null,
         submitted_at: session.submitted_at || null,
         total_questions: totalQuestions,
         answered_questions: answeredQuestions,
@@ -142,6 +147,8 @@ async function fetchSessions(filters = {}) {
             deadline_at,
             submitted_at,
             last_heartbeat_at,
+            locked_at,
+            lock_reason,
             violation_count,
             students!inner (
                 id,
