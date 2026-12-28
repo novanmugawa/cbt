@@ -669,6 +669,17 @@ export async function getAdminStaffAccounts() {
  * Membuat akun petugas (Admin, Guru, atau Proktor) melalui Edge Function.
  * Akun peserta tetap dibuat melalui menu Data Siswa.
  */
+export async function resetAdminStaffPassword(userId, newPassword) {
+    if (!userId) return { success: false, message: 'ID akun wajib diisi.' };
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 72) {
+        return { success: false, message: 'Password harus 8–72 karakter.' };
+    }
+    return invokeAdminFunction('admin-reset-password', {
+        userId,
+        newPassword
+    });
+}
+
 export async function createAdminStaffAccount(payload) {
     if (!payload || !['admin', 'teacher', 'proctor'].includes(payload.role)) {
         return { success: false, message: 'Peran akun petugas tidak valid.' };
