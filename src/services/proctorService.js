@@ -530,3 +530,32 @@ export function startProctorMonitoring(
         }
     };
 }
+
+
+/**
+ * Membuka kembali sesi terkunci melalui Edge Function yang memvalidasi
+ * peran dan penugasan ruang proktor di server.
+ */
+export async function reopenLockedExamSession(sessionId, note = '') {
+    if (!sessionId) {
+        return { success: false, message: 'ID sesi wajib diisi.' };
+    }
+
+    try {
+        const client = getClient();
+        const { data, error } = await client.functions.invoke(
+            'proctor-session-recovery',
+            { body: { session_id: sessionId, note } }
+        );
+
+        if (error) throw error;
+        if (!data?.success) {
+            return { success: false, message: data?.message || 'Sesi gagal dipulihkan.' };
+        }
+
+        return { success: true, data, message: data.message };
+    } catch (error) {
+        console.error('reopenLockedExamSession:', error);
+        return { success: false, message: normalizeError(error) };
+    }
+}
