@@ -636,33 +636,40 @@ async function invokeAdminFunction(functionName, payload = {}) {
  * Email tidak ditampilkan karena kredensial email dikelola Supabase Auth.
  */
 export async function getAdminStaffAccounts() {
-    try {
-        const client = getClient();
-        const { data, error } = await client
-            .from('profiles')
-            .select('id, username, full_name, role, is_active, created_at')
-            .in('role', ['admin', 'teacher', 'proctor'])
-            .order('created_at', { ascending: false })
-            .limit(500);
-        if (error) throw error;
-        return {
-            success: true,
-            data: (data || []).map(item => ({
-                id: item.id,
-                profile_id: item.id,
-                username: item.username || '',
-                full_name: item.full_name || '',
-                role: item.role,
-                is_active: item.is_active !== false,
-                email: '',
-                class_name: '',
-                identity_number: ''
-            }))
-        };
-    } catch (error) {
-        console.error('getAdminStaffAccounts:', error);
-        return { success: false, message: errorMessage(error), data: [] };
+    const result = await invokeAdminFunction('admin-manage-account', { action: 'list' });
+    if (!result.success) return { success: false, message: result.message, data: [] };
+    return { success: true, data: Array.isArray(result.data) ? result.data : [] };
+}
+
+export async function updateAdminStaffAccount(accountId, payload) {
+    if (!accountId) return { success: false, message: 'ID akun wajib diisi.' };
+    return invokeAdminFunction('admin-manage-account', {
+        action: 'update',
+        account_id: accountId,
+        data: {
+            full_name: String(payload.full_name || '').trim(),
+            username: String(payload.username || '').trim(),
+            email: String(payload.email || '').trim().toLowerCase(),
+            role: payload.role,
+            is_active: payload.is_active !== false
+        }
+    });
+}
+
+export async function toggleAdminStaffAccountStatus(accountId, isActive) {
+    if (!accountId || typeof isActive !== 'boolean') {
+        return { success: false, message: 'ID akun dan status aktif wajib diisi.' };
     }
+    return invokeAdminFunction('admin-manage-account', {
+        action: 'set_status', account_id: accountId, is_active: isActive
+    });
+}
+
+export async function deleteAdminStaffAccount(accountId) {
+    if (!accountId) return { success: false, message: 'ID akun wajib diisi.' };
+    return invokeAdminFunction('admin-manage-account', {
+        action: 'permanent_delete', account_id: accountId
+    });
 }
 
 /**
