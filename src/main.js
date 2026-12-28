@@ -42,7 +42,7 @@ import {
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
     toggleAdminStudentStatus, importAdminStudents,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
-    toggleAdminTeacherStatus, createAdminStaffAccount, saveAdminQuestion, deleteAdminQuestion,
+    toggleAdminTeacherStatus, createAdminStaffAccount, getAdminStaffAccounts, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
     saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod
 } from './services/adminService.js';
@@ -836,8 +836,12 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'manajemen-akun') {
+            const accountResult = await getAdminStaffAccounts();
+            if (!accountResult.success) {
+                throw new Error(accountResult.message || 'Gagal memuat daftar akun petugas.');
+            }
             renderManajemenAkun(pageContainer, {
-                accounts: [],
+                accounts: accountResult.data || [],
                 onAdd: async (data) => {
                     const response = await createAdminStaffAccount(data);
                     if (!response?.success) {
@@ -846,7 +850,11 @@ async function handleStaffNavigation(page, params = {}) {
                     notify('Akun petugas berhasil dibuat. Login dapat menggunakan email dan password awal.', 'success');
                     return response;
                 },
-                onRefresh: async () => [],
+                onRefresh: async () => {
+                    const refreshed = await getAdminStaffAccounts();
+                    if (!refreshed.success) throw new Error(refreshed.message || 'Gagal memuat ulang akun petugas.');
+                    return refreshed.data || [];
+                },
                 onBack
             });
             return;
