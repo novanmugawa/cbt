@@ -54,8 +54,10 @@ import {
     getMonitoringParticipants, getProctorParticipantDetail
 } from './services/proctorService.js';
 import { getViolations } from './services/violationService.js';
+import { getAdminExamResults } from './services/resultService.js';
 
 import { renderDataSiswa, destroyDataSiswa } from './pages/admin/DataSiswa.js';
+import { renderRekapHasilAdmin } from './pages/admin/RekapHasilUjian.js';
 import { renderImportSiswa } from './pages/admin/ImportSiswa.js';
 import { renderImportSoal } from './pages/admin/ImportSoal.js';
 import { renderDataGuru } from './pages/admin/DataGuru.js';
@@ -883,20 +885,27 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'hasil-ujian') {
-            pageContainer.innerHTML = `
-                <section class="welcome-section">
-                    <div class="welcome-card">
-                        <div class="welcome-text">
-                            <span class="welcome-label">HASIL ASESMEN</span>
-                            <h2>Rekap hasil ujian</h2>
-                            <p>Modul rekap dan ekspor hasil khusus Admin sedang disiapkan. Guru dapat membuka analisis nilai melalui dashboard Guru.</p>
-                        </div>
-                        <div class="login-options">
-                            <button type="button" id="btn-result-back" class="btn btn-primary">Kembali ke Dashboard</button>
-                        </div>
-                    </div>
-                </section>`;
-            document.getElementById('btn-result-back')?.addEventListener('click', onBack);
+            if (role !== 'admin') {
+                throw new Error('Rekap hasil seluruh sekolah hanya dapat diakses Admin.');
+            }
+            const examResult = await getAdminExams({ limit: 200, excludeArchived: true });
+            if (!examResult.success) {
+                throw new Error(examResult.message || 'Gagal memuat daftar ujian.');
+            }
+            const exams = examResult.data || [];
+            const requestedId = typeof params === 'object' ? params.examId : null;
+            const selectedExamId = exams.some(item => String(item.id) === String(requestedId))
+                ? requestedId
+                : (exams[0]?.id || '');
+            const results = selectedExamId ? await getAdminExamResults(selectedExamId) : [];
+            renderRekapHasilAdmin(pageContainer, {
+                exams,
+                results,
+                selectedExamId,
+                onExamChange: (examId) => handleStaffNavigation('hasil-ujian', { examId }),
+                onRefresh: () => handleStaffNavigation('hasil-ujian', { examId: selectedExamId }),
+                onBack
+            });
             return;
         }
     } catch (error) {
