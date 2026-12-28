@@ -51,7 +51,7 @@ import {
     gradeEssay, getTeacherExamClasses
 } from './services/teacherService.js';
 import {
-    getMonitoringParticipants, getProctorParticipantDetail
+    getMonitoringParticipants, getProctorParticipantDetail, reopenLockedExamSession
 } from './services/proctorService.js';
 import { getViolations } from './services/violationService.js';
 import { getAdminExamResults, getAdminResultExamOptions } from './services/resultService.js';
@@ -913,7 +913,22 @@ async function handleStaffNavigation(page, params = {}) {
             const sessionId = typeof params === 'string' ? params : params.sessionId;
             const result = await getProctorParticipantDetail(sessionId);
             if (!result.success) throw new Error(result.message || 'Detail peserta tidak ditemukan.');
-            renderDetailPeserta(pageContainer, { participant: result.data, violations: result.data?.violations || [], answers: result.data?.answers || [], onBack: () => handleStaffNavigation('monitoring-peserta'), onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }) });
+            renderDetailPeserta(pageContainer, {
+                participant: result.data,
+                violations: result.data?.violations || [],
+                answers: result.data?.answers || [],
+                onBack: () => handleStaffNavigation('monitoring-peserta'),
+                onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }),
+                onRecover: async (targetSessionId, note) => {
+                    const recovery = await reopenLockedExamSession(targetSessionId, note);
+                    if (!recovery.success) {
+                        notify(recovery.message || 'Sesi gagal dibuka kembali.', 'error');
+                        return;
+                    }
+                    notify(recovery.message || 'Sesi berhasil dibuka kembali.', 'success');
+                    await handleStaffNavigation('detail-peserta', { sessionId: targetSessionId });
+                }
+            });
             return;
         }
         if (page === 'riwayat-pelanggaran') {
