@@ -166,14 +166,9 @@ export const renderManajemenAkun = (target, {
                 <td>${escapeHTML(account.class_name || '-')}</td>
                 <td>
                     <div class="cbt-account-actions">
-                        <button type="button" data-action="edit"
-                            data-id="${escapeHTML(account.id)}">Edit</button>
-                        <button type="button" data-action="reset"
-                            data-id="${escapeHTML(account.id)}">Reset</button>
-                        <button type="button" data-action="toggle"
-                            data-id="${escapeHTML(account.id)}">
-                            ${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
+                        ${typeof onUpdate === 'function' ? `<button type="button" data-action="edit" data-id="${escapeHTML(account.id)}">Edit</button>` : ''}
+                        ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset</button>` : ''}
+                        ${typeof onToggleStatus === 'function' ? `<button type="button" data-action="toggle" data-id="${escapeHTML(account.id)}">${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -402,8 +397,8 @@ export const renderManajemenAkun = (target, {
         }
 
         if (accountData.username &&
-            !/^[a-zA-Z0-9._-]{3,50}$/.test(accountData.username)) {
-            errors.push('Username harus 3–50 karakter dan hanya menggunakan huruf, angka, titik, garis bawah, atau tanda hubung.');
+            !/^[a-zA-Z0-9._-]{4,30}$/.test(accountData.username)) {
+            errors.push('Username harus 4–30 karakter dan hanya menggunakan huruf, angka, titik, garis bawah, atau tanda hubung.');
         }
 
         const errorBox = form.querySelector('.cbt-account-form-error');
