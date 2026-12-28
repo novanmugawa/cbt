@@ -42,7 +42,7 @@ import {
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
     toggleAdminStudentStatus, importAdminStudents,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
-    toggleAdminTeacherStatus, saveAdminQuestion, deleteAdminQuestion,
+    toggleAdminTeacherStatus, createAdminStaffAccount, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
     saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod
 } from './services/adminService.js';
@@ -836,8 +836,19 @@ async function handleStaffNavigation(page, params = {}) {
             return;
         }
         if (page === 'manajemen-akun') {
-            renderManajemenAkun(pageContainer, { accounts: [], ...readOnlyActions, onRefresh: () => handleStaffNavigation(page), onBack });
-            notify('Daftar akun menunggu endpoint manajemen akun yang aman di backend.', 'info');
+            renderManajemenAkun(pageContainer, {
+                accounts: [],
+                onAdd: async (data) => {
+                    const response = await createAdminStaffAccount(data);
+                    if (!response?.success) {
+                        throw new Error(response?.message || 'Gagal membuat akun petugas.');
+                    }
+                    notify('Akun petugas berhasil dibuat. Login dapat menggunakan email dan password awal.', 'success');
+                    return response;
+                },
+                onRefresh: async () => [],
+                onBack
+            });
             return;
         }
         if (page === 'daftar-ujian') {
