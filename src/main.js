@@ -40,7 +40,7 @@ import {
     createAdminClass, updateAdminClass, deleteAdminClass,
     saveAdminSubject, deleteAdminSubject,
     createAdminStudent, updateAdminStudent, deleteAdminStudent,
-    toggleAdminStudentStatus, importAdminStudents, resetAdminStaffPassword,
+    toggleAdminStudentStatus, importAdminStudents, resetAdminStaffPassword, updateAdminStaffAccount, toggleAdminStaffAccountStatus, deleteAdminStaffAccount,
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, createAdminStaffAccount, getAdminStaffAccounts, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
@@ -848,6 +848,24 @@ async function handleStaffNavigation(page, params = {}) {
                         throw new Error(response?.message || 'Gagal membuat akun petugas.');
                     }
                     notify('Akun petugas berhasil dibuat. Login dapat menggunakan email dan password awal.', 'success');
+                    return response;
+                },
+                onUpdate: async (userId, data) => {
+                    const response = await updateAdminStaffAccount(userId, data);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal memperbarui akun.');
+                    notify('Data akun berhasil diperbarui.', 'success');
+                    return response;
+                },
+                onToggleStatus: async (userId, isActive) => {
+                    const response = await toggleAdminStaffAccountStatus(userId, isActive);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal mengubah status akun.');
+                    notify(isActive ? 'Akun berhasil diaktifkan.' : 'Akun berhasil dinonaktifkan.', 'success');
+                    return response;
+                },
+                onDelete: async (userId) => {
+                    const response = await deleteAdminStaffAccount(userId);
+                    if (!response?.success) throw new Error(response?.message || 'Gagal menghapus akun.');
+                    notify('Akun berhasil dihapus permanen.', 'success');
                     return response;
                 },
                 onResetPassword: async (userId, newPassword) => {
