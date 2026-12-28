@@ -233,7 +233,7 @@ export function renderDataGuru(target, {
             <section class="cbt-teacher-page">
                 <div class="cbt-teacher-heading">
                     <div>
-                        <button type="button" class="cbt-teacher-back" data-action="back">← Kembali</button>
+                        <button type="button" class="cbt-teacher-back cbt-unified-back" data-action="back"><span aria-hidden="true">←</span> Kembali</button>
                         <h2>Manajemen Data Guru</h2>
                         <p>Kelola identitas, akun, dan mata pelajaran guru SMK Muhammadiyah 3 Wates.</p>
                     </div>
