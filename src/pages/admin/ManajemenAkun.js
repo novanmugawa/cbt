@@ -169,6 +169,7 @@ export const renderManajemenAkun = (target, {
                         ${typeof onUpdate === 'function' ? `<button type="button" data-action="edit" data-id="${escapeHTML(account.id)}">Edit</button>` : ''}
                         ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset</button>` : ''}
                         ${typeof onToggleStatus === 'function' ? `<button type="button" data-action="toggle" data-id="${escapeHTML(account.id)}">${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
+                        ${typeof onDelete === 'function' ? `<button type="button" data-action="delete" data-id="${escapeHTML(account.id)}">Hapus Permanen</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -505,6 +506,38 @@ export const renderManajemenAkun = (target, {
             return;
         }
 
+        if (action === 'delete') {
+            if (typeof onDelete !== 'function') return;
+            if (account.is_active) {
+                window.alert('Nonaktifkan akun terlebih dahulu sebelum menghapus permanen.');
+                return;
+            }
+            const confirmed = window.confirm(
+                `PERINGATAN: Akun ${account.full_name} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan. Riwayat yang masih terkait akan membuat penghapusan ditolak. Lanjutkan?`
+            );
+            if (!confirmed) return;
+            button.disabled = true;
+            button.textContent = 'Menghapus...';
+            try {
+                const result = await onDelete(account.id);
+                if (result === false || result?.success === false) {
+                    throw new Error(result?.message || 'Penghapusan akun gagal.');
+                }
+                if (typeof onRefresh === 'function') {
+                    const refreshed = await onRefresh();
+                    if (Array.isArray(refreshed)) accountList = refreshed.map(normalizeAccount);
+                }
+                renderStats();
+                renderTable();
+                window.alert(result?.message || 'Akun berhasil dihapus permanen.');
+            } catch (error) {
+                window.alert(error.message || 'Terjadi kesalahan saat menghapus akun.');
+                button.disabled = false;
+                button.textContent = 'Hapus Permanen';
+            }
+            return;
+        }
+
         if (action === 'reset') {
             if (typeof onResetPassword !== 'function') return;
             const newPassword = window.prompt(`Masukkan password baru untuk ${account.full_name} (minimal 8 karakter):`);
@@ -546,7 +579,7 @@ export const renderManajemenAkun = (target, {
                 <div>
                     <span class="cbt-account-eyebrow">ADMINISTRATOR</span>
                     <h2>Manajemen Akun</h2>
-                    <p>Kelola akses Admin, Guru, Proktor, dan Peserta CBT ASTS.</p>
+                    <p>Kelola akun petugas Admin, Guru, dan Proktor CBT ASTS.</p>
                 </div>
                 <div class="cbt-account-header-actions">
                     <button type="button" class="cbt-account-back">Kembali</button>
@@ -580,7 +613,7 @@ export const renderManajemenAkun = (target, {
                         <option value="admin">Administrator</option>
                         <option value="teacher">Guru</option>
                         <option value="proctor">Proktor</option>
-                        <option value="student">Peserta</option>
+                        
                     </select>
 
                     <select class="cbt-account-status-filter">
