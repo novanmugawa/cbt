@@ -62,7 +62,10 @@ export function renderRekapHasilAdmin(target, {
     const avg = scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : null;
     const classes = [...new Set(rows.map(r => r.class_name || 'Tanpa kelas'))].sort((a,b)=>a.localeCompare(b,'id'));
     const exam = exams.find(x => String(x.id) === String(selectedExamId));
-    const examOptions = exams.map(x => '<option value="'+esc(x.id)+'" '+(String(x.id)===String(selectedExamId)?'selected':'')+'>'+esc(x.title || x.name || 'Ujian')+'</option>').join('');
+    const examOptions = exams.map(x => {
+      const label = [x.title || x.name || 'Ujian', x.subject_name, x.academic_year_name, x.semester, x.status === 'archived' ? 'Diarsipkan' : ''].filter(Boolean).join(' · ');
+      return '<option value="'+esc(x.id)+'" '+(String(x.id)===String(selectedExamId)?'selected':'')+'>'+esc(label)+'</option>';
+    }).join('');
     const classOptions = classes.map(x => '<option value="'+esc(x)+'" '+(x===classFilter?'selected':'')+'>'+esc(x)+'</option>').join('');
     const table = data.length ? data.map((r,i) => {
       const finalReady = r.essay_grading_status === 'Selesai';
