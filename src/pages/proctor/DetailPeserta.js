@@ -236,6 +236,12 @@ const renderDetail = () => {
                         data-action="violations" type="button">
                         Lihat Pelanggaran
                     </button>
+                    ${participant.status === 'locked' ? `
+                        <button class="cbt-detail-button primary"
+                            data-action="recover" type="button">
+                            Buka Kembali Sesi
+                        </button>
+                    ` : ''}
                 </div>
             </section>
 
@@ -420,6 +426,18 @@ const attachEvents = () => {
                     target.querySelector('#cbt-detail-violations')
                         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
+
+                if (action === 'recover' && detailState.participant?.session_id) {
+                    const note = window.prompt('Catatan pemeriksaan proktor (opsional):', 'Peserta telah diperiksa dan diizinkan melanjutkan ujian.');
+                    if (note === null) return;
+                    const confirmed = window.confirm(
+                        'Buka kembali sesi peserta? Jumlah pelanggaran akan direset menjadi 0. Jawaban dan batas waktu ujian tetap dipertahankan.'
+                    );
+                    if (!confirmed) return;
+                    button.disabled = true;
+                    button.textContent = 'Memulihkan...';
+                    await detailState.onRecover?.(detailState.participant.session_id, note);
+                }
             } catch (error) {
                 console.error('Detail peserta error:', error);
             }
@@ -451,7 +469,8 @@ export function renderDetailPeserta(target, {
     answers = [],
     loading = false,
     onBack,
-    onRefresh
+    onRefresh,
+    onRecover
 } = {}) {
     const element = typeof target === 'string'
         ? document.querySelector(target)
@@ -469,7 +488,8 @@ export function renderDetailPeserta(target, {
         answers,
         loading,
         onBack,
-        onRefresh
+        onRefresh,
+        onRecover
     };
 
     renderDetail();
