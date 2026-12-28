@@ -224,8 +224,8 @@ export function renderDataMapel(target, {
 
                 <div class="cbt-subject-heading">
                     <div>
-                        <button type="button" class="cbt-subject-back"
-                            data-action="back">← Kembali</button>
+                        <button type="button" class="cbt-subject-back cbt-unified-back"
+                            data-action="back"><span aria-hidden="true">←</span> Kembali</button>
                         <h2>Manajemen Mata Pelajaran</h2>
                         <p>Kelola daftar mata pelajaran untuk pelaksanaan ASTS.</p>
                     </div>
