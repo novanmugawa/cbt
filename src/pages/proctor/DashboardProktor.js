@@ -180,6 +180,10 @@ const renderDashboard = () => {
                         data-action="monitoring" type="button">
                         Pantau Peserta →
                     </button>
+                    <button class="cbt-proctor-button secondary"
+                        data-action="logout" type="button">
+                        Keluar
+                    </button>
                 </div>
             </div>
 
@@ -387,6 +391,13 @@ const attachEvents = () => {
                 switch (action) {
                     case 'refresh':
                         await dashboardState.onRefresh?.();
+                        break;
+                    case 'logout':
+                        if (typeof dashboardState.onLogout === 'function') {
+                            if (window.confirm('Apakah Anda yakin ingin keluar dari akun proktor?')) {
+                                await dashboardState.onLogout();
+                            }
+                        }
                         break;
                     case 'monitoring':
                         dashboardState.onNavigate?.('monitoring-peserta');
