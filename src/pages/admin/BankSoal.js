@@ -414,7 +414,7 @@ export function renderBankSoal(target, {
             <section class="cbt-question-page">
                 <div class="cbt-question-heading">
                     <div>
-                        <button type="button" class="cbt-question-back" data-action="back">← Kembali</button>
+                        <button type="button" class="cbt-question-back cbt-unified-back" data-action="back"><span aria-hidden="true">←</span> Kembali</button>
                         <h2>Bank Soal</h2>
                         <p>Kelola soal pilihan ganda dan esai untuk ujian ASTS.</p>
                     </div>
