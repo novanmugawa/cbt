@@ -52,7 +52,7 @@ export const renderPerpindahanSemester = (target, {
                     </div>
                     <div id="cbt-period-message" aria-live="polite" style="margin:14px 0"></div>
                     <div class="login-options">
-                        <button type="button" id="cbt-period-back" class="btn btn-secondary">Kembali</button>
+                        <button type="button" id="cbt-period-back" class="cbt-unified-back">Kembali</button>
                         <button type="submit" id="cbt-period-submit" class="btn btn-primary">Pindah Semester</button>
                     </div>
                 </form>
