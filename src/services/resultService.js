@@ -346,3 +346,43 @@ export async function getEssayGradingStatus(sessionId) {
         finalizedAt: result.finalized_at
     };
 }
+
+
+/**
+ * Rekap hasil satu ujian untuk Admin.
+ * Sumbernya view read-only v_export_exam_results yang sudah disediakan
+ * migrasi 028; semua aturan RLS view tetap berlaku.
+ */
+export async function getAdminExamResults(examId) {
+    if (!examId) throw new Error('Pilih ujian terlebih dahulu.');
+    const supabase = getSupabase();
+    const { data, error } = await supabase
+        .from('v_export_exam_results')
+        .select(`
+            row_number,
+            exam_id,
+            exam_title,
+            student_number,
+            student_name,
+            class_name,
+            grade_level,
+            mcq_score,
+            essay_score,
+            total_score,
+            max_score,
+            score_percentage,
+            essay_grading_status,
+            submission_type,
+            finalized_at,
+            session_status
+        `)
+        .eq('exam_id', examId)
+        .order('class_name', { ascending: true, nullsFirst: false })
+        .order('student_name', { ascending: true })
+        .limit(1000);
+
+    if (error) {
+        throw new Error(error.message || 'Gagal mengambil rekap hasil ujian Admin.');
+    }
+    return data || [];
+}
