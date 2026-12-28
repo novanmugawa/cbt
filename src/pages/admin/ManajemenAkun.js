@@ -197,14 +197,9 @@ export const renderManajemenAkun = (target, {
                     <span>Kelas: ${escapeHTML(account.class_name || '-')}</span>
                 </div>
                 <div class="cbt-account-actions">
-                    <button type="button" data-action="edit"
-                        data-id="${escapeHTML(account.id)}">Edit</button>
-                    <button type="button" data-action="reset"
-                        data-id="${escapeHTML(account.id)}">Reset</button>
-                    <button type="button" data-action="toggle"
-                        data-id="${escapeHTML(account.id)}">
-                        ${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                    </button>
+                    ${typeof onUpdate === 'function' ? `<button type="button" data-action="edit" data-id="${escapeHTML(account.id)}">Edit</button>` : ''}
+                    ${typeof onResetPassword === 'function' ? `<button type="button" data-action="reset" data-id="${escapeHTML(account.id)}">Reset Password</button>` : ''}
+                    ${typeof onToggleStatus === 'function' ? `<button type="button" data-action="toggle" data-id="${escapeHTML(account.id)}">${account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
                 </div>
             </article>
         `).join('');
@@ -511,28 +506,36 @@ export const renderManajemenAkun = (target, {
         }
 
         if (action === 'reset') {
-            if (!window.confirm(
-                `Kirim permintaan reset password untuk ${account.full_name}?`
-            )) return;
-
-            if (typeof onResetPassword !== 'function') {
-                window.alert('Fungsi reset password belum dihubungkan ke backend.');
+            if (typeof onResetPassword !== 'function') return;
+            const newPassword = window.prompt(`Masukkan password baru untuk ${account.full_name} (minimal 8 karakter):`);
+            if (newPassword === null) return;
+            if (newPassword.length < 8 || newPassword.length > 72) {
+                window.alert('Password harus 8–72 karakter.');
                 return;
             }
+            const confirmPassword = window.prompt('Ulangi password baru untuk konfirmasi:');
+            if (confirmPassword === null) return;
+            if (newPassword !== confirmPassword) {
+                window.alert('Konfirmasi password tidak sama. Reset dibatalkan.');
+                return;
+            }
+            if (!window.confirm(`Reset password akun ${account.full_name} sekarang?`)) return;
 
+            button.disabled = true;
+            button.textContent = 'Memproses...';
             try {
-                const result = await onResetPassword(account.id);
+                const result = await onResetPassword(account.id, newPassword);
 
                 if (result === false || result?.success === false) {
                     throw new Error(result?.message || 'Reset password gagal.');
                 }
 
-                window.alert(
-                    result?.message ||
-                    'Permintaan reset password berhasil diproses oleh backend.'
-                );
+                window.alert(result?.message || 'Password akun berhasil diperbarui.');
             } catch (error) {
                 window.alert(error.message || 'Terjadi kesalahan saat reset password.');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Reset Password';
             }
         }
     };
