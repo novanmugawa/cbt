@@ -54,12 +54,13 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
     target.querySelector("#room-active").textContent = roomNum(state.rooms.filter(r=>r.is_active).length);
     target.querySelector("#room-placed").textContent = roomNum(state.students.filter(s=>s.room_id).length);
     target.querySelector("#room-unplaced").textContent = roomNum(state.students.filter(s=>!s.room_id).length);
-    const actionButtonStyle = "display:flex!important;align-items:center;justify-content:center;width:100%;box-sizing:border-box;margin:0!important;min-height:40px;padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;background:#ffffff;color:#1e293b;font-size:13px;font-weight:700;line-height:1.3;white-space:normal;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.08)";
-    const roomActions = r => `<div class="cbt-class-actions" style="display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;width:160px;min-width:160px;padding:8px 4px">
-      <button type="button" style="${actionButtonStyle};background:#eff6ff;border-color:#60a5fa;color:#1d4ed8" data-action="proctor" data-id="${roomEsc(r.id)}">♙ Kelola Proktor</button>
-      <button type="button" style="${actionButtonStyle}" data-action="edit" data-id="${roomEsc(r.id)}">✎ Edit</button>
-      <button type="button" style="${actionButtonStyle};background:#fff7ed;border-color:#fdba74;color:#9a3412" data-action="status" data-id="${roomEsc(r.id)}">${r.is_active?"Nonaktifkan":"Aktifkan"}</button>
-      <button type="button" style="${actionButtonStyle};background:#fef2f2;border-color:#fca5a5;color:#b91c1c" data-action="delete" data-id="${roomEsc(r.id)}">Hapus</button>
+    const actionButtonStyle = "display:inline-flex!important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;margin:0!important;min-height:34px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06)";
+    const actionIcon = (path) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${path}</svg>`;
+    const roomActions = r => `<div class="cbt-class-actions" style="display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:auto;min-width:0;padding:6px 2px">
+      <button type="button" style="${actionButtonStyle};background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8" data-action="proctor" data-id="${roomEsc(r.id)}">${actionIcon('<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1"/><path d="M16 11a3 3 0 0 0 0-6"/><path d="M18 14a5 5 0 0 1 3 5v1"/>')}<span>Proktor</span></button>
+      <button type="button" style="${actionButtonStyle}" data-action="edit" data-id="${roomEsc(r.id)}">${actionIcon('<path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/>')}<span>Edit</span></button>
+      <button type="button" style="${actionButtonStyle};background:#fff7ed;border-color:#fed7aa;color:#9a3412" data-action="status" data-id="${roomEsc(r.id)}">${actionIcon(r.is_active?'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>':'<path d="M12 2v10"/><path d="M5.6 5.6a9 9 0 1 0 12.8 0"/>')}<span>${r.is_active?"Nonaktifkan":"Aktifkan"}</span></button>
+      <button type="button" style="${actionButtonStyle};background:#fef2f2;border-color:#fecaca;color:#b91c1c" data-action="delete" data-id="${roomEsc(r.id)}">${actionIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>')}<span>Hapus</span></button>
     </div>`;
     rows.innerHTML = state.rooms.length ? state.rooms.map(r => {
       const ps = assignedProctors(r.id);
