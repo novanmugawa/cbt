@@ -323,47 +323,44 @@ export async function getProctorParticipantDetail(sessionId) {
     }
 
     try {
-        // Cari tepat berdasarkan ID sesi dari Monitoring Peserta.
-        // Jangan memuat seluruh sesi lalu mencari di 1.000 baris terbaru.
-        const sessions = await fetchSessions({ sessionId, limit: 1 });
-        const session = sessions[0] || null;
+        // Detail diambil melalui Edge Function agar memakai akses server
+        // sekaligus memvalidasi penugasan ruang Proktor.
+        const client = getClient();
+        const { data: response, error } = await client.functions.invoke(
+            'staff-dashboard-data',
+            { body: { action: 'proctor_participant_detail', session_id: sessionId } }
+        );
 
+        if (error) throw error;
+        if (!response || response.success === false) {
+            throw new Error(response?.message || response?.error?.message || 'Detail sesi peserta gagal dimuat.');
+        }
+
+        const payload = response.session
+            ? response
+            : (response.data || {});
+        const session = payload.session || null;
         if (!session) {
             return {
                 success: false,
-                message: 'Sesi peserta tidak ditemukan.',
+                message: response.message || 'Sesi peserta tidak ditemukan.',
                 data: null
             };
         }
 
         const participant = normalizeSession(session);
-
-        const client = getClient();
-
-        const { data: violations, error: violationError } = await client
-            .from('exam_violations')
-            .select(`
-                id,
-                violation_type,
-                details,
-                occurrence_number,
-                action_taken,
-                occurred_at
-            `)
-            .eq('session_id', sessionId)
-            .order('occurred_at', { ascending: false })
-            .limit(100);
-
-        if (violationError) throw violationError;
-
-        const violationCount = await getViolationCountBySession(sessionId);
+        const violations = (payload.violations || []).map(item => ({
+            ...item,
+            description: item.description || 'Aktivitas tercatat oleh sistem monitoring.',
+            created_at: item.created_at || item.occurred_at || null
+        }));
 
         return {
             success: true,
             data: {
                 ...participant,
-                violation_count: violationCount,
-                violations: violations || [],
+                violation_count: Number(payload.violation_count ?? session.violation_count ?? 0),
+                violations,
                 answers: (session.exam_answers || []).map(answer => ({
                     question_id: answer.question_id,
                     question_type: 'unknown',
