@@ -76,11 +76,11 @@ function buildQuery(filters = {}) {
             occurrence_number,
             action_taken,
             occurred_at,
-            exam_sessions!inner (
+            exam_sessions (
                 id,
                 student_id,
                 exam_id,
-                students!inner (
+                students (
                     id,
                     student_number,
                     class_id,
@@ -92,7 +92,7 @@ function buildQuery(filters = {}) {
                         name
                     )
                 ),
-                exams!inner (
+                exams (
                     id,
                     title,
                     subject_id,
