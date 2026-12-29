@@ -428,15 +428,31 @@ const attachEvents = () => {
                 }
 
                 if (action === 'recover' && detailState.participant?.session_id) {
-                    const note = window.prompt('Catatan pemeriksaan proktor (opsional):', 'Peserta telah diperiksa dan diizinkan melanjutkan ujian.');
+                    const deadline = detailState.participant.deadline_at ? new Date(detailState.participant.deadline_at).getTime() : 0;
+                    const deadlineExpired = !deadline || deadline <= Date.now();
+                    let extensionMinutes = 0;
+                    if (deadlineExpired) {
+                        const rawMinutes = window.prompt('Waktu ujian telah habis. Masukkan waktu tambahan (1–120 menit):', '15');
+                        if (rawMinutes === null) return;
+                        extensionMinutes = Number(rawMinutes);
+                        if (!Number.isInteger(extensionMinutes) || extensionMinutes < 1 || extensionMinutes > 120) {
+                            window.alert('Waktu tambahan harus berupa bilangan bulat antara 1 sampai 120 menit.');
+                            return;
+                        }
+                    }
+                    const note = window.prompt('Catatan pemeriksaan proktor (wajib):', 'Peserta telah diperiksa dan diizinkan melanjutkan ujian.');
                     if (note === null) return;
+                    if (!note.trim()) {
+                        window.alert('Catatan pemeriksaan wajib diisi.');
+                        return;
+                    }
                     const confirmed = window.confirm(
-                        'Buka kembali sesi peserta? Jumlah pelanggaran akan direset menjadi 0. Jawaban dan batas waktu ujian tetap dipertahankan.'
+                        `Pulihkan sesi peserta? ${deadlineExpired ? `Batas waktu baru akan diberikan selama ${extensionMinutes} menit sejak pemulihan.` : 'Batas waktu ujian tetap dipertahankan.'} Riwayat dan jumlah pelanggaran tidak dihapus.`
                     );
                     if (!confirmed) return;
                     button.disabled = true;
                     button.textContent = 'Memulihkan...';
-                    await detailState.onRecover?.(detailState.participant.session_id, note);
+                    await detailState.onRecover?.(detailState.participant.session_id, note, extensionMinutes);
                 }
             } catch (error) {
                 console.error('Detail peserta error:', error);
