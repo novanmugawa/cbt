@@ -433,7 +433,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: eligibleAssignments, error: eligibleError } = await client
       .from("exam_assignments")
-      .select("student_id,exam_id,exams!inner(academic_year_id)")
+      .select("student_id,exam_id,exams!inner(id,title,subject_id,academic_year_id,subjects(name))")
       .in("student_id", roomStudentIds)
       .eq("is_eligible", true)
       .eq("exams.academic_year_id", activePeriod.id);
@@ -488,41 +488,53 @@ Deno.serve(async (req: Request) => {
 
     const heartbeatMap = new Map((heartbeats || []).map((item: any) => [item.session_id, item]));
     const studentMap = new Map((students || []).map((student: any) => [student.id, student]));
-    const participants = (sessions || []).map((session: any) => {
-      const student: any = studentMap.get(session.student_id) || {};
-      const heartbeat: any = heartbeatMap.get(session.id) || {};
-      const seenAt = heartbeat.last_seen_at || session.last_heartbeat_at;
+    const sessionByPair = new Map<string, any>();
+    for (const session of sessions || []) {
+      sessionByPair.set(`${session.exam_id}:${session.student_id}`, session);
+    }
+    const heartbeatMap = new Map((heartbeats || []).map((item: any) => [item.session_id, item]));
+    const studentMap = new Map((students || []).map((student: any) => [student.id, student]));
+
+    // Satu baris untuk setiap pasangan peserta-ujian yang eligible.
+    // Peserta yang belum memulai tetap tampil dengan status "waiting".
+    const participants = (eligibleAssignments || []).map((assignment: any) => {
+      const session: any = sessionByPair.get(`${assignment.exam_id}:${assignment.student_id}`) || null;
+      const student: any = studentMap.get(assignment.student_id) || {};
+      const heartbeat: any = session ? heartbeatMap.get(session.id) || {} : {};
+      const seenAt = heartbeat.last_seen_at || session?.last_heartbeat_at || null;
       const online = Boolean(seenAt && Date.now() - new Date(seenAt).getTime() <= 60000);
+      const assignedExam: any = assignment.exams || {};
       return {
-        student_id: session.student_id,
-        session_id: session.id,
+        student_id: assignment.student_id,
+        session_id: session?.id || null,
+        exam_id: assignment.exam_id,
         student_name: student.profiles?.full_name || "",
         nis: student.student_number || "",
         class_name: student.classes?.name || "",
-        exam_title: session.exams?.title || "",
-        subject_name: session.exams?.subjects?.name || "",
-        status: session.status,
-        connection_status: online ? "online" : "offline",
+        exam_title: session?.exams?.title || assignedExam.title || "",
+        subject_name: session?.exams?.subjects?.name || assignedExam.subjects?.name || "",
+        status: session?.status || "waiting",
+        connection_status: session ? (online ? "online" : "offline") : "unknown",
         progress: 0,
         answered_questions: 0,
         total_questions: 0,
-        violation_count: session.violation_count || 0,
-        last_seen: seenAt || null,
+        violation_count: session?.violation_count || 0,
+        last_seen: seenAt,
       };
     });
 
     const activeParticipants = participants.filter((p: any) => p.status === "started").length;
     const completedParticipants = participants.filter((p: any) => p.status === "submitted" || p.status === "auto_submitted").length;
     const disconnectedParticipants = participants.filter((p: any) => p.connection_status === "offline" && p.status === "started").length;
-    const totalViolations = participants.reduce((sum: number, p: any) => sum + p.violation_count, 0);
+    const totalViolations = participants.reduce((sum: number, p: any) => sum + Number(p.violation_count || 0), 0);
 
     return json(successResponse({
       stats: {
-        totalParticipants: studentIds.length,
+        totalParticipants: participants.length,
         activeParticipants,
         completedParticipants,
         disconnectedParticipants,
-        waitingParticipants: Math.max(0, studentIds.length - new Set(participants.map((item: any) => item.student_id)).size),
+        waitingParticipants: participants.filter((item: any) => item.status === "waiting").length,
         totalViolations,
       },
       participants,
