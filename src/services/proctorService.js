@@ -599,7 +599,7 @@ export function startProctorMonitoring(
  * Membuka kembali sesi terkunci melalui Edge Function yang memvalidasi
  * peran dan penugasan ruang proktor di server.
  */
-export async function reopenLockedExamSession(sessionId, note = '') {
+export async function reopenLockedExamSession(sessionId, note = '', extensionMinutes = 0) {
     if (!sessionId) {
         return { success: false, message: 'ID sesi wajib diisi.' };
     }
@@ -608,7 +608,7 @@ export async function reopenLockedExamSession(sessionId, note = '') {
         const client = getClient();
         const { data, error } = await client.functions.invoke(
             'proctor-session-recovery',
-            { body: { session_id: sessionId, note } }
+            { body: { session_id: sessionId, note, extension_minutes: extensionMinutes } }
         );
 
         if (error) throw error;
