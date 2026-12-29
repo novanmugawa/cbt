@@ -28,7 +28,7 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
       <div class="cbt-class-panel">
         <div class="cbt-class-panel-heading"><div><h2>Daftar Ruang</h2><p>Kelola ruang dan penanggung jawab pengawasan.</p></div></div>
         <div class="cbt-class-table-wrap"><table class="cbt-class-table">
-          <thead><tr><th>Nama Ruang</th><th>Lokasi</th><th>Peserta</th><th>Kapasitas</th><th>Proktor</th><th>Status</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Nama Ruang</th><th>Lokasi</th><th>Peserta</th><th>Kapasitas</th><th>Proktor</th><th>Status</th><th style="min-width:460px;width:460px">Aksi</th></tr></thead>
           <tbody id="room-rows"></tbody>
         </table></div>
         <div id="room-mobile-list" class="cbt-class-mobile-list"></div>
@@ -54,9 +54,9 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
     target.querySelector("#room-active").textContent = roomNum(state.rooms.filter(r=>r.is_active).length);
     target.querySelector("#room-placed").textContent = roomNum(state.students.filter(s=>s.room_id).length);
     target.querySelector("#room-unplaced").textContent = roomNum(state.students.filter(s=>!s.room_id).length);
-    const actionButtonStyle = "display:inline-flex!important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;margin:0!important;min-height:34px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06)";
+    const actionButtonStyle = "display:inline-flex!important;flex:0 0 auto!important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;margin:0!important;min-width:max-content;min-height:36px;padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#334155;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap!important;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06)";
     const actionIcon = (path) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${path}</svg>`;
-    const roomActions = r => `<div class="cbt-class-actions" style="display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:auto;min-width:0;padding:6px 2px">
+    const roomActions = r => `<div class="cbt-class-actions" style="display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:max-content!important;min-width:440px;padding:6px 2px">
       <button type="button" style="${actionButtonStyle};background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8" data-action="proctor" data-id="${roomEsc(r.id)}">${actionIcon('<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1"/><path d="M16 11a3 3 0 0 0 0-6"/><path d="M18 14a5 5 0 0 1 3 5v1"/>')}<span>Proktor</span></button>
       <button type="button" style="${actionButtonStyle}" data-action="edit" data-id="${roomEsc(r.id)}">${actionIcon('<path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/>')}<span>Edit</span></button>
       <button type="button" style="${actionButtonStyle};background:#fff7ed;border-color:#fed7aa;color:#9a3412" data-action="status" data-id="${roomEsc(r.id)}">${actionIcon(r.is_active?'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>':'<path d="M12 2v10"/><path d="M5.6 5.6a9 9 0 1 0 12.8 0"/>')}<span>${r.is_active?"Nonaktifkan":"Aktifkan"}</span></button>
@@ -69,7 +69,7 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
         <td>${roomNum(count)}</td><td>${roomNum(r.capacity)}</td>
         <td>${ps.length ? ps.map(p=>roomEsc(p.profiles?.full_name || p.profiles?.username || "Proktor")).join(", ") : '<span style="color:#b45309">Belum ditugaskan</span>'}</td>
         <td><span class="cbt-class-status ${r.is_active?"active":"inactive"}">${r.is_active?"Aktif":"Nonaktif"}</span></td>
-        <td>${roomActions(r)}</td></tr>`;
+        <td style="min-width:460px;width:460px;white-space:nowrap">${roomActions(r)}</td></tr>`;
     }).join("") : '<tr><td colspan="7" class="cbt-class-empty">Belum ada ruang ujian. Klik Tambah Ruang untuk membuat ruang pertama.</td></tr>';
     const mobileList = target.querySelector("#room-mobile-list");
     if (mobileList) mobileList.innerHTML = state.rooms.length ? state.rooms.map(r => {
