@@ -135,6 +135,79 @@ Deno.serve(async (req: Request) => {
     }
 
     const client = getAdminClient();
+    const requestBody = await req.json().catch(() => ({}));
+    if (requestBody?.action === "proctor_participant_detail") {
+      const sessionId = String(requestBody.session_id || "").trim();
+      if (!sessionId) {
+        return json(errorResponse("ID sesi wajib diisi.", 400, "SESSION_ID_REQUIRED"), origin);
+      }
+      if (!["admin", "proctor"].includes(role)) {
+        return json(errorResponse("Akun ini tidak berwenang melihat detail peserta.", 403, "FORBIDDEN"), origin);
+      }
+
+      const { data: session, error: sessionError } = await client
+        .from("exam_sessions")
+        .select(`
+          id,student_id,exam_id,status,started_at,deadline_at,submitted_at,
+          last_heartbeat_at,locked_at,lock_reason,violation_count,
+          students!inner(
+            id,student_number,class_id,room_id,
+            profiles(full_name),classes(id,name,major)
+          ),
+          exams!inner(
+            id,title,subject_id,subjects(id,name)
+          ),
+          exam_question_orders(question_id),
+          exam_answers(question_id,answer_data)
+        `)
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (sessionError) throw sessionError;
+      if (!session) {
+        return json(errorResponse("Sesi peserta tidak ditemukan.", 404, "SESSION_NOT_FOUND"), origin);
+      }
+
+      if (role === "proctor") {
+        const roomId = session.students?.room_id;
+        if (!roomId) {
+          return json(errorResponse("Peserta belum ditempatkan pada ruang ujian.", 403, "ROOM_ACCESS_DENIED"), origin);
+        }
+        const { data: assignment, error: assignmentError } = await client
+          .from("room_proctors")
+          .select("room_id")
+          .eq("proctor_profile_id", auth.user.id)
+          .eq("room_id", roomId)
+          .maybeSingle();
+        if (assignmentError) throw assignmentError;
+        if (!assignment) {
+          return json(errorResponse("Anda tidak ditugaskan pada ruang peserta ini.", 403, "ROOM_ACCESS_DENIED"), origin);
+        }
+      }
+
+      const { data: violationRows, error: violationsError } = await client
+        .from("exam_violations")
+        .select("id,violation_type,details,occurred_at")
+        .eq("session_id", sessionId)
+        .order("occurred_at", { ascending: false })
+        .limit(100);
+      if (violationsError) throw violationsError;
+
+      const violations = (violationRows || []).map((row: any) => ({
+        id: row.id,
+        violation_type: row.violation_type,
+        description: typeof row.details === "string"
+          ? row.details
+          : (row.details?.description || row.details?.message || "Aktivitas tercatat oleh sistem monitoring."),
+        created_at: row.occurred_at,
+      }));
+
+      return json(successResponse({
+        session,
+        violations,
+        violation_count: Number(session.violation_count || 0),
+      }, "Detail sesi peserta berhasil diambil."), origin);
+    }
+
     const now = new Date().toISOString();
     const { data: activePeriod, error: activePeriodError } = await client
       .from("academic_years")
