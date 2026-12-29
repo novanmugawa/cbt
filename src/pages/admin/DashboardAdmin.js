@@ -160,6 +160,11 @@ const adminDashboardActivityItem = (activity) => {
                     ${adminDashboardEscape(readableDescription)}
                 </div>
 
+                <div class="cbt-admin-dashboard-activity-actor">
+                    ${adminDashboardEscape(activity.actor_name || 'Pengguna tidak diketahui')}
+                    ${activity.actor_role ? ` · ${adminDashboardEscape(({ admin: 'Admin', teacher: 'Guru', proctor: 'Proktor', student: 'Peserta' })[activity.actor_role] || activity.actor_role)}` : ''}
+                </div>
+
                 <div class="cbt-admin-dashboard-activity-time">
                     ${adminDashboardDate(activity.created_at || activity.createdAt)}
                 </div>
