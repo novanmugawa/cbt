@@ -948,14 +948,15 @@ async function handleStaffNavigation(page, params = {}) {
         }
         if (page === 'detail-peserta') {
             const sessionId = typeof params === 'string' ? params : params.sessionId;
+            const returnTo = typeof params === 'object' ? params.returnTo : null;
             const result = await getProctorParticipantDetail(sessionId);
             if (!result.success) throw new Error(result.message || 'Detail peserta tidak ditemukan.');
             renderDetailPeserta(pageContainer, {
                 participant: result.data,
                 violations: result.data?.violations || [],
                 answers: result.data?.answers || [],
-                onBack: () => handleStaffNavigation('monitoring-peserta'),
-                onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }),
+                onBack: () => handleStaffNavigation(returnTo || 'monitoring-peserta'),
+                onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId, returnTo }),
                 onRecover: async (targetSessionId, note, extensionMinutes = 0) => {
                     const recovery = await reopenLockedExamSession(targetSessionId, note, extensionMinutes);
                     if (!recovery.success) {
@@ -963,7 +964,7 @@ async function handleStaffNavigation(page, params = {}) {
                         return;
                     }
                     notify(recovery.message || 'Sesi berhasil dibuka kembali.', 'success');
-                    await handleStaffNavigation('detail-peserta', { sessionId: targetSessionId });
+                    await handleStaffNavigation('detail-peserta', { sessionId: targetSessionId, returnTo });
                 }
             });
             return;
@@ -971,7 +972,21 @@ async function handleStaffNavigation(page, params = {}) {
         if (page === 'riwayat-pelanggaran') {
             const result = await getViolations({ limit: 500 });
             if (!result.success) throw new Error(result.message || 'Gagal mengambil riwayat pelanggaran.');
-            renderRiwayatPelanggaran(pageContainer, { violations: result.data || [], onRefresh: () => handleStaffNavigation(page), onBack });
+            renderRiwayatPelanggaran(pageContainer, {
+                violations: result.data || [],
+                onRefresh: () => handleStaffNavigation(page),
+                onBack,
+                onDetail: (item) => {
+                    if (!item?.session_id) {
+                        notify('ID sesi tidak tersedia untuk membuka detail peserta.', 'error');
+                        return;
+                    }
+                    handleStaffNavigation('detail-peserta', {
+                        sessionId: item.session_id,
+                        returnTo: 'riwayat-pelanggaran'
+                    });
+                }
+            });
             return;
         }
         if (page === 'import-soal') {
