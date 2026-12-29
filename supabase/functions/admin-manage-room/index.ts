@@ -120,8 +120,9 @@ Deno.serve(async (req: Request) => {
     return withCors(errorResponse("Operasi tidak dikenal.", 400), origin);
   } catch (error) {
     console.error("admin-manage-room:", error);
-    const code = error?.code;
+    const err = error as { code?: string; message?: string };
+    const code = err?.code;
     const status = code === "23505" ? 409 : code === "23503" ? 409 : 400;
-    return withCors(errorResponse(code === "23505" ? "Nama ruang atau penugasan sudah tersedia." : code === "23503" ? "Data ruang masih digunakan oleh data lain." : error?.message || "Operasi ruang gagal.", status), origin);
+    return withCors(errorResponse(code === "23505" ? "Nama ruang atau penugasan sudah tersedia." : code === "23503" ? "Data ruang masih digunakan oleh data lain." : err?.message || "Operasi ruang gagal.", status), origin);
   }
 });
