@@ -418,7 +418,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: students, error: studentsError } = await client
       .from("students")
-      .select("id,student_number,profiles(full_name),classes(name)")
+      .select("id,student_number,class_id,profiles(full_name),classes(name)")
       .in("room_id", roomIds)
       .eq("is_active", true);
     if (studentsError) throw studentsError;
@@ -507,6 +507,7 @@ Deno.serve(async (req: Request) => {
       return {
         student_id: assignment.student_id,
         session_id: session?.id || null,
+        class_id: student.class_id || null,
         exam_id: assignment.exam_id,
         student_name: student.profiles?.full_name || "",
         nis: student.student_number || "",
