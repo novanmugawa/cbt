@@ -492,8 +492,6 @@ Deno.serve(async (req: Request) => {
     for (const session of sessions || []) {
       sessionByPair.set(`${session.exam_id}:${session.student_id}`, session);
     }
-    const heartbeatMap = new Map((heartbeats || []).map((item: any) => [item.session_id, item]));
-    const studentMap = new Map((students || []).map((student: any) => [student.id, student]));
 
     // Satu baris untuk setiap pasangan peserta-ujian yang eligible.
     // Peserta yang belum memulai tetap tampil dengan status "waiting".
