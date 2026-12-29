@@ -1062,3 +1062,19 @@ export async function switchAcademicPeriod({ name, semester, startsOn = null, en
         };
     }
 }
+
+
+/**
+ * Manajemen ruang ujian: seluruh operasi perubahan divalidasi oleh Edge Function
+ * yang memeriksa sesi Admin aktif dan menggunakan service role hanya di server.
+ */
+export async function getAdminRoomManagementData() {
+    return invokeAdminFunction('admin-manage-room', { action: 'list' });
+}
+
+export async function manageAdminRoom(action, payload = {}) {
+    const allowed = ['create', 'update', 'set_status', 'assign_student', 'unassign_student',
+        'assign_proctor', 'unassign_proctor', 'delete'];
+    if (!allowed.includes(action)) return { success: false, message: 'Operasi ruang tidak valid.' };
+    return invokeAdminFunction('admin-manage-room', { action, ...payload });
+}
