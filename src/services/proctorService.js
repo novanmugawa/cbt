@@ -181,6 +181,12 @@ async function fetchSessions(filters = {}) {
             )
         `);
 
+    // Ambil sesi tertentu secara langsung agar detail tidak bergantung pada
+    // hasil pemindaian 1.000 sesi terbaru (yang bisa tidak memuat sesi lama).
+    if (filters.sessionId) {
+        query = query.eq('id', filters.sessionId);
+    }
+
     if (filters.examId) {
         query = query.eq('exam_id', filters.examId);
     }
@@ -317,11 +323,10 @@ export async function getProctorParticipantDetail(sessionId) {
     }
 
     try {
-        const sessions = await fetchSessions({
-            limit: 1000
-        });
-
-        const session = sessions.find(item => item.id === sessionId);
+        // Cari tepat berdasarkan ID sesi dari Monitoring Peserta.
+        // Jangan memuat seluruh sesi lalu mencari di 1.000 baris terbaru.
+        const sessions = await fetchSessions({ sessionId, limit: 1 });
+        const session = sessions[0] || null;
 
         if (!session) {
             return {
