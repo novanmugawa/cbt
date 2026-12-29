@@ -303,6 +303,9 @@ export async function renderHalamanUjian(
     let examRuntimeStarted = false;
     let heartbeatInFlight = false;
     let serverClockOffsetMs = 0;
+    // Jangan izinkan timer lokal mengirim jawaban sebelum jam server berhasil disinkronkan.
+    // Jam perangkat peserta dapat berbeda dari jam database/server.
+    let hasServerTimeSync = false;
     let fullscreenWasActive = isFullscreen();
     let removeFullscreenListener = null;
 
@@ -1022,6 +1025,7 @@ export async function renderHalamanUjian(
             const serverTimeMs = Date.parse(status?.serverTime || '');
             if (Number.isFinite(serverTimeMs)) {
                 serverClockOffsetMs = serverTimeMs - Date.now();
+                hasServerTimeSync = true;
                 updateTimer();
             }
 
@@ -1049,7 +1053,9 @@ export async function renderHalamanUjian(
         timerElement.classList.toggle('warning', remaining <= 300);
         timerElement.classList.toggle('danger', remaining <= 60);
 
-        if (remaining <= 0 && !isExpired) {
+        // Deadline hanya boleh memicu submit otomatis setelah waktu server diterima.
+        // Sebelum sinkronisasi pertama, jam lokal tidak boleh mengakhiri ujian.
+        if (remaining <= 0 && hasServerTimeSync && !isExpired) {
             isExpired = true;
             setSaveStatus('Waktu ujian telah berakhir', 'error');
             void submitExam(true).catch((error) => {
