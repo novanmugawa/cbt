@@ -167,8 +167,11 @@ Deno.serve(async (req: Request) => {
         return json(errorResponse("Sesi peserta tidak ditemukan.", 404, "SESSION_NOT_FOUND"), origin);
       }
 
+      const studentRecord: any = Array.isArray(session.students) ? session.students[0] : session.students;
+      const examRecord: any = Array.isArray(session.exams) ? session.exams[0] : session.exams;
+
       if (role === "proctor") {
-        const roomId = session.students?.room_id;
+        const roomId = studentRecord?.room_id;
         if (!roomId) {
           return json(errorResponse("Peserta belum ditempatkan pada ruang ujian.", 403, "ROOM_ACCESS_DENIED"), origin);
         }
@@ -183,6 +186,20 @@ Deno.serve(async (req: Request) => {
           return json(errorResponse("Anda tidak ditugaskan pada ruang peserta ini.", 403, "ROOM_ACCESS_DENIED"), origin);
         }
       }
+
+      // Normalisasi relasi PostgREST agar bentuknya konsisten untuk frontend.
+      const normalizedSession = {
+        ...session,
+        students: studentRecord ? {
+          ...studentRecord,
+          profiles: Array.isArray(studentRecord.profiles) ? studentRecord.profiles[0] : studentRecord.profiles,
+          classes: Array.isArray(studentRecord.classes) ? studentRecord.classes[0] : studentRecord.classes,
+        } : {},
+        exams: examRecord ? {
+          ...examRecord,
+          subjects: Array.isArray(examRecord.subjects) ? examRecord.subjects[0] : examRecord.subjects,
+        } : {},
+      };
 
       const { data: violationRows, error: violationsError } = await client
         .from("exam_violations")
@@ -202,7 +219,7 @@ Deno.serve(async (req: Request) => {
       }));
 
       return json(successResponse({
-        session,
+        session: normalizedSession,
         violations,
         violation_count: Number(session.violation_count || 0),
       }, "Detail sesi peserta berhasil diambil."), origin);
