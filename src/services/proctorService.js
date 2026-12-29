@@ -260,6 +260,7 @@ export async function getMonitoringParticipants(filters = {}) {
             student_name: item.student_name || '-',
             nis: item.nis || '',
             class_name: item.class_name || '-',
+            class_id: item.class_id || null,
             exam_id: item.exam_id || null,
             exam_title: item.exam_title || '-',
             subject_name: item.subject_name || '-',
