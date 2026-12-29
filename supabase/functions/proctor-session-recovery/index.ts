@@ -49,11 +49,16 @@ Deno.serve(async (req: Request) => {
       if (assignmentError || !assignment) return respond({ success: false, message: "Anda tidak ditugaskan mengawasi ruang peserta ini." }, 403, origin);
     }
 
+    const extensionMinutes = body.extension_minutes === undefined ? 0 : Number(body.extension_minutes);
+    if (!Number.isInteger(extensionMinutes) || extensionMinutes < 0 || extensionMinutes > 120) {
+      return respond({ success: false, message: "Waktu tambahan harus 0 sampai 120 menit." }, 400, origin);
+    }
     const note = typeof body.note === "string" ? body.note.slice(0, 500) : "";
     const { data, error } = await admin.rpc("proctor_reopen_exam_session", {
       p_session_id: body.session_id,
       p_actor_profile_id: auth.user.id,
       p_note: note,
+      p_extension_minutes: extensionMinutes,
     });
     if (error) {
       console.error("Session recovery RPC:", error);
