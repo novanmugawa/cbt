@@ -273,10 +273,28 @@ Deno.serve(async (req: Request) => {
 
       const { data: activityRows, error: activityError } = await client
         .from("audit_logs")
-        .select("id,action,entity_table,created_at")
+        .select("id,actor_profile_id,action,entity_table,created_at")
         .order("created_at", { ascending: false })
         .limit(10);
       if (activityError) throw activityError;
+
+      const actorIds = [...new Set((activityRows || [])
+        .map((activity: any) => activity.actor_profile_id)
+        .filter(Boolean))];
+      const { data: actorProfiles, error: actorProfilesError } = actorIds.length
+        ? await client.from("profiles")
+          .select("id,full_name,username,role")
+          .in("id", actorIds)
+        : { data: [], error: null };
+      if (actorProfilesError) throw actorProfilesError;
+
+      const actorById = new Map((actorProfiles || []).map((profile: any) => [
+        profile.id,
+        {
+          name: profile.full_name || profile.username || "Pengguna",
+          role: profile.role || "",
+        },
+      ]));
 
       return json(successResponse({
         stats: {
@@ -291,6 +309,9 @@ Deno.serve(async (req: Request) => {
         },
         activities: (activityRows || []).map((activity: any) => ({
           id: activity.id,
+          actor_profile_id: activity.actor_profile_id || null,
+          actor_name: actorById.get(activity.actor_profile_id)?.name || "Pengguna tidak diketahui",
+          actor_role: actorById.get(activity.actor_profile_id)?.role || "",
           action: activity.action,
           entity_table: activity.entity_table || "",
           title: activity.action || "Aktivitas sistem",
