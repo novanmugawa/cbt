@@ -335,10 +335,9 @@ export async function renderHalamanUjian(
             ? savedIndex
             : 0;
 
-        violationCount = Math.max(
-            violationCount,
-            Number(storedSession?.violationCount || 0)
-        );
+        // Penghitung pelanggaran hanya boleh berasal dari sesi terbaru di server.
+        // IndexedDB dapat menyimpan angka lama sebelum Proktor memulihkan sesi.
+        violationCount = Math.max(0, Number(session.violation_count ?? 0));
 
         localSessionRecord = {
             sessionId,
@@ -849,65 +848,42 @@ export async function renderHalamanUjian(
         if (isSessionLocked || isSubmitting || now - lastViolationAt < 1500) return;
 
         lastViolationAt = now;
-        violationCount += 1;
-
-        if (localSessionRecord) {
-            navigationSaveQueue = navigationSaveQueue
-                .then(() => saveExamSession({
-                    ...localSessionRecord,
-                    violationCount
-                }))
-                .catch((error) => {
-                    console.error('Gagal menyimpan jumlah pelanggaran lokal:', error);
-                    setSaveStatus('Jumlah pelanggaran belum tersimpan di perangkat', 'error');
-                });
-        }
-
-        violationDisplay.textContent =
-            `Pelanggaran: ${violationCount}/${violationLimit}`;
-
-        const reachedLimit = violationCount >= violationLimit;
-        setSaveStatus(
-            reachedLimit
-                ? 'Batas pelanggaran tercapai. Sistem sedang mengunci sesi...'
-                : `Pelanggaran ke-${violationCount} tercatat lokal. Jangan keluar dari halaman ujian.`,
-            'error'
-        );
-
-        // Ketika batas tercapai, kunci antarmuka segera. Server tetap menjadi
-        // sumber kebenaran untuk status sesi dan pembukaan kembali oleh proktor.
-        if (reachedLimit) {
-            lockExamUI('Batas maksimum pelanggaran tercapai. Sesi sedang diverifikasi server dan menunggu pemeriksaan proktor.');
-        }
+        // Jangan menaikkan penghitung atau mengunci berdasarkan cache browser.
+        // Server menghitung secara atomik dan mengembalikan angka/status resmi.
+        setSaveStatus('Pelanggaran sedang diverifikasi server...', 'warning');
 
         Promise.resolve()
             .then(() => onViolation({
                 sessionId,
                 reason,
-                count: violationCount,
+                count: violationCount + 1,
                 limit: violationLimit,
                 occurredAt: new Date().toISOString()
             }))
             .then(async (result) => {
                 if (!result?.success) {
-                    const message = result?.message || 'Pelanggaran gagal dikirim ke server.';
+                    const message = result?.message || 'Pelanggaran gagal diverifikasi server.';
                     console.error('Pengiriman pelanggaran ditolak:', message);
-                    setSaveStatus(message, 'error');
-                    if (reachedLimit) {
-                        lockExamUI('Batas pelanggaran tercapai, tetapi server belum dapat dihubungi. Jangan lanjutkan ujian; hubungi proktor.');
-                    }
+                    lockExamUI(`${message} Hubungi proktor sebelum melanjutkan ujian.`);
                     return;
                 }
 
                 const serverResult = result.data || result.result || {};
-                const serverCount = Number(serverResult.violation_count ?? serverResult.occurrence_number);
-                if (Number.isFinite(serverCount) && serverCount >= 0) {
-                    violationCount = serverCount;
-                    violationDisplay.textContent = `Pelanggaran: ${violationCount}/${violationLimit}`;
-                    if (localSessionRecord) {
-                        localSessionRecord.violationCount = violationCount;
-                        await saveExamSession({ ...localSessionRecord, violationCount });
-                    }
+                const serverCount = Number(
+                    serverResult.violation_count ?? serverResult.occurrence_number
+                );
+
+                if (!Number.isFinite(serverCount) || serverCount < 0) {
+                    console.error('Respons pelanggaran tidak memuat penghitung server yang valid:', serverResult);
+                    lockExamUI('Status pelanggaran belum dapat dipastikan oleh server. Hubungi proktor.');
+                    return;
+                }
+
+                violationCount = serverCount;
+                violationDisplay.textContent = `Pelanggaran: ${violationCount}/${violationLimit}`;
+                if (localSessionRecord) {
+                    localSessionRecord.violationCount = violationCount;
+                    await saveExamSession({ ...localSessionRecord, violationCount });
                 }
 
                 if (
@@ -923,19 +899,14 @@ export async function renderHalamanUjian(
                     return;
                 }
 
-                if (!reachedLimit) {
-                    setSaveStatus(
-                        serverResult.message || `Pelanggaran ${violationCount}/${violationLimit} tercatat di server.`,
-                        'warning'
-                    );
-                }
+                setSaveStatus(
+                    serverResult.message || `Pelanggaran ${violationCount}/${violationLimit} tercatat di server.`,
+                    'warning'
+                );
             })
             .catch((error) => {
                 console.error('Pengiriman pelanggaran gagal:', error);
-                setSaveStatus(error?.message || 'Gagal mengirim pelanggaran ke server.', 'error');
-                if (reachedLimit) {
-                    lockExamUI('Batas pelanggaran tercapai, tetapi server belum dapat dihubungi. Jangan lanjutkan ujian; hubungi proktor.');
-                }
+                lockExamUI('Pelanggaran belum dapat diverifikasi server. Koneksi diperiksa dan hubungi proktor sebelum melanjutkan ujian.');
             });
     }
 
@@ -1019,6 +990,20 @@ export async function renderHalamanUjian(
                 online: navigator.onLine,
                 timestamp: new Date().toISOString()
             });
+
+            // Server menjadi sumber kebenaran penghitung. Ini juga menerima reset
+            // yang dilakukan Proktor saat halaman ujian masih terbuka.
+            const serverViolationCount = Number(
+                status?.violationCount ?? status?.violation_count
+            );
+            if (Number.isFinite(serverViolationCount) && serverViolationCount >= 0) {
+                violationCount = serverViolationCount;
+                violationDisplay.textContent = `Pelanggaran: ${violationCount}/${violationLimit}`;
+                if (localSessionRecord) {
+                    localSessionRecord.violationCount = violationCount;
+                    await saveExamSession({ ...localSessionRecord, violationCount });
+                }
+            }
 
             // Sinkronkan jam perangkat dengan waktu server agar perubahan jam
             // komputer peserta tidak menggeser countdown lokal.
