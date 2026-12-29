@@ -405,6 +405,16 @@ export function renderDashboardAdmin(target, options = {}) {
                 </button>
 
                 <button type="button" class="cbt-admin-dashboard-menu-card"
+                    data-action="navigate" data-page="manajemen-ruang">
+                    <span class="cbt-admin-dashboard-menu-icon teal">▦</span>
+                    <span class="cbt-admin-dashboard-menu-text">
+                        <strong>Manajemen Ruang Ujian</strong>
+                        <small>Buat ruang, tempatkan peserta, dan tugaskan Proktor</small>
+                    </span>
+                    <span class="cbt-admin-dashboard-menu-arrow">›</span>
+                </button>
+
+                <button type="button" class="cbt-admin-dashboard-menu-card"
                     data-action="navigate" data-page="data-guru">
                     <span class="cbt-admin-dashboard-menu-icon purple">♧</span>
                     <span class="cbt-admin-dashboard-menu-text">
