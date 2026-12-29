@@ -54,8 +54,8 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
     target.querySelector("#room-active").textContent = roomNum(state.rooms.filter(r=>r.is_active).length);
     target.querySelector("#room-placed").textContent = roomNum(state.students.filter(s=>s.room_id).length);
     target.querySelector("#room-unplaced").textContent = roomNum(state.students.filter(s=>!s.room_id).length);
-    const actionButtonStyle = "display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;background:#ffffff;color:#1e293b;font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.08)";
-    const roomActions = r => `<div class="cbt-class-actions" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:270px;padding:4px 0">
+    const actionButtonStyle = "display:flex!important;align-items:center;justify-content:center;width:100%;box-sizing:border-box;margin:0!important;min-height:40px;padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;background:#ffffff;color:#1e293b;font-size:13px;font-weight:700;line-height:1.3;white-space:normal;text-align:center;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.08)";
+    const roomActions = r => `<div class="cbt-class-actions" style="display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;width:160px;min-width:160px;padding:8px 4px">
       <button type="button" style="${actionButtonStyle};background:#eff6ff;border-color:#60a5fa;color:#1d4ed8" data-action="proctor" data-id="${roomEsc(r.id)}">♙ Kelola Proktor</button>
       <button type="button" style="${actionButtonStyle}" data-action="edit" data-id="${roomEsc(r.id)}">✎ Edit</button>
       <button type="button" style="${actionButtonStyle};background:#fff7ed;border-color:#fdba74;color:#9a3412" data-action="status" data-id="${roomEsc(r.id)}">${r.is_active?"Nonaktifkan":"Aktifkan"}</button>
