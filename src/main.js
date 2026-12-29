@@ -45,7 +45,7 @@ import {
     toggleAdminTeacherStatus, createAdminStaffAccount, getAdminStaffAccounts, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
     saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod,
-    getAdminRoomManagementData, manageAdminRoom
+    getAdminRoomManagementData, manageAdminRoom, getAdminAuditLogs, getAdminAuditProfiles
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -70,6 +70,7 @@ import { renderPengaturanUjian } from './pages/admin/PengaturanUjian.js';
 import { renderPerpindahanSemester } from './pages/admin/PerpindahanSemester.js';
 import { renderArsipSemester } from './pages/shared/ArsipSemester.js';
 import { renderManajemenAkun } from './pages/admin/ManajemenAkun.js';
+import { renderLogAktivitas } from './pages/admin/LogAktivitas.js';
 import { renderDaftarUjian } from './pages/teacher/DaftarUjian.js';
 import { renderKoreksiEsai } from './pages/teacher/KoreksiEsai.js';
 import { renderAnalisisNilai } from './pages/teacher/AnalisisNilai.js';
@@ -534,6 +535,7 @@ const STAFF_PAGE_ROLES = {
     'perpindahan-semester': ['admin'],
     'arsip-semester': ['admin', 'teacher'],
     'manajemen-akun': ['admin'],
+    'log-aktivitas': ['admin'],
     'daftar-ujian': ['teacher'],
     'koreksi-esai': ['teacher'],
     'analisis-nilai': ['teacher'],
@@ -585,6 +587,16 @@ async function handleStaffNavigation(page, params = {}) {
     };
 
     try {
+        if (page === 'log-aktivitas') {
+            const [profileResult] = await Promise.all([getAdminAuditProfiles()]);
+            if (!profileResult.success) throw new Error(profileResult.message || 'Gagal memuat daftar pengguna audit.');
+            renderLogAktivitas(pageContainer, {
+                profiles: profileResult.data || [],
+                onLoad: getAdminAuditLogs,
+                onBack
+            });
+            return;
+        }
         if (page === 'data-siswa') {
             const [result, classResult] = await Promise.all([
                 getAdminStudents({ limit: 200 }),
