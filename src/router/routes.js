@@ -93,6 +93,13 @@ export const ROUTES = {
         roles: ['admin']
     },
 
+    ADMIN_ROOM_MANAGEMENT: {
+        path: '/admin/ruang-ujian',
+        name: 'admin-room-management',
+        title: 'Manajemen Ruang Ujian',
+        roles: ['admin']
+    },
+
     TEACHER_DATA: {
         path: '/admin/guru',
         name: 'teacher-data',
