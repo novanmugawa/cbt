@@ -5,10 +5,12 @@ const dateLabel = value => {
         dateStyle: 'medium', timeStyle: 'short'
     }).format(date);
 };
+let auditPageCleanup = null;
 const roleLabel = role => ({admin:'Administrator',teacher:'Guru',proctor:'Proktor',student:'Peserta'}[role] || role || '-');
 
 export function renderLogAktivitas(target, { profiles = [], onLoad, onBack } = {}) {
     if (!target) return;
+    if (auditPageCleanup) auditPageCleanup();
     let rows = [];
     let page = 0;
     const pageSize = 50;
@@ -30,7 +32,7 @@ export function renderLogAktivitas(target, { profiles = [], onLoad, onBack } = {
         <div class="cbt-audit-notice"><strong>Catatan audit terlindungi.</strong> Data hanya dapat dibaca Admin dan tidak menyediakan fungsi ubah atau hapus.</div>
         <form class="cbt-audit-filters" id="audit-filter-form">
           <label>Pencarian
-            <input name="search" placeholder="Cari aktivitas atau tabel..." />
+            <input name="search" placeholder="Cari jenis aktivitas..." />
           </label>
           <label>Peran
             <select name="role">
@@ -111,7 +113,7 @@ export function renderLogAktivitas(target, { profiles = [], onLoad, onBack } = {
         page = 0;
         load();
     });
-    target.addEventListener('click', event => {
+    const clickHandler = event => {
         const button = event.target.closest('[data-action], [data-detail]');
         if (!button) return;
         if (button.dataset.action === 'back') onBack?.();
@@ -128,6 +130,8 @@ export function renderLogAktivitas(target, { profiles = [], onLoad, onBack } = {
             }
         }
         if (button.dataset.action === 'close-detail') detail.hidden = true;
-    });
+    };
+    target.addEventListener('click', clickHandler);
+    auditPageCleanup = () => target.removeEventListener('click', clickHandler);
     load();
 }
