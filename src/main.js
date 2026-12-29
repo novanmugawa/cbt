@@ -956,8 +956,8 @@ async function handleStaffNavigation(page, params = {}) {
                 answers: result.data?.answers || [],
                 onBack: () => handleStaffNavigation('monitoring-peserta'),
                 onRefresh: () => handleStaffNavigation('detail-peserta', { sessionId }),
-                onRecover: async (targetSessionId, note) => {
-                    const recovery = await reopenLockedExamSession(targetSessionId, note);
+                onRecover: async (targetSessionId, note, extensionMinutes = 0) => {
+                    const recovery = await reopenLockedExamSession(targetSessionId, note, extensionMinutes);
                     if (!recovery.success) {
                         notify(recovery.message || 'Sesi gagal dibuka kembali.', 'error');
                         return;
