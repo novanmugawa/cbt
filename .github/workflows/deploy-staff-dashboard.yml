@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - audit/fix-migrations-001-080
+      - feature/semester-transition
     paths:
       - "supabase/functions/staff-dashboard-data/**"
       - "supabase/functions/_shared/**"
