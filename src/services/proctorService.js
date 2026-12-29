@@ -226,12 +226,65 @@ async function fetchSessions(filters = {}) {
  */
 export async function getMonitoringParticipants(filters = {}) {
     try {
-        const sessions = await fetchSessions({
-            ...filters,
-            limit: filters.limit || 500
-        });
+        const client = getClient();
+        const { data: response, error } = await client.functions.invoke(
+            'staff-dashboard-data',
+            { body: { action: 'proctor_monitoring' } }
+        );
 
-        const participants = sessions.map(normalizeSession);
+        if (error) throw error;
+        if (!response || response.success === false) {
+            throw new Error(response?.message || 'Server tidak memberikan data monitoring.');
+        }
+
+        const source = Array.isArray(response.participants)
+            ? response.participants
+            : Array.isArray(response.data?.participants)
+                ? response.data.participants
+                : [];
+
+        const statusMap = {
+            started: 'active',
+            submitted: 'completed',
+            auto_submitted: 'completed',
+            expired: 'completed',
+            locked: 'locked',
+            cancelled: 'cancelled',
+            waiting: 'waiting'
+        };
+
+        let participants = source.map((item) => ({
+            id: item.session_id || item.student_id,
+            session_id: item.session_id || null,
+            student_id: item.student_id || null,
+            student_name: item.student_name || '-',
+            nis: item.nis || '',
+            class_name: item.class_name || '-',
+            exam_id: item.exam_id || null,
+            exam_title: item.exam_title || '-',
+            subject_name: item.subject_name || '-',
+            status: statusMap[item.status] || item.status || 'unknown',
+            raw_status: item.status || 'unknown',
+            connection_status: item.connection_status || 'unknown',
+            last_seen: item.last_seen || null,
+            started_at: item.started_at || null,
+            deadline_at: item.deadline_at || null,
+            remaining_seconds: Number(item.remaining_seconds || 0),
+            total_questions: Number(item.total_questions || 0),
+            answered_questions: Number(item.answered_questions || 0),
+            progress: Number(item.progress || 0),
+            violation_count: Number(item.violation_count || 0)
+        }));
+
+        if (filters.examId) participants = participants.filter(item => item.exam_id === filters.examId);
+        if (filters.classId) participants = participants.filter(item => item.class_id === filters.classId);
+        if (filters.studentId) participants = participants.filter(item => item.student_id === filters.studentId);
+        if (filters.status) participants = participants.filter(item =>
+            item.status === filters.status ||
+            item.raw_status === filters.status
+        );
+
+        participants = participants.slice(0, Math.min(Math.max(Number(filters.limit) || 500, 1), 1000));
 
         return {
             success: true,
