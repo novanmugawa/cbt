@@ -54,6 +54,12 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
     target.querySelector("#room-active").textContent = roomNum(state.rooms.filter(r=>r.is_active).length);
     target.querySelector("#room-placed").textContent = roomNum(state.students.filter(s=>s.room_id).length);
     target.querySelector("#room-unplaced").textContent = roomNum(state.students.filter(s=>!s.room_id).length);
+    const roomActions = r => `<div class="cbt-class-actions" style="display:flex;flex-wrap:wrap;gap:6px;min-width:250px">
+      <button type="button" class="cbt-class-btn secondary" style="padding:7px 10px;font-size:12px" data-action="proctor" data-id="${roomEsc(r.id)}">♙ Kelola Proktor</button>
+      <button type="button" class="cbt-class-btn secondary" style="padding:7px 10px;font-size:12px" data-action="edit" data-id="${roomEsc(r.id)}">✎ Edit</button>
+      <button type="button" class="cbt-class-btn secondary" style="padding:7px 10px;font-size:12px" data-action="status" data-id="${roomEsc(r.id)}">${r.is_active?"Nonaktifkan":"Aktifkan"}</button>
+      <button type="button" class="cbt-class-btn secondary" style="padding:7px 10px;font-size:12px" data-action="delete" data-id="${roomEsc(r.id)}">Hapus</button>
+    </div>`;
     rows.innerHTML = state.rooms.length ? state.rooms.map(r => {
       const ps = assignedProctors(r.id);
       const count = roomCount(r.id);
@@ -61,13 +67,20 @@ export function renderManajemenRuang(target, { data, onAction, onBack = () => {}
         <td>${roomNum(count)}</td><td>${roomNum(r.capacity)}</td>
         <td>${ps.length ? ps.map(p=>roomEsc(p.profiles?.full_name || p.profiles?.username || "Proktor")).join(", ") : '<span style="color:#b45309">Belum ditugaskan</span>'}</td>
         <td><span class="cbt-class-status ${r.is_active?"active":"inactive"}">${r.is_active?"Aktif":"Nonaktif"}</span></td>
-        <td><div class="cbt-class-actions">
-          <button data-action="edit" data-id="${roomEsc(r.id)}" title="Edit">✎</button>
-          <button data-action="proctor" data-id="${roomEsc(r.id)}" title="Atur Proktor">♙</button>
-          <button data-action="status" data-id="${roomEsc(r.id)}" title="Ubah status">${r.is_active?"Nonaktifkan":"Aktifkan"}</button>
-          <button data-action="delete" data-id="${roomEsc(r.id)}" title="Hapus">⌫</button>
-        </div></td></tr>`;
+        <td>${roomActions(r)}</td></tr>`;
     }).join("") : '<tr><td colspan="7" class="cbt-class-empty">Belum ada ruang ujian. Klik Tambah Ruang untuk membuat ruang pertama.</td></tr>';
+    const mobileList = target.querySelector("#room-mobile-list");
+    if (mobileList) mobileList.innerHTML = state.rooms.length ? state.rooms.map(r => {
+      const ps = assignedProctors(r.id);
+      return `<article class="cbt-class-panel" style="margin:0 0 12px;padding:14px">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+          <div><strong>${roomEsc(r.name)}</strong><div style="font-size:13px;color:var(--text-muted,#64748b);margin-top:4px">${roomEsc(r.location_note || "Lokasi belum diisi")}</div></div>
+          <span class="cbt-class-status ${r.is_active?"active":"inactive"}">${r.is_active?"Aktif":"Nonaktif"}</span>
+        </div>
+        <div style="font-size:13px;margin:10px 0">Peserta: <strong>${roomNum(roomCount(r.id))}/${roomNum(r.capacity)}</strong><br>Proktor: <strong>${ps.length ? ps.map(p=>roomEsc(p.profiles?.full_name || p.profiles?.username || "Proktor")).join(", ") : "Belum ditugaskan"}</strong></div>
+        ${roomActions(r)}
+      </article>`;
+    }).join("") : '<div class="cbt-class-empty">Belum ada ruang ujian. Klik Tambah Ruang untuk membuat ruang pertama.</div>';
     students.innerHTML = state.students.map(s => `<tr><td><strong>${roomEsc(s.profiles?.full_name || "-")}</strong></td>
       <td>${roomEsc(s.student_number || "-")}</td><td>${roomEsc(s.classes?.name || "-")}</td>
       <td>${roomEsc(state.rooms.find(r=>r.id===s.room_id)?.name || "Belum ditempatkan")}</td>
