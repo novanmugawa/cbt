@@ -119,6 +119,7 @@ function normalizeActivity(activity = {}) {
         description: activity.description || '',
         category: activity.category || activity.entity_table || activity.entity_type || 'general',
         actor_name: activity.actor_name || '',
+        actor_role: activity.actor_role || '',
         created_at: activity.created_at || null,
         status: activity.status || 'info'
     };
