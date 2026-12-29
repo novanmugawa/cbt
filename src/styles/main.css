@@ -7401,8 +7401,15 @@ button.is-loading {
     line-height: 1.5;
 }
 
-.cbt-admin-dashboard-activity-time {
+.cbt-admin-dashboard-activity-actor {
     margin-top: 5px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.cbt-admin-dashboard-activity-time {
+    margin-top: 3px;
     color: #a0aaba;
     font-size: 10px;
 }
