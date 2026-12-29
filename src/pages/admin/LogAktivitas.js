@@ -116,6 +116,7 @@ export function renderLogAktivitas(target, { profiles = [], onLoad, onBack } = {
         if (!button) return;
         if (button.dataset.action === 'back') onBack?.();
         if (button.dataset.action === 'refresh') load();
+        if (button.dataset.action === 'close-detail') detail.hidden = true;
         if (button.dataset.action === 'prev' && page > 0) { page--; load(); }
         if (button.dataset.action === 'next' && (page + 1) * pageSize < total) { page++; load(); }
         if (button.dataset.action === 'reset') { form.reset(); Object.assign(filters,{search:'',role:'all',actor:'all',from:'',to:''}); page=0; load(); }
