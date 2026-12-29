@@ -495,6 +495,16 @@ export function renderDashboardAdmin(target, options = {}) {
                 </button>
 
                 <button type="button" class="cbt-admin-dashboard-menu-card"
+                    data-action="navigate" data-page="log-aktivitas">
+                    <span class="cbt-admin-dashboard-menu-icon blue">▤</span>
+                    <span class="cbt-admin-dashboard-menu-text">
+                        <strong>Log Aktivitas</strong>
+                        <small>Telusuri riwayat tindakan pengguna dan sistem</small>
+                    </span>
+                    <span class="cbt-admin-dashboard-menu-arrow">›</span>
+                </button>
+
+                <button type="button" class="cbt-admin-dashboard-menu-card"
                     data-action="navigate" data-page="manajemen-akun">
                     <span class="cbt-admin-dashboard-menu-icon purple">⚙</span>
                     <span class="cbt-admin-dashboard-menu-text">
