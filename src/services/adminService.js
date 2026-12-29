@@ -1078,3 +1078,49 @@ export async function manageAdminRoom(action, payload = {}) {
     if (!allowed.includes(action)) return { success: false, message: 'Operasi ruang tidak valid.' };
     return invokeAdminFunction('admin-manage-room', { action, ...payload });
 }
+
+
+/**
+ * Mengambil log aktivitas dengan filter dan paginasi untuk Admin.
+ */
+export async function getAdminAuditLogs(filters = {}) {
+    try {
+        const client = getClient();
+        const limit = clampLimit(filters.limit, 50);
+        const offset = Math.max(0, Number(filters.offset) || 0);
+        let query = client.from('audit_logs')
+            .select('id,actor_profile_id,action,entity_table,entity_id,details,created_at', { count: 'exact' })
+            .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1);
+        if (filters.search) query = query.ilike('action', `%${String(filters.search).trim().slice(0, 80)}%`);
+        if (filters.actor && filters.actor !== 'all') query = query.eq('actor_profile_id', filters.actor);
+        if (filters.from) query = query.gte('created_at', `${filters.from}T00:00:00`);
+        if (filters.to) query = query.lte('created_at', `${filters.to}T23:59:59.999`);
+        if (filters.role && filters.role !== 'all') {
+            const { data: matchingProfiles, error: profileError } = await client.from('profiles').select('id').eq('role', filters.role);
+            if (profileError) throw profileError;
+            const ids = (matchingProfiles || []).map(profile => profile.id);
+            if (!ids.length) return { success: true, data: [], count: 0 };
+            query = query.in('actor_profile_id', ids);
+        }
+        const { data, error, count } = await query;
+        if (error) throw error;
+        return { success: true, data: data || [], count: count || 0 };
+    } catch (error) {
+        console.error('getAdminAuditLogs:', error);
+        return { success: false, message: errorMessage(error), data: [], count: 0 };
+    }
+}
+
+/** Daftar profil untuk label/filter log aktivitas Admin. */
+export async function getAdminAuditProfiles() {
+    try {
+        const { data, error } = await getClient().from('profiles')
+            .select('id,full_name,username,role').order('full_name', { ascending: true });
+        if (error) throw error;
+        return { success: true, data: data || [] };
+    } catch (error) {
+        console.error('getAdminAuditProfiles:', error);
+        return { success: false, message: errorMessage(error), data: [] };
+    }
+}
