@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
     if (action === "list") {
       const [rooms, students, proctors, assignments] = await Promise.all([
         db.from("rooms").select("id,name,location_note,capacity,is_active,created_at").order("name"),
-        db.from("students").select("id,profile_id,student_number,class_id,room_id,is_active,profiles:profile_id(full_name),classes:class_id(name)").eq("is_active", true).order("student_number"),
+        db.from("students").select("id,profile_id,student_number,class_id,room_id,is_active,profiles(full_name),classes(name)").eq("is_active", true).order("student_number"),
         db.from("profiles").select("id,full_name,username,is_active").eq("role", "proctor").eq("is_active", true).order("full_name"),
         db.from("room_proctors").select("room_id,proctor_profile_id,profiles:proctor_profile_id(full_name,username)")
       ]);
