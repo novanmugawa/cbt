@@ -219,10 +219,12 @@ const renderParticipantRow = participant => {
                 </span>
             </td>
             <td>
-                <button class="cbt-monitor-detail-button"
-                    data-action="detail"
-                    data-id="${escapeHTML(participant.student_id || participant.session_id || '')}"
-                    type="button">Detail</button>
+                ${participant.session_id ? `
+                    <button class="cbt-monitor-detail-button"
+                        data-action="detail"
+                        data-id="${escapeHTML(participant.session_id)}"
+                        type="button">Detail</button>
+                ` : '<span class="cbt-monitor-muted">Belum mulai</span>'}
             </td>
         </tr>
     `;
@@ -268,10 +270,12 @@ const renderMobileCard = participant => {
                 </div>
             </div>
 
-            <button class="cbt-monitor-detail-button full"
-                data-action="detail"
-                data-id="${escapeHTML(participant.student_id || participant.session_id || '')}"
-                type="button">Lihat Detail Peserta</button>
+            ${participant.session_id ? `
+                <button class="cbt-monitor-detail-button full"
+                    data-action="detail"
+                    data-id="${escapeHTML(participant.session_id)}"
+                    type="button">Lihat Detail Peserta</button>
+            ` : '<div class="cbt-monitor-muted">Peserta belum memulai ujian.</div>'}
         </article>
     `;
 };
