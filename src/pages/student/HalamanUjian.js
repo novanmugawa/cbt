@@ -293,6 +293,8 @@ export async function renderHalamanUjian(
     let isExpired = false;
     let violationCount = Number(session.violation_count || 0);
     let lastViolationAt = 0;
+    let isSessionLocked = false;
+    let violationOverlay = null;
     let saveQueue = Promise.resolve();
     const saveFailures = new Map();
     let timerInterval = null;
@@ -802,10 +804,46 @@ export async function renderHalamanUjian(
         }
     }
 
+    function lockExamUI(message = 'Sesi ujian dikunci. Hubungi proktor.') {
+        if (isSessionLocked) return;
+        isSessionLocked = true;
+
+        setSaveStatus(message, 'error');
+        if (timerInterval) window.clearInterval(timerInterval);
+        if (heartbeatInterval) window.clearInterval(heartbeatInterval);
+
+        target.querySelectorAll('button, input, textarea, select').forEach((element) => {
+            element.disabled = true;
+        });
+
+        if (!violationOverlay) {
+            violationOverlay = document.createElement('div');
+            violationOverlay.className = 'exam-session-locked-overlay';
+            violationOverlay.setAttribute('role', 'alertdialog');
+            violationOverlay.setAttribute('aria-modal', 'true');
+            violationOverlay.setAttribute('aria-labelledby', 'exam-locked-title');
+            violationOverlay.style.cssText = [
+                'position:fixed', 'inset:0', 'z-index:100001',
+                'display:flex', 'align-items:center', 'justify-content:center',
+                'padding:24px', 'background:rgba(15,23,42,.96)',
+                'color:#fff', 'text-align:center'
+            ].join(';');
+            violationOverlay.innerHTML = `
+                <div style="max-width:520px;padding:28px;border:1px solid rgba(255,255,255,.2);border-radius:16px;background:#1e293b">
+                    <div style="font-size:42px;margin-bottom:12px" aria-hidden="true">🔒</div>
+                    <h2 id="exam-locked-title" style="margin:0 0 12px">Sesi Ujian Terkunci</h2>
+                    <p style="line-height:1.6;margin:0">${escapeHTML(message)}</p>
+                    <p style="margin:14px 0 0;color:#cbd5e1">Jawaban yang sudah tersimpan tetap dipertahankan. Minta Proktor memeriksa dan membuka kembali sesi Anda.</p>
+                </div>
+            `;
+            document.body.append(violationOverlay);
+        }
+    }
+
     function recordViolation(reason) {
         const now = Date.now();
 
-        if (now - lastViolationAt < 1500) return;
+        if (isSessionLocked || isSubmitting || now - lastViolationAt < 1500) return;
 
         lastViolationAt = now;
         violationCount += 1;
@@ -825,37 +863,77 @@ export async function renderHalamanUjian(
         violationDisplay.textContent =
             `Pelanggaran: ${violationCount}/${violationLimit}`;
 
-        try {
-            Promise.resolve(onViolation({
+        const reachedLimit = violationCount >= violationLimit;
+        setSaveStatus(
+            reachedLimit
+                ? 'Batas pelanggaran tercapai. Sistem sedang mengunci sesi...'
+                : `Pelanggaran ke-${violationCount} tercatat lokal. Jangan keluar dari halaman ujian.`,
+            'error'
+        );
+
+        // Ketika batas tercapai, kunci antarmuka segera. Server tetap menjadi
+        // sumber kebenaran untuk status sesi dan pembukaan kembali oleh proktor.
+        if (reachedLimit) {
+            lockExamUI('Batas maksimum pelanggaran tercapai. Sesi sedang diverifikasi server dan menunggu pemeriksaan proktor.');
+        }
+
+        Promise.resolve()
+            .then(() => onViolation({
                 sessionId,
                 reason,
                 count: violationCount,
                 limit: violationLimit,
                 occurredAt: new Date().toISOString()
-            })).then((result) => {
-                const serverResult = result?.data || result?.result || {};
-                if (serverResult.status === 'locked' || serverResult.status === 'cancelled' ||
-                    serverResult.action_taken === 'locked' || serverResult.action_taken === 'terminated') {
-                    setSaveStatus('Sesi ujian dikunci oleh sistem. Hubungi proktor.', 'error');
-                    questionCard.querySelectorAll('input, textarea, button').forEach(element => {
-                        element.disabled = true;
-                    });
-                    if (timerInterval) window.clearInterval(timerInterval);
-                    if (heartbeatInterval) window.clearInterval(heartbeatInterval);
+            }))
+            .then(async (result) => {
+                if (!result?.success) {
+                    const message = result?.message || 'Pelanggaran gagal dikirim ke server.';
+                    console.error('Pengiriman pelanggaran ditolak:', message);
+                    setSaveStatus(message, 'error');
+                    if (reachedLimit) {
+                        lockExamUI('Batas pelanggaran tercapai, tetapi server belum dapat dihubungi. Jangan lanjutkan ujian; hubungi proktor.');
+                    }
+                    return;
                 }
-            }).catch((error) => {
-                console.error('Pengiriman pelanggaran gagal:', error);
-            });
-        } catch (error) {
-            console.error('Callback pelanggaran gagal:', error);
-        }
 
-        if (violationCount >= violationLimit) {
-            setSaveStatus(
-                'Batas pelanggaran tercapai. Sesi menunggu tindakan proktor.',
-                'error'
-            );
-        }
+                const serverResult = result.data || result.result || {};
+                const serverCount = Number(serverResult.violation_count ?? serverResult.occurrence_number);
+                if (Number.isFinite(serverCount) && serverCount >= 0) {
+                    violationCount = serverCount;
+                    violationDisplay.textContent = `Pelanggaran: ${violationCount}/${violationLimit}`;
+                    if (localSessionRecord) {
+                        localSessionRecord.violationCount = violationCount;
+                        await saveExamSession({ ...localSessionRecord, violationCount });
+                    }
+                }
+
+                if (
+                    serverResult.status === 'locked' ||
+                    serverResult.status === 'cancelled' ||
+                    serverResult.action_taken === 'locked' ||
+                    serverResult.action_taken === 'terminated'
+                ) {
+                    lockExamUI(
+                        serverResult.message ||
+                        'Batas pelanggaran tercapai. Sesi ujian dikunci oleh sistem. Hubungi proktor.'
+                    );
+                    return;
+                }
+
+                if (!reachedLimit) {
+                    setSaveStatus(
+                        serverResult.message || `Pelanggaran ${violationCount}/${violationLimit} tercatat di server.`,
+                        'warning'
+                    );
+                }
+            })
+            .catch((error) => {
+                console.error('Pengiriman pelanggaran gagal:', error);
+                setSaveStatus(error?.message || 'Gagal mengirim pelanggaran ke server.', 'error');
+                if (reachedLimit) {
+                    lockExamUI('Batas pelanggaran tercapai, tetapi server belum dapat dihubungi. Jangan lanjutkan ujian; hubungi proktor.');
+                }
+            });
     }
 
     function handleVisibilityChange() {
