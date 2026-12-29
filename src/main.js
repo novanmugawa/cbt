@@ -44,7 +44,8 @@ import {
     createAdminTeacher, updateAdminTeacher, deleteAdminTeacher,
     toggleAdminTeacherStatus, createAdminStaffAccount, getAdminStaffAccounts, saveAdminQuestion, deleteAdminQuestion,
     toggleAdminQuestionStatus, importAdminQuestions,
-    saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod
+    saveAdminExam, deleteAdminExam, switchAcademicPeriod, getActiveAcademicPeriod,
+    getAdminRoomManagementData, manageAdminRoom
 } from './services/adminService.js';
 import {
     getTeacherExams, getPendingEssays, getTeacherResults,
@@ -62,6 +63,7 @@ import { renderImportSiswa } from './pages/admin/ImportSiswa.js';
 import { renderImportSoal } from './pages/admin/ImportSoal.js';
 import { renderDataGuru } from './pages/admin/DataGuru.js';
 import { renderDataKelas } from './pages/admin/DataKelas.js';
+import { renderManajemenRuang, destroyManajemenRuang } from './pages/admin/ManajemenRuang.js';
 import { renderDataMapel } from './pages/admin/DataMapel.js';
 import { renderBankSoal } from './pages/admin/BankSoal.js';
 import { renderPengaturanUjian } from './pages/admin/PengaturanUjian.js';
@@ -524,6 +526,7 @@ const STAFF_PAGE_ROLES = {
     'import-siswa': ['admin'],
     'data-guru': ['admin'],
     'data-kelas': ['admin'],
+    'manajemen-ruang': ['admin'],
     'data-mapel': ['admin'],
     'bank-soal': ['admin', 'teacher'],
     'import-soal': ['admin', 'teacher'],
@@ -549,6 +552,7 @@ function staffActionNotice() {
 async function handleStaffNavigation(page, params = {}) {
     // Lepaskan listener modul Data Siswa sebelum mengganti halaman.
     destroyDataSiswa();
+    destroyManajemenRuang();
     if (bankSoalCleanup) {
         bankSoalCleanup.destroy?.();
         bankSoalCleanup = null;
@@ -707,6 +711,39 @@ async function handleStaffNavigation(page, params = {}) {
                 },
                 onRefresh: () => handleStaffNavigation(page),
                 onBack
+            });
+            return;
+        }
+        if (page === 'manajemen-ruang') {
+            const result = await getAdminRoomManagementData();
+            if (!result.success) throw new Error(result.message || 'Gagal memuat manajemen ruang.');
+            const refresh = async () => {
+                const latest = await getAdminRoomManagementData();
+                if (!latest.success) throw new Error(latest.message || 'Gagal memuat ulang data ruang.');
+                renderManajemenRuang(pageContainer, {
+                    data: latest.data || {},
+                    onBack,
+                    onAction: async (action, payload) => {
+                        if (action === 'refresh') return refresh();
+                        const response = await manageAdminRoom(action, payload);
+                        if (!response.success) throw new Error(response.message || 'Operasi ruang gagal.');
+                        notify(response.message || 'Perubahan ruang berhasil disimpan.', 'success');
+                        await refresh();
+                        return response;
+                    }
+                });
+            };
+            renderManajemenRuang(pageContainer, {
+                data: result.data || {},
+                onBack,
+                onAction: async (action, payload) => {
+                    if (action === 'refresh') return refresh();
+                    const response = await manageAdminRoom(action, payload);
+                    if (!response.success) throw new Error(response.message || 'Operasi ruang gagal.');
+                    notify(response.message || 'Perubahan ruang berhasil disimpan.', 'success');
+                    await refresh();
+                    return response;
+                }
             });
             return;
         }
