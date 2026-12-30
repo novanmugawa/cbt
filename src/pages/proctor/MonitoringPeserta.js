@@ -41,13 +41,16 @@ const dateFormat = value => {
 };
 
 const statusMap = {
+    started: { label: 'Mengerjakan', className: 'active' },
     active: { label: 'Mengerjakan', className: 'active' },
     in_progress: { label: 'Mengerjakan', className: 'active' },
+    locked: { label: 'Terkunci', className: 'violation' },
+    submitted: { label: 'Sudah Submit', className: 'completed' },
+    auto_submitted: { label: 'Auto Submit', className: 'completed' },
     completed: { label: 'Selesai', className: 'completed' },
-    submitted: { label: 'Selesai', className: 'completed' },
     disconnected: { label: 'Terputus', className: 'disconnected' },
-    waiting: { label: 'Menunggu', className: 'waiting' },
-    not_started: { label: 'Belum Mulai', className: 'waiting' },
+    waiting: { label: 'Belum Mengerjakan', className: 'waiting' },
+    not_started: { label: 'Belum Mengerjakan', className: 'waiting' },
     violation: { label: 'Pelanggaran', className: 'violation' },
     expired: { label: 'Waktu Habis', className: 'expired' }
 };
@@ -111,7 +114,11 @@ const getFilteredParticipants = () => {
             item.class_name === classFilter;
 
         const matchesStatus = statusFilter === 'all' ||
-            item.status === statusFilter;
+            (statusFilter === 'disconnected'
+                ? item.status === 'disconnected' || item.connection_status === 'offline'
+                : statusFilter === 'waiting'
+                    ? ['waiting', 'not_started'].includes(item.status)
+                    : item.status === statusFilter);
 
         return matchesSearch && matchesClass && matchesStatus;
     });
@@ -121,11 +128,11 @@ const renderSummary = participants => {
     const total = participants.length;
 
     const active = participants.filter(item =>
-        ['active', 'in_progress'].includes(item.status)
+        ['started', 'active', 'in_progress'].includes(item.status)
     ).length;
 
     const completed = participants.filter(item =>
-        ['completed', 'submitted'].includes(item.status)
+        ['completed', 'submitted', 'auto_submitted'].includes(item.status)
     ).length;
 
     const disconnected = participants.filter(item =>
@@ -336,10 +343,12 @@ const renderPage = () => {
 
                     <select id="cbt-monitor-status">
                         <option value="all">Semua Status</option>
-                        <option value="active" ${monitoringState.statusFilter === 'active' ? 'selected' : ''}>Mengerjakan</option>
-                        <option value="completed" ${monitoringState.statusFilter === 'completed' ? 'selected' : ''}>Selesai</option>
+                        <option value="started" ${monitoringState.statusFilter === 'started' ? 'selected' : ''}>Mengerjakan</option>
+                        <option value="locked" ${monitoringState.statusFilter === 'locked' ? 'selected' : ''}>Terkunci</option>
+                        <option value="submitted" ${monitoringState.statusFilter === 'submitted' ? 'selected' : ''}>Sudah Submit</option>
+                        <option value="auto_submitted" ${monitoringState.statusFilter === 'auto_submitted' ? 'selected' : ''}>Auto Submit</option>
                         <option value="disconnected" ${monitoringState.statusFilter === 'disconnected' ? 'selected' : ''}>Terputus</option>
-                        <option value="waiting" ${monitoringState.statusFilter === 'waiting' ? 'selected' : ''}>Menunggu</option>
+                        <option value="waiting" ${monitoringState.statusFilter === 'waiting' ? 'selected' : ''}>Belum Mengerjakan</option>
                     </select>
                 </div>
 
