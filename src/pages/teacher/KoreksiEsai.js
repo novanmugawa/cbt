@@ -646,12 +646,10 @@ export function renderKoreksiEsai(target, {
 
             try {
                 await onSave({
-                    id: item.id,
-                    session_id: item.session_id,
-                    question_id: item.question_id,
+                    answerId: item.id,
                     score,
-                    feedback: savedFeedback,
-                    grading_status: 'graded'
+                    maxPoints,
+                    feedback: savedFeedback
                 });
 
                 const index = essayData.findIndex(
