@@ -360,6 +360,8 @@ export async function getProctorParticipantDetail(sessionId) {
             data: {
                 ...participant,
                 violation_count: Number(payload.violation_count ?? session.violation_count ?? 0),
+                total_violation_history_count: Number(payload.total_violation_history_count ?? violations.length),
+                recovery_count: Number(payload.recovery_count ?? 0),
                 violations,
                 answers: (session.exam_answers || []).map(answer => ({
                     question_id: answer.question_id,
