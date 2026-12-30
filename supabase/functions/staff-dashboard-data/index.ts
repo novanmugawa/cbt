@@ -201,13 +201,21 @@ Deno.serve(async (req: Request) => {
         } : {},
       };
 
-      const { data: violationRows, error: violationsError } = await client
+      const { data: violationRows, error: violationsError, count: totalViolationHistoryCount } = await client
         .from("exam_violations")
-        .select("id,violation_type,details,occurred_at")
+        .select("id,violation_type,details,occurred_at", { count: "exact" })
         .eq("session_id", sessionId)
         .order("occurred_at", { ascending: false })
         .limit(100);
       if (violationsError) throw violationsError;
+
+      const { count: recoveryCount, error: recoveryError } = await client
+        .from("audit_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("entity_table", "exam_sessions")
+        .eq("entity_id", sessionId)
+        .eq("action", "proctor_reopen_exam_session");
+      if (recoveryError) throw recoveryError;
 
       const violations = (violationRows || []).map((row: any) => ({
         id: row.id,
@@ -221,7 +229,9 @@ Deno.serve(async (req: Request) => {
       return json(successResponse({
         session: normalizedSession,
         violations,
-        violation_count: Number(session.violation_count || 0),
+        violation_count: Number(session.violation_count ?? 0),
+        total_violation_history_count: Number(totalViolationHistoryCount ?? violationRows?.length ?? 0),
+        recovery_count: Number(recoveryCount ?? 0),
       }, "Detail sesi peserta berhasil diambil."), origin);
     }
 
