@@ -209,13 +209,16 @@ Deno.serve(async (req: Request) => {
         .limit(100);
       if (violationsError) throw violationsError;
 
-      const { count: recoveryCount, error: recoveryError } = await client
+      // Ambil baris audit secara langsung agar jumlah pemulihan tidak bergantung
+      // pada header COUNT dari respons HEAD/PostgREST.
+      const { data: recoveryRows, error: recoveryError } = await client
         .from("audit_logs")
-        .select("id", { count: "exact", head: true })
+        .select("id")
         .eq("entity_table", "exam_sessions")
         .eq("entity_id", sessionId)
         .eq("action", "proctor_reopen_exam_session");
       if (recoveryError) throw recoveryError;
+      const recoveryCount = recoveryRows?.length ?? 0;
 
       const violations = (violationRows || []).map((row: any) => ({
         id: row.id,
