@@ -446,7 +446,9 @@ Deno.serve(async (req: Request) => {
         const exam = session.exams || {};
         const percentage = Number(row.max_score) > 0
           ? Number(((Number(row.total_score || 0) / Number(row.max_score)) * 100).toFixed(2))
-          : 0;
+          : null;
+        const essayGraded = row.essay_graded === true;
+        const finalScore = essayGraded ? percentage : null;
         return {
           id: row.session_id,
           session_id: row.session_id,
@@ -459,18 +461,24 @@ Deno.serve(async (req: Request) => {
           subject_id: exam.subject_id || null,
           subject_name: exam.subjects?.name || "",
           mcq_score: Number(row.mcq_score || 0),
-          essay_score: Number(row.essay_score || 0),
-          final_score: Number(row.total_score || 0),
+          essay_score: essayGraded ? Number(row.essay_score || 0) : null,
+          final_score: finalScore,
           total_score: Number(row.total_score || 0),
+          raw_total_score: Number(row.total_score || 0),
           max_score: Number(row.max_score || 0),
-          score_percentage: percentage,
-          essay_graded: row.essay_graded === true,
-          status: row.essay_graded ? "graded" : "submitted",
+          score_percentage: finalScore,
+          essay_graded: essayGraded,
+          status: essayGraded ? "graded" : "submitted",
           submitted_at: session.submitted_at || null,
         };
       });
 
-      const percentages = recentResults.map((row: any) => Number(row.score_percentage || 0));
+      // Statistik ketuntasan hanya memakai nilai final yang sudah lengkap.
+      const percentages = recentResults
+        .map((row: any) => row.score_percentage)
+        .filter((score: unknown): score is number =>
+          typeof score === "number" && Number.isFinite(score)
+        );
       const totalSubmitted = recentResults.length;
       const totalGraded = recentResults.filter((row: any) => row.essay_graded).length;
       const pendingGrading = Math.max(0, totalSubmitted - totalGraded);
@@ -487,11 +495,11 @@ Deno.serve(async (req: Request) => {
         totalSubmitted,
         totalGraded,
         pendingGrading,
-        averageScore: totalSubmitted ? Number((percentages.reduce((sum: number, score: number) => sum + score, 0) / totalSubmitted).toFixed(2)) : 0,
+        averageScore: percentages.length ? Number((percentages.reduce((sum: number, score: number) => sum + score, 0) / percentages.length).toFixed(2)) : 0,
         highestScore: percentages.length ? Math.max(...percentages) : 0,
         lowestScore: percentages.length ? Math.min(...percentages) : 0,
         passed,
-        notPassed: Math.max(0, totalSubmitted - passed),
+        notPassed: percentages.length - passed,
         passingGrade,
         distribution,
         classSummary: [],
