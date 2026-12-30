@@ -183,7 +183,10 @@ const renderDetail = () => {
 
     const answerSummary = renderAnswerSummary(answers);
 
-    const violationCount = Number(participant.violation_count) || violations.length;
+    // Counter aktif berasal langsung dari sesi; nilai 0 tidak boleh diganti jumlah riwayat.
+    const violationCount = Number(participant.violation_count ?? 0);
+    const totalViolationHistory = Number(participant.total_violation_history_count ?? violations.length);
+    const recoveryCount = Number(participant.recovery_count ?? 0);
 
     const remaining = participant.remaining_seconds !== undefined
         ? formatDuration(participant.remaining_seconds)
@@ -263,8 +266,18 @@ const renderDetail = () => {
                 </div>
                 <div class="cbt-detail-stat-card">
                     <span>⚠</span>
-                    <small>Pelanggaran</small>
+                    <small>Pelanggaran Aktif</small>
                     <strong>${violationCount}</strong>
+                </div>
+                <div class="cbt-detail-stat-card">
+                    <span>▤</span>
+                    <small>Total Riwayat</small>
+                    <strong>${totalViolationHistory}</strong>
+                </div>
+                <div class="cbt-detail-stat-card">
+                    <span>↻</span>
+                    <small>Pemulihan Proktor</small>
+                    <strong>${recoveryCount}</strong>
                 </div>
             </div>
 
