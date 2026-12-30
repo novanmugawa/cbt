@@ -130,7 +130,8 @@ export async function getPendingEssays(filters = {}) {
     let essays = data.pending_essays || [];
     if (filters.examId) essays = essays.filter(item => item.exam_id === filters.examId);
     if (filters.classId) essays = essays.filter(item => item.class_id === filters.classId);
-    if (filters.status === 'graded') essays = [];
+    if (filters.status === 'pending') essays = essays.filter(item => !['graded', 'reviewed'].includes(item.grading_status));
+    if (filters.status === 'graded') essays = essays.filter(item => ['graded', 'reviewed'].includes(item.grading_status));
     if (filters.search) {
         const keyword = filters.search.trim().toLocaleLowerCase('id-ID');
         essays = essays.filter(item =>
@@ -405,12 +406,14 @@ export async function getTeacherExamClasses(examId = null) {
  */
 export async function getEssayGradingStatistics(examId = null) {
     const data = await callTeacherFunction(FUNCTIONS.pendingEssays);
-    const pending = (data.pending_essays || []).filter(item => !examId || item.exam_id === examId);
+    const essays = (data.pending_essays || []).filter(item => !examId || item.exam_id === examId);
+    const graded = essays.filter(item => ['graded', 'reviewed'].includes(item.grading_status)).length;
+    const pending = essays.length - graded;
     return {
-        total: pending.length,
-        pending: pending.length,
-        graded: 0,
-        progress: 0
+        total: essays.length,
+        pending,
+        graded,
+        progress: essays.length > 0 ? Math.round((graded / essays.length) * 100) : 0
     };
 }
 
