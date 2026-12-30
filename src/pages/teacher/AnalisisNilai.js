@@ -584,9 +584,11 @@ export function renderAnalisisNilai(target, {
                 'Kelas': item.class_name || '',
                 'Ujian': item.exam_title || '',
                 'Mata Pelajaran': item.subject_name || '',
-                'Nilai Pilihan Ganda': item.mcq_score ?? '',
-                'Nilai Esai': item.essay_score ?? '',
-                'Nilai Akhir': score ?? '',
+                'Poin Pilihan Ganda': item.mcq_score ?? '',
+                'Poin Esai': item.essay_score ?? '',
+                'Total Poin': item.total_score ?? '',
+                'Poin Maksimal': item.max_score ?? '',
+                'Nilai Akhir (0-100)': score ?? '',
                 'Predikat': getGrade(score),
                 'Status': score === null
                     ? 'Belum Final'
