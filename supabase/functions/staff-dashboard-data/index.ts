@@ -430,7 +430,7 @@ Deno.serve(async (req: Request) => {
           .from("exam_results")
           .select("session_id,mcq_score,essay_score,total_score,max_score,essay_graded,finalized_at,exam_sessions!inner(exam_id,status,submitted_at,students!inner(student_number,profiles(full_name),classes(id,name)),exams(title,subject_id,subjects(name)))")
           .in("exam_sessions.exam_id", examIds)
-          .in("exam_sessions.status", ["submitted", "auto_submitted"])
+          .in("exam_sessions.status", ["submitted", "auto_submitted", "expired"])
           .order("finalized_at", { ascending: false, nullsFirst: false })
           .limit(1000);
         if (resultsError) throw resultsError;
@@ -508,7 +508,7 @@ Deno.serve(async (req: Request) => {
         stats: {
           totalExams: exams?.length || 0,
           totalParticipants,
-          pendingEssayGrading: pendingEssays.length,
+          pendingEssayGrading: pendingEssays.filter((item: any) => item.grading_status === "pending").length,
           completedExams,
         },
         subjects,
