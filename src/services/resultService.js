@@ -161,15 +161,16 @@ export async function getMyResultSummary() {
             continue;
         }
 
-        completed++;
-
         if (result.essay_graded) {
             graded++;
+            const maxScore = Number(result.max_score || 0);
+            if (maxScore > 0) {
+                totalScore += (Number(result.total_score || 0) / maxScore) * 100;
+                completed++;
+            }
         } else {
             pendingGrading++;
         }
-
-        totalScore += Number(result.total_score || 0);
     }
 
     return {
@@ -302,10 +303,12 @@ export async function getExamResultStatistics(examId) {
 
         if (!result) continue;
 
-        scores.push(Number(result.total_score || 0));
-
         if (result.essay_graded) {
             graded++;
+            const maxScore = Number(result.max_score || 0);
+            if (maxScore > 0) {
+                scores.push((Number(result.total_score || 0) / maxScore) * 100);
+            }
         } else {
             pendingGrading++;
         }
