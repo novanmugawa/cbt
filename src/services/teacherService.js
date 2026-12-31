@@ -197,8 +197,8 @@ function validateEssayGrade({ score, maxPoints, feedback }) {
         );
     }
 
-    if (feedback && String(feedback).length > 5000) {
-        throw new Error('Catatan koreksi maksimal 5.000 karakter.');
+    if (feedback && String(feedback).length > 3000) {
+        throw new Error('Catatan koreksi maksimal 3.000 karakter.');
     }
 
     return numericScore;
