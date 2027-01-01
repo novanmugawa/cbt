@@ -640,6 +640,9 @@ export function renderAnalisisNilai(target, {
                 break;
 
             case 'print': {
+                // Cegah beberapa instance listener memanggil dialog cetak untuk klik yang sama.
+                if (event.__cbtPrintHandled) break;
+                event.__cbtPrintHandled = true;
                 const cleanup = () => document.body.classList.remove('cbt-analysis-print-mode');
                 document.body.classList.add('cbt-analysis-print-mode');
                 window.addEventListener('afterprint', cleanup, { once: true });
