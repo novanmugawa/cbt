@@ -33,7 +33,7 @@ export function renderRekapHasilAdmin(target, {
 
   const exportCsv = data => {
     if (!data.length) { alert('Tidak ada data hasil untuk diekspor.'); return; }
-    const headers = ['No','NIS','Nama Peserta','Kelas','Ujian','Nilai Pilihan Ganda','Nilai Esai','Nilai Akhir','Status Esai','Status Pengumpulan','Waktu Finalisasi'];
+    const headers = ['No','NIS','Nama Peserta','Kelas','Ujian','Poin Pilihan Ganda','Poin Esai','Total Poin','Poin Maksimal','Nilai Akhir (0-100)','Status Esai','Status Pengumpulan','Waktu Finalisasi'];
     const cell = v => {
       let s = String(v ?? '');
       if (/^[=+@-]/.test(s)) s = "'" + s;
@@ -41,7 +41,7 @@ export function renderRekapHasilAdmin(target, {
     };
     const body = data.map((r,i) => [
       i+1, r.student_number, r.student_name, r.class_name, r.exam_title,
-      r.mcq_score, r.essay_score,
+      r.mcq_score, r.essay_score, r.total_score, r.max_score,
       r.essay_grading_status === 'Selesai' ? r.score_percentage : '',
       r.essay_grading_status, r.submission_type, dateFmt(r.finalized_at)
     ]);
@@ -69,8 +69,8 @@ export function renderRekapHasilAdmin(target, {
     const classOptions = classes.map(x => '<option value="'+esc(x)+'" '+(x===classFilter?'selected':'')+'>'+esc(x)+'</option>').join('');
     const table = data.length ? data.map((r,i) => {
       const finalReady = r.essay_grading_status === 'Selesai';
-      return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(r.student_name)+'</strong><small>'+esc(r.student_number)+'</small></td><td>'+esc(r.class_name || '—')+'</td><td>'+fmt(r.mcq_score)+'</td><td>'+fmt(r.essay_score)+'</td><td><strong>'+(finalReady?fmt(r.score_percentage):'Menunggu koreksi')+'</strong></td><td>'+esc(r.essay_grading_status || 'Belum diketahui')+'</td><td>'+esc(r.submission_type || '—')+'</td></tr>';
-    }).join('') : '<tr><td colspan="8" class="cbt-analysis-empty-cell">Belum ada hasil yang dapat ditampilkan untuk ujian ini.</td></tr>';
+      return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(r.student_name)+'</strong><small>'+esc(r.student_number)+'</small></td><td>'+esc(r.class_name || '—')+'</td><td>'+fmt(r.mcq_score)+'</td><td>'+fmt(r.essay_score)+'</td><td>'+fmt(r.total_score)+'</td><td>'+fmt(r.max_score)+'</td><td><strong>'+(finalReady?fmt(r.score_percentage):'Menunggu koreksi')+'</strong></td><td>'+esc(r.essay_grading_status || 'Belum diketahui')+'</td><td>'+esc(r.submission_type || '—')+'</td></tr>';
+    }).join('') : '<tr><td colspan="10" class="cbt-analysis-empty-cell">Belum ada hasil yang dapat ditampilkan untuk ujian ini.</td></tr>';
 
     el.innerHTML = `
       <section class="cbt-analysis-page">
@@ -100,7 +100,7 @@ export function renderRekapHasilAdmin(target, {
         </div>
         <section class="cbt-analysis-panel cbt-analysis-table-panel">
           <div class="cbt-analysis-panel-heading"><div><h2>${esc(exam?.title || 'Pilih ujian')}</h2><p>Menampilkan ${fmt(data.length)} hasil peserta. Nilai akhir hanya ditampilkan setelah penilaian esai selesai.</p></div></div>
-          <div class="cbt-analysis-table-wrap"><table class="cbt-analysis-table"><thead><tr><th>No</th><th>Peserta / NIS</th><th>Kelas</th><th>Nilai PG</th><th>Nilai Esai</th><th>Nilai Akhir</th><th>Status Esai</th><th>Pengumpulan</th></tr></thead><tbody>${table}</tbody></table></div>
+          <div class="cbt-analysis-table-wrap"><table class="cbt-analysis-table"><thead><tr><th>No</th><th>Peserta / NIS</th><th>Kelas</th><th>Poin PG</th><th>Poin Esai</th><th>Total Poin</th><th>Poin Maksimal</th><th>Nilai Akhir (0–100)</th><th>Status Esai</th><th>Pengumpulan</th></tr></thead><tbody>${table}</tbody></table></div>
         </section>
         <p class="cbt-analysis-print-meta">CBT ASTS · SMK Muhammadiyah 3 Wates · ${esc(new Date().toLocaleString('id-ID'))}</p>
       </section>`;
