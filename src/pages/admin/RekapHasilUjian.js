@@ -117,7 +117,11 @@ export function renderRekapHasilAdmin(target, {
     if(b.dataset.action==='back') onBack();
     if(b.dataset.action==='refresh') onRefresh();
     if(b.dataset.action==='export') exportCsv(filtered());
-    if(b.dataset.action==='print') window.print();
+    if(b.dataset.action==='print' && !e.__cbtPrintHandled) {
+      // Cegah listener ganda membuka dialog cetak berulang untuk klik yang sama.
+      e.__cbtPrintHandled = true;
+      window.print();
+    }
   }
   render();
   return { update(next={}) { if(Array.isArray(next.results)) rows=[...next.results]; if(typeof next.loading==='boolean') loading=next.loading; if(typeof next.errorMessage==='string') errorMessage=next.errorMessage; render(); }, destroy(){el.removeEventListener('click',clickHandler);el.replaceChildren();} };
